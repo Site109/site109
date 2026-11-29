@@ -538,7 +538,6 @@ kbd {
 .touch .hints { display: none; }
 
 @media (max-width: 740px) {
-  .surveillance { inset-inline-start: 14%; }
   .surveillance::after { background: linear-gradient(90deg, #0b0e11 0%, #0b0e1194 25%, #0b0e112b 100%), linear-gradient(0deg, #0b0e11 0%, #0b0e111c 47%, #0b0e113b 100%); }
   .feed-label, .motto, .site-status { display: none; }
   .masthead { min-height: 4rem; }

@@ -1,7 +1,7 @@
 import * as core from './core';
 
 type Paint = (ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) => void;
-interface Chunk { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; ready: boolean }
+interface Chunk { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; ready: boolean; painted: boolean }
 
 /* A world-sized image split into square chunks. No canvas exceeds mobile size limits, and decal
    chunks only exist where something was painted. A layer with a painter renders chunks on demand. */
@@ -23,7 +23,7 @@ export class ChunkLayer {
     if (!chunk && create) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = Math.ceil((this.size + this.pad * 2) * this.scale);
-      chunk = { canvas, ctx: core.canvasContext(canvas), ready: false };
+      chunk = { canvas, ctx: core.canvasContext(canvas), ready: false, painted: false };
       this.chunks[i] = chunk;
     }
     return chunk;
@@ -43,7 +43,7 @@ export class ChunkLayer {
     const { x, y } = this.place(chunk, i);
     const span = this.size + this.pad * 2;
     this.painter(chunk.ctx, x, y, x + span, y + span);
-    chunk.ready = true;
+    chunk.ready = chunk.painted = true;
   }
 
   private range(x0: number, y0: number, x1: number, y1: number) {
@@ -74,7 +74,8 @@ export class ChunkLayer {
     const span = this.size + this.pad * 2;
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
       const i = r * this.cols + c;
-      if (this.painter && !this.chunks[i]?.ready) this.render(i);
+      // Only blank chunks paint here. Stale ones stay on screen until warm() repaints them, which spreads the cost.
+      if (this.painter && !this.chunks[i]?.painted) this.render(i);
       const chunk = this.chunks[i];
       if (chunk) ctx.drawImage(chunk.canvas, c * this.size - this.pad, r * this.size - this.pad, span, span);
     }
