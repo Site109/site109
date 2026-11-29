@@ -97,7 +97,8 @@ export class CombatSystem {
     } else if (e.type !== 'exo' && e.type !== 'archon') {
       const blood = e.type === 'zombie' ? 'rgba(40,52,22,0.55)' : e.type === 'adept' ? 'rgba(40,80,170,0.45)' : 'rgba(92,16,16,0.55)';
       effects.pool(e.x, e.y, e.r * 1.4, blood);
-      effects.stamp(c => art.corpse(c, { ...e, angle: angle }));
+      const fall = angle + core.rand(-0.6, 0.6);
+      effects.stamp(e.x, e.y, e.r * 2.5, c => art.corpse(c, e, fall));
       effects.blood(e.x, e.y, angle, 10, e.type === 'zombie' ? '#3d4a1c' : '#8e1f1c', 240);
     }
     if (e.elite) this.run.hitstop = Math.max(this.run.hitstop, 0.04);

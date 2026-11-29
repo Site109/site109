@@ -1,5 +1,6 @@
 import * as core from './core';
 import type { Point } from './core';
+import { ChunkLayer } from './layer';
 import { map as siteMap } from './map';
 import type { CollisionBody } from './map';
 
@@ -13,7 +14,8 @@ interface DynamicLight extends CollisionBody { color: string; life: number; max:
 type DrawRegion = (ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) => void;
 interface Effects {
   parts: Particle[]; lights: DynamicLight[];
-  canvas: HTMLCanvasElement | null; ctx: CanvasRenderingContext2D | null;
+  /* Persistent floor marks, split into chunks that only exist where something was painted */
+  decals: ChunkLayer;
   reset(): void;
   add(p: ParticleInput): Particle;
   glow(color: string): HTMLCanvasElement;
@@ -34,7 +36,7 @@ interface Effects {
   pool(x: number, y: number, r: number, color?: string): void;
   hole(x: number, y: number): void;
   corrosion(x: number, y: number, r: number): void;
-  stamp(draw: (ctx: CanvasRenderingContext2D) => void): void;
+  stamp(x: number, y: number, r: number, draw: (ctx: CanvasRenderingContext2D) => void): void;
 }
 
 /* Particles, persistent floor decals and short-lived dynamic lights */
@@ -42,7 +44,7 @@ export const fx: Effects = (() => {
   const parts: Particle[] = [], lights: DynamicLight[] = [];
   let F: Effects;
   const MAX = 1400;
-  let decal: HTMLCanvasElement | null = null, dctx: CanvasRenderingContext2D | null = null;
+  const decals = new ChunkLayer(siteMap.pw, siteMap.ph, 512, 1);
 
   /* Cached radial glow sprites per colour, used for additive glows and lights */
   const glowCache = new Map<string, HTMLCanvasElement>();
@@ -77,16 +79,7 @@ export const fx: Effects = (() => {
   const reset: Effects['reset'] = function () {
     parts.length = 0;
     lights.length = 0;
-    const M = siteMap;
-    if (!decal) {
-      decal = document.createElement('canvas');
-      decal.width = M.pw; decal.height = M.ph;
-      dctx = core.canvasContext(decal);
-    }
-    if (!dctx) return;
-    dctx.clearRect(0, 0, decal.width, decal.height);
-    F.canvas = decal;
-    F.ctx = dctx;
+    decals.clear();
   };
 
   const add: Effects['add'] = function (p) {
@@ -167,7 +160,7 @@ export const fx: Effects = (() => {
       if (p.vr) p.rot += p.vr * dt * k;
       if (p.grow) p.size += p.grow * dt;
       if (p.life <= 0) {
-        if (p.bake && dctx) bakePart(dctx, p);
+        if (p.bake) bakePart(p);
         continue;
       }
       parts[w++] = p;
@@ -182,9 +175,12 @@ export const fx: Effects = (() => {
     lights.length = lw;
   };
 
-  function bakePart(dctx: CanvasRenderingContext2D, p: Particle) {
+  function bakePart(p: Particle) {
     if (siteMap.solidAt(p.x, p.y)) return;
-    dctx.save();
+    const r = p.size * 2.5;
+    decals.paint(p.x - r, p.y - r, p.x + r, p.y + r, dctx => bakeShape(dctx, p));
+  }
+  function bakeShape(dctx: CanvasRenderingContext2D, p: Particle) {
     dctx.translate(p.x, p.y);
     if (p.t === 'casing') {
       dctx.rotate(p.rot);
@@ -198,7 +194,6 @@ export const fx: Effects = (() => {
       dctx.fillStyle = p.color; dctx.globalAlpha = 0.8;
       dctx.fillRect(-p.size, -p.size * 0.7, p.size * 2, p.size * 1.4);
     }
-    dctx.restore();
   }
 
   const drawNormal: Effects['drawNormal'] = function (ctx, x0, y0, x1, y1) {
@@ -268,43 +263,48 @@ export const fx: Effects = (() => {
   };
 
   /* decals */
+  /* Random shapes are rolled before painting so a decal that spans two chunks matches across the seam */
   const scorch: Effects['scorch'] = function (x, y, r) {
-    if (!dctx) return;
-    const g = dctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(8,8,8,0.75)'); g.addColorStop(0.6, 'rgba(14,12,10,0.45)'); g.addColorStop(1, 'rgba(14,12,10,0)');
-    dctx.fillStyle = g;
-    dctx.beginPath(); dctx.arc(x, y, r, 0, core.TAU); dctx.fill();
+    decals.paint(x - r, y - r, x + r, y + r, dctx => {
+      const g = dctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(8,8,8,0.75)'); g.addColorStop(0.6, 'rgba(14,12,10,0.45)'); g.addColorStop(1, 'rgba(14,12,10,0)');
+      dctx.fillStyle = g;
+      dctx.beginPath(); dctx.arc(x, y, r, 0, core.TAU); dctx.fill();
+    });
   };
   const pool: Effects['pool'] = function (x, y, r, color = 'rgba(92,16,16,0.55)') {
-    if (!dctx) return;
-    dctx.fillStyle = color;
-    for (let i = 0; i < 5; i++) {
+    const blobs = Array.from({ length: 5 }, () => {
       const a = Math.random() * core.TAU, d = Math.random() * r * 0.5;
-      dctx.beginPath();
-      dctx.ellipse(x + Math.cos(a) * d, y + Math.sin(a) * d, r * core.rand(0.4, 0.75), r * core.rand(0.3, 0.6), Math.random() * 3, 0, core.TAU);
-      dctx.fill();
-    }
+      return [x + Math.cos(a) * d, y + Math.sin(a) * d, r * core.rand(0.4, 0.75), r * core.rand(0.3, 0.6), Math.random() * 3];
+    });
+    decals.paint(x - r * 1.3, y - r * 1.3, x + r * 1.3, y + r * 1.3, dctx => {
+      dctx.fillStyle = color;
+      for (const [bx, by, rx, ry, rot] of blobs) {
+        dctx.beginPath(); dctx.ellipse(bx, by, rx, ry, rot, 0, core.TAU); dctx.fill();
+      }
+    });
   };
   const hole: Effects['hole'] = function (x, y) {
-    if (!dctx) return;
-    dctx.fillStyle = 'rgba(0,0,0,0.5)';
-    dctx.beginPath(); dctx.arc(x, y, 1.6, 0, core.TAU); dctx.fill();
-    dctx.fillStyle = 'rgba(0,0,0,0.12)';
-    dctx.beginPath(); dctx.arc(x, y, 4, 0, core.TAU); dctx.fill();
+    decals.paint(x - 4, y - 4, x + 4, y + 4, dctx => {
+      dctx.fillStyle = 'rgba(0,0,0,0.5)';
+      dctx.beginPath(); dctx.arc(x, y, 1.6, 0, core.TAU); dctx.fill();
+      dctx.fillStyle = 'rgba(0,0,0,0.12)';
+      dctx.beginPath(); dctx.arc(x, y, 4, 0, core.TAU); dctx.fill();
+    });
   };
   const corrosion: Effects['corrosion'] = function (x, y, r) {
-    if (!dctx) return;
-    const g = dctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(10,6,4,0.5)'); g.addColorStop(1, 'rgba(24,14,8,0)');
-    dctx.fillStyle = g;
-    dctx.beginPath(); dctx.arc(x, y, r, 0, core.TAU); dctx.fill();
+    decals.paint(x - r, y - r, x + r, y + r, dctx => {
+      const g = dctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(10,6,4,0.5)'); g.addColorStop(1, 'rgba(24,14,8,0)');
+      dctx.fillStyle = g;
+      dctx.beginPath(); dctx.arc(x, y, r, 0, core.TAU); dctx.fill();
+    });
   };
-  const stamp: Effects['stamp'] = function (fn) {
-    if (!dctx) return;
-    dctx.save(); fn(dctx); dctx.restore();
+  const stamp: Effects['stamp'] = function (x, y, r, fn) {
+    decals.paint(x - r, y - r, x + r, y + r, fn);
   };
 
-  F = { parts, lights, canvas: null, ctx: null,
+  F = { parts, lights, decals,
     glow, drawGlow, reset, add, light, sparks, muzzle, casing, blood, dust, debris,
     explosion, update, drawNormal, drawAdd, drawLights, scorch, pool, hole, corrosion, stamp };
   return F;

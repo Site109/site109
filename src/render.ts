@@ -68,16 +68,14 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
 
   /* Static floor and decals, cropped to the visible rectangle */
   function drawGround(x0: number, y0: number, x1: number, y1: number) {
-    const cx0 = Math.max(0, x0), cy0 = Math.max(0, y0), cx1 = Math.min(M.pw, x1), cy1 = Math.min(M.ph, y1);
-    if (cx1 <= cx0 || cy1 <= cy0) return;
-    const FS = M.FS;
-    if (M.floorCanvas) ctx.drawImage(M.floorCanvas, cx0 * FS, cy0 * FS, (cx1 - cx0) * FS, (cy1 - cy0) * FS, cx0, cy0, cx1 - cx0, cy1 - cy0);
-    if (F.canvas) ctx.drawImage(F.canvas, cx0, cy0, cx1 - cx0, cy1 - cy0, cx0, cy0, cx1 - cx0, cy1 - cy0);
+    if (x1 <= 0 || y1 <= 0 || x0 >= M.pw || y0 >= M.ph) return;
+    M.drawFloor(ctx, x0, y0, x1, y1);
+    F.decals.draw(ctx, x0, y0, x1, y1);
   }
 
   function drawDoors(cells: ContainmentCell[], time: number) {
     for (const c of cells) {
-      const x = c.door[0] * T, y = 34 * T, w = 2 * T;
+      const x = c.door[0] * T, y = c.doorRow * T, w = 2 * T;
       const open = M.doorOpen[c.index];
       if (open) {
         ctx.fillStyle = '#1a1e24';
@@ -512,7 +510,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const c of s.cells) {
       const col = c.charge ? (Math.sin(time * 10) > 0 ? '#ff5a3c' : '#5a1a14') : c.hp > 0 ? '#7ee0a0' : '#c38bff';
       mini.fillStyle = col;
-      mini.fillRect(c.door[0] * T, 34 * T, 2 * T, T);
+      mini.fillRect(c.door[0] * T, c.doorRow * T, 2 * T, T);
     }
     for (const l of s.lockers || []) { mini.fillStyle = '#7ee0a0'; mini.fillRect(l.x - 24, l.y - 24, 48, 48); }
     for (const e of s.enemies) {
@@ -547,6 +545,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     view.sx = shake * (Math.sin(t * 97) * 0.6 + Math.sin(t * 61 + 1.3) * 0.4) + (s.kickX || 0);
     view.sy = shake * (Math.sin(t * 89 + 2.1) * 0.6 + Math.sin(t * 53 + 0.4) * 0.4) + (s.kickY || 0);
     render(s, time, input, false);
+    M.warmFloor(3);
     if (time - radarAt > 0.1 || radarAt > time) { minimap(s, time); radarAt = time; }
   }
 
@@ -577,9 +576,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     time: 0, alarm: 0.7, marks: [], enemies: [], projectiles: [], effects: [], devices: [], drops: [], lockers: [],
     cells: M.cells.map(c => ({ ...c, hp: 100, charge: null })),
     anomalies: [
-      { kind: 'scp173', x: 15 * T, y: 38.5 * T, r: 17, angle: -Math.PI / 2, cell: M.cells[0] },
-      { kind: 'scp049', x: 33 * T, y: 39 * T, r: 17, angle: Math.PI * 0.8, cell: M.cells[1], step: 0 },
-      { kind: 'scp106', x: 49 * T, y: 40 * T, r: 17, angle: -Math.PI / 2, cell: M.cells[2], dormant: 0 },
+      { kind: 'scp173', x: M.cells[0].x, y: M.cells[0].y - T, r: 17, angle: -Math.PI / 2, cell: M.cells[0] },
+      { kind: 'scp049', x: M.cells[1].x + T, y: M.cells[1].y - T / 2, r: 17, angle: Math.PI * 0.8, cell: M.cells[1], step: 0 },
+      { kind: 'scp106', x: M.cells[2].x, y: M.cells[2].y + T / 2, r: 17, angle: -Math.PI / 2, cell: M.cells[2], dormant: 0 },
     ],
     player: null, shake: 0,
   };
@@ -588,13 +587,14 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     const t = idle.time;
     idle.alarm = 0.55 + Math.sin(t * 0.25) * 0.25;
     idle.anomalies[1].angle += Math.sin(t * 0.6) * dt * 0.4;
-    view.x = 1100 + Math.sin(t * 0.045) * 520;
-    view.y = 900 + Math.sin(t * 0.031 + 1) * 330;
+    view.x = M.pw * 0.5 + Math.sin(t * 0.045) * M.pw * 0.27;
+    view.y = M.ph * 0.56 + Math.sin(t * 0.031 + 1) * M.ph * 0.24;
     view.sx = view.sy = 0;
     const z = view.zoom;
     view.zoom = z * 1.08;
     render(idle, t, null, true);
     view.zoom = z;
+    M.warmFloor(4);
   }
 
   resize();

@@ -16,11 +16,7 @@ const tactics = {
   euclid: { think: 0.24, react: 0.21, memory: 4.4, lead: 0.62 },
   keter: { think: 0.17, react: 0.13, memory: 5.8, lead: 0.85 },
 };
-const patrol = [
-  { x: 32 * T, y: 20 * T }, { x: 32 * T, y: 28 * T }, { x: 16 * T, y: 32.5 * T },
-  { x: 8 * T, y: 23 * T }, { x: 11.5 * T, y: 15.5 * T }, { x: 32 * T, y: 6.5 * T },
-  { x: 51 * T, y: 32.5 * T }, { x: 55 * T, y: 20 * T }, { x: 58 * T, y: 7 * T },
-];
+const patrol = M.patrol;
 const positionAngles = Array.from({ length: 12 }, (_, i) => ({
   x: Math.cos(i * core.TAU / 12), y: Math.sin(i * core.TAU / 12),
 }));
@@ -167,7 +163,7 @@ export class EnemyTactics {
 
   makeEnemyMind(e: Enemy): EnemyMind {
     const flank = e.type === 'breacher' || (e.type === 'trooper' && core.chance(0.38));
-    return { nextThink: this.run.time + core.rand(0, 0.17), flank, patrol: e.y < 13 * T ? 0 : 1,
+    return { nextThink: this.run.time + core.rand(0, 0.17), flank, patrol: e.y < M.surface ? 0 : 1,
       searchStep: -1, flankSide: e.swing, readyAt: 0 };
   }
 

@@ -477,7 +477,7 @@ export class Operation {
     siteMap.setDoor(cell.index, false);
     this.anomalies.push({ kind: cell.anomaly, cell, x: cell.x, y: cell.y, r: 15, angle: -Math.PI / 2,
       health: 560, dormant: 0, cd: 1.2, step: 0, hop: 0 });
-    const dy = 34 * siteMap.tile + 16;
+    const dy = cell.doorRow * siteMap.tile + 16;
     effects.debris(cell.x, dy, 26, '#3d4550', 420);
     effects.dust(cell.x, dy, 14, '#6d7278');
     effects.light(cell.x, dy, 320, '#ff7a3d', 0.8, 1.2);

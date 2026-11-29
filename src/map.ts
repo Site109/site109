@@ -2,16 +2,17 @@ import * as core from './core';
 import type { Point } from './core';
 import * as data from './data';
 import type { CellDefinition, EntrySide } from './data';
+import { ChunkLayer } from './layer';
 
 export const TILE = 32;
 export interface CollisionBody extends Point { r: number }
 export interface MapCell extends Point, CellDefinition {
-  index: number; door: [number, number]; padY: number; rect: [number, number, number, number]; label: string;
+  index: number; door: [number, number]; doorRow: number; padY: number; rect: [number, number, number, number]; label: string;
 }
 interface MapProp extends Point { w: number; h: number; type: number }
 interface MapLabel extends Point { t: string; s: number; rot?: number }
 interface Lamp extends CollisionBody { color: string; i: number; flicker: boolean; poly: null; path?: Path2D; grad?: CanvasGradient | null }
-type WallRun = [x: number, y: number, w: number, h: number];
+interface Decor { x0: number; y0: number; x1: number; y1: number; draw(g: CanvasRenderingContext2D): void }
 type WallEdge = [axis: 'h' | 'v', line: number, start: number, end: number, side: number];
 type TileQuery = (x: number, y: number) => boolean;
 export interface SiteMap {
@@ -20,11 +21,12 @@ export interface SiteMap {
   tiles: Uint8Array; ftype: Uint8Array; props: MapProp[]; labels: MapLabel[];
   cells: MapCell[]; doorOpen: boolean[]; entries: Record<EntrySide, Point[]>;
   start: Point; lockers: Point[]; lamps: Lamp[]; beacons: Point[];
+  /* Coalition patrol ring, and the y below which units count as inside the facility */
+  patrol: Point[]; surface: number;
   leds: (Point & { c: number; ph: number })[];
-  dirty: boolean; FS: number; miniScale: number;
-  floorCanvas: HTMLCanvasElement | null; miniCanvas: HTMLCanvasElement | null;
-  hatchSrc: HTMLCanvasElement | null; hatch: CanvasPattern | null;
-  wallRuns: WallRun[]; wallEdges: WallEdge[];
+  dirty: boolean; miniScale: number;
+  floor: ChunkLayer | null; miniCanvas: HTMLCanvasElement | null;
+  wallEdges: WallEdge[];
   reset(): void;
   setDoor(i: number, closed: boolean): void;
   tileAt(x: number, y: number): number;
@@ -43,8 +45,9 @@ export interface SiteMap {
   fieldValue(field: Float32Array, x: number, y: number): number;
   randomFloorNear(x: number, y: number, rmin: number, rmax: number, needLos?: boolean): Point | null;
   loadArtwork(signal: AbortSignal): void;
-  drawLogo(g: CanvasRenderingContext2D, cx: number, cy: number, radius: number): void;
-  renderFloor(): HTMLCanvasElement;
+  renderFloor(): void;
+  drawFloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): void;
+  warmFloor(ms: number): void;
   drawWalls(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): void;
   renderMini(): void;
   bakeLamps(): void;
@@ -54,14 +57,30 @@ export interface SiteMap {
   direction(unit: CollisionBody, x: number, y: number): number;
 }
 
+/* Floor finishes */
+const FL = { concrete: 0, grate: 1, lobby: 2, lab: 3, cell: 4, rot: 5, server: 6, med: 7, depot: 8, office: 9, yard: 10 } as const;
+/* Props block movement like walls but never sight */
+const PR = {
+  crate: 1, barrier: 2, desk: 3, rack: 4, locker: 5, bench: 6, cubicle: 7, bed: 8, shelf: 9,
+  truck: 10, container: 11, planter: 12, generator: 13, bench2: 14, counter: 15, pallet: 16,
+} as const;
+
+/* Stable per-tile noise, so any chunk can be painted alone and still match its neighbours */
+function hash(x: number, y: number, k = 0) {
+  let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(k, 1442695041);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
 /* Site-109 layout, collision, ray casting, flow fields and static prerender */
 export const map: SiteMap = (() => {
   const T = TILE;
-  const W = 64, H = 46;
+  const W = 96, H = 60;
   let M: SiteMap;
   const tiles = new Uint8Array(W * H).fill(1); // 0 floor 1 wall 2 prop 3 door
   const ftype = new Uint8Array(W * H);
   const props: MapProp[] = [];
+  const leds: SiteMap['leds'] = [];
 
   const idx = (x: number, y: number) => y * W + x;
   function carve(x: number, y: number, w: number, h: number, ft: number) {
@@ -73,86 +92,141 @@ export const map: SiteMap = (() => {
   function prop(x: number, y: number, w: number, h: number, type: number) {
     props.push({ x, y, w, h, type });
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) tiles[idx(i, j)] = 2;
+    // Rack status lights are animated every frame
+    if (type === PR.rack) for (let k = y * T + 10; k < (y + h) * T - 8; k += 11) leds.push({ x: (x + w) * T - 8, y: k, c: hash(x, k, 3) < 0.7 ? 0 : 1, ph: hash(k, y, 4) * 10 });
   }
 
-  // floor types: 0 concrete 1 grate 2 lobby 3 lab 4 cell 5 corroded
-  carve(22, 2, 20, 9, 2);      // surface lobby
-  carve(29, 1, 6, 1, 2);       // elevator alcove
-  carve(29, 11, 6, 3, 1);      // north corridor
-  carve(18, 14, 28, 12, 0);    // atrium
-  wall(22, 17, 2, 2); wall(40, 17, 2, 2); wall(22, 21, 2, 2); wall(40, 21, 2, 2);
-  carve(13, 18, 5, 4, 1);      // west corridor
-  carve(3, 14, 10, 14, 0);     // west hub armory
-  carve(5, 2, 4, 12, 1);       // maintenance shaft
-  carve(46, 18, 5, 4, 1);      // east corridor
-  carve(51, 12, 10, 16, 3);    // research labs
-  carve(55, 4, 6, 8, 0);       // freight bay
-  carve(29, 26, 6, 4, 1);      // south corridor
-  carve(6, 30, 52, 4, 1);      // containment corridor
-  carve(6, 28, 4, 2, 1);       // west link
-  carve(53, 28, 4, 2, 1);      // east link
-  carve(10, 35, 10, 9, 4);     // cell A
-  carve(27, 35, 10, 9, 4);     // cell B
-  carve(44, 35, 10, 9, 5);     // cell C
+  // Surface: the main gate plaza, lobby, vehicle bay and freight dock
+  carve(34, 1, 28, 7, FL.yard);
+  carve(44, 8, 8, 1, FL.lobby);
+  carve(36, 9, 24, 10, FL.lobby);
+  carve(3, 3, 18, 12, FL.depot);
+  carve(75, 3, 18, 12, FL.depot);
+  carve(21, 11, 15, 4, FL.grate);
+  carve(60, 11, 15, 4, FL.grate);
+  carve(45, 19, 6, 4, FL.grate);
+  carve(8, 15, 4, 14, FL.grate);
+  carve(84, 15, 4, 14, FL.grate);
+  // Operations level
+  carve(34, 23, 28, 14, FL.concrete);
+  wall(38, 26, 2, 2); wall(56, 26, 2, 2); wall(38, 33, 2, 2); wall(56, 33, 2, 2);
+  carve(18, 22, 13, 10, FL.office);
+  carve(31, 26, 3, 4, FL.grate);
+  carve(3, 29, 13, 14, FL.concrete);
+  carve(16, 29, 2, 3, FL.grate);
+  carve(18, 35, 13, 8, FL.med);
+  carve(22, 32, 4, 3, FL.grate);
+  carve(16, 37, 2, 3, FL.grate);
+  carve(65, 22, 13, 10, FL.lab);
+  carve(62, 26, 3, 4, FL.grate);
+  carve(80, 29, 13, 14, FL.server);
+  carve(78, 29, 2, 3, FL.grate);
+  carve(65, 35, 13, 8, FL.depot);
+  carve(70, 32, 4, 3, FL.grate);
+  carve(78, 37, 2, 3, FL.grate);
+  carve(45, 37, 6, 7, FL.grate);
+  // Containment wing
+  carve(6, 44, 84, 4, FL.grate);
+  carve(7, 43, 4, 1, FL.grate); carve(23, 43, 4, 1, FL.grate); carve(69, 43, 4, 1, FL.grate); carve(85, 43, 4, 1, FL.grate);
+  carve(25, 49, 10, 9, FL.cell);
+  carve(43, 49, 10, 9, FL.cell);
+  carve(61, 49, 10, 9, FL.rot);
 
-  // props: 1 crate 2 barrier 3 desk 4 rack 5 locker 6 bench
-  prop(24, 6, 2, 1, 2); prop(38, 6, 2, 1, 2);
-  prop(30, 8, 4, 1, 3);
-  prop(30, 23, 4, 1, 3);
-  prop(26, 15, 1, 1, 1); prop(37, 15, 1, 1, 1); prop(19, 24, 1, 1, 1); prop(44, 24, 1, 1, 1);
-  prop(8, 19, 2, 1, 1); prop(8, 20, 1, 1, 1); prop(5, 24, 2, 1, 1); prop(11, 25, 1, 1, 1);
-  prop(3, 16, 1, 2, 5);
-  prop(53, 14, 1, 4, 4); prop(57, 14, 1, 4, 4); prop(53, 21, 1, 4, 4); prop(57, 21, 1, 4, 4);
-  prop(59, 26, 2, 1, 6);
-  prop(55, 8, 2, 1, 1); prop(60, 10, 1, 1, 1);
-  prop(20, 31, 2, 1, 2); prop(43, 31, 2, 1, 2);
-  prop(7, 8, 1, 1, 1);
-  prop(29, 37, 2, 1, 3);
-
-  prop(60, 19, 1, 2, 5);
+  // Plaza and lobby
+  prop(37, 4, 2, 1, PR.barrier); prop(57, 4, 2, 1, PR.barrier); prop(35, 6, 1, 1, PR.planter); prop(60, 6, 1, 1, PR.planter);
+  prop(44, 14, 8, 1, PR.counter);
+  prop(38, 10, 1, 1, PR.planter); prop(57, 10, 1, 1, PR.planter);
+  prop(37, 17, 2, 1, PR.bench); prop(57, 17, 2, 1, PR.bench);
+  prop(41, 11, 2, 1, PR.barrier); prop(53, 11, 2, 1, PR.barrier);
+  // Vehicle bay
+  prop(4, 8, 3, 5, PR.truck); prop(16, 8, 3, 5, PR.truck);
+  prop(12, 4, 1, 1, PR.crate); prop(13, 4, 1, 1, PR.crate); prop(12, 5, 1, 1, PR.crate);
+  prop(18, 4, 2, 2, PR.pallet);
+  // Freight dock
+  prop(77, 8, 4, 2, PR.container); prop(77, 11, 4, 2, PR.container);
+  prop(90, 9, 2, 2, PR.pallet); prop(91, 12, 1, 1, PR.crate);
+  prop(24, 11, 1, 1, PR.crate); prop(70, 11, 2, 1, PR.crate);
+  // Atrium
+  prop(43, 25, 1, 1, PR.planter); prop(52, 25, 1, 1, PR.planter);
+  prop(46, 34, 4, 1, PR.desk);
+  prop(41, 30, 1, 1, PR.crate); prop(54, 29, 1, 1, PR.crate);
+  // Administration
+  prop(20, 24, 2, 1, PR.cubicle); prop(24, 24, 2, 1, PR.cubicle); prop(20, 28, 2, 1, PR.cubicle); prop(24, 28, 2, 1, PR.cubicle);
+  prop(28, 22, 2, 1, PR.shelf);
+  // Armory
+  prop(3, 31, 1, 2, PR.locker);
+  prop(8, 34, 2, 1, PR.crate); prop(8, 35, 1, 1, PR.crate); prop(5, 39, 2, 1, PR.crate); prop(13, 40, 1, 1, PR.crate);
+  prop(15, 33, 1, 3, PR.rack);
+  // Medical
+  prop(19, 40, 1, 2, PR.bed); prop(21, 40, 1, 2, PR.bed);
+  prop(27, 35, 2, 1, PR.shelf);
+  prop(30, 37, 1, 2, PR.locker);
+  // Research and servers
+  prop(68, 24, 3, 1, PR.bench2); prop(72, 24, 3, 1, PR.bench2); prop(68, 28, 3, 1, PR.bench2); prop(72, 28, 3, 1, PR.bench2);
+  prop(82, 32, 1, 4, PR.rack); prop(86, 32, 1, 4, PR.rack);
+  prop(82, 37, 1, 4, PR.rack); prop(86, 37, 1, 4, PR.rack);
+  prop(92, 33, 1, 2, PR.locker);
+  prop(90, 39, 2, 2, PR.generator);
+  // Records storage
+  prop(66, 36, 3, 1, PR.shelf); prop(66, 41, 3, 1, PR.shelf); prop(70, 39, 3, 1, PR.shelf);
+  prop(65, 38, 1, 2, PR.locker);
+  prop(75, 40, 1, 1, PR.crate); prop(76, 41, 1, 1, PR.crate);
+  // Containment corridor and cells
+  prop(16, 44, 2, 1, PR.barrier); prop(38, 44, 2, 1, PR.barrier); prop(56, 44, 2, 1, PR.barrier); prop(78, 44, 2, 1, PR.barrier);
+  prop(47, 51, 2, 1, PR.desk);
 
   /* x and padY mark the charge point outside the blast door, y is the cell interior */
-  const cells: MapCell[] = [[14, 15, 15], [31, 32, 32], [48, 49, 49]].map(([d0, d1, cx], i): MapCell => ({
-    index: i, door: [d0, d1], x: cx * T, padY: 33.5 * T, y: 39.5 * T,
-    rect: [cx - 5, 35, 10, 9], label: 'ABC'[i], scp: data.CELLS[i].scp, anomaly: data.CELLS[i].anomaly,
+  const DOOR_ROW = 48;
+  const cells: MapCell[] = [30, 48, 66].map((cx, i): MapCell => ({
+    index: i, door: [cx - 1, cx], doorRow: DOOR_ROW, x: cx * T, padY: (DOOR_ROW - 0.5) * T, y: (DOOR_ROW + 5.5) * T,
+    rect: [cx - 5, DOOR_ROW + 1, 10, 9], label: 'ABC'[i], scp: data.CELLS[i].scp, anomaly: data.CELLS[i].anomaly,
   }));
   const doorOpen: boolean[] = [false, false, false];
   const setDoor: SiteMap['setDoor'] = function (i, closed) {
     const c = M.cells[i];
-    for (const x of c.door) tiles[idx(x, 34)] = closed ? 3 : 0;
+    for (const x of c.door) tiles[idx(x, c.doorRow)] = closed ? 3 : 0;
     M.doorOpen[i] = !closed;
     M.dirty = true;
   };
   const reset: SiteMap['reset'] = function () { for (let i = 0; i < 3; i++) M.setDoor(i, true); };
 
   const entries: SiteMap['entries'] = {
-    N: [{ x: 30.5 * T, y: 3 * T }, { x: 32 * T, y: 3.4 * T }, { x: 33.5 * T, y: 3 * T }],
-    W: [{ x: 5.8 * T, y: 3.2 * T }, { x: 7 * T, y: 3.6 * T }, { x: 8.2 * T, y: 3.2 * T }],
-    E: [{ x: 56.5 * T, y: 5.2 * T }, { x: 58 * T, y: 5.6 * T }, { x: 59.5 * T, y: 5.2 * T }],
+    N: [{ x: 45.5 * T, y: 2 * T }, { x: 48 * T, y: 2.4 * T }, { x: 50.5 * T, y: 2 * T }],
+    W: [{ x: 6 * T, y: 4.2 * T }, { x: 8 * T, y: 4.6 * T }, { x: 10 * T, y: 4.2 * T }],
+    E: [{ x: 86 * T, y: 4.2 * T }, { x: 88 * T, y: 4.6 * T }, { x: 90 * T, y: 4.2 * T }],
   };
-  const start: Point = { x: 32 * T, y: 22 * T };
-  const lockers: Point[] = [{ x: 4.65 * T, y: 17 * T }, { x: 59.35 * T, y: 20 * T }];
+  const start: Point = { x: 48 * T, y: 31.5 * T };
+  const LOGO = { x: 48 * T, y: 29.5 * T, r: 96 };
+  const lockers: Point[] = [{ x: 4.65 * T, y: 32 * T }, { x: 29.35 * T, y: 38 * T }, { x: 66.65 * T, y: 39 * T }, { x: 91.35 * T, y: 34 * T }];
+  const patrol: Point[] = [
+    { x: 48 * T, y: 29.5 * T }, { x: 48 * T, y: 40 * T }, { x: 14 * T, y: 46 * T }, { x: 9 * T, y: 36 * T },
+    { x: 24 * T, y: 26.5 * T }, { x: 48 * T, y: 12.5 * T }, { x: 71 * T, y: 26.5 * T }, { x: 86 * T, y: 36 * T }, { x: 82 * T, y: 46 * T },
+  ];
 
   const lampSpecs: [number, number, number, string, number, number?][] = [
-    [27, 5, 270, '#ffe2bf', 0.9], [37, 5, 270, '#ffe2bf', 0.9], [32, 3, 200, '#ffd7a8', 0.7],
-    [32, 12.5, 190, '#e6eeff', 0.8],
-    [25, 16, 260, '#dfe9ff', 0.85], [39, 16, 260, '#dfe9ff', 0.85], [25, 23.5, 260, '#dfe9ff', 0.85], [39, 23.5, 260, '#dfe9ff', 0.85],
-    [32, 20, 230, '#cfe0ff', 0.6],
-    [15, 20, 170, '#ffe6c4', 0.7],
-    [7.5, 17, 240, '#ffd9a6', 0.85], [8, 25, 220, '#ffd9a6', 0.75, 1],
-    [7, 5, 190, '#ff9a55', 0.65, 1], [7, 11, 170, '#ff9a55', 0.55],
-    [48.5, 20, 170, '#e0ecff', 0.7],
-    [55.5, 15, 260, '#bfe4ff', 0.85], [55.5, 23, 260, '#bfe4ff', 0.85],
-    [58, 7, 240, '#ffc070', 0.8, 1],
-    [32, 27.5, 150, '#ffb070', 0.6],
-    [10, 32, 200, '#ff9d5c', 0.6], [19, 32, 200, '#ff9d5c', 0.6], [27, 32, 200, '#ff9d5c', 0.6], [37, 32, 200, '#ff9d5c', 0.6],
-    [45, 32, 200, '#ff9d5c', 0.6], [54, 32, 200, '#ff9d5c', 0.6],
-    [15, 39.5, 200, '#e8e2d0', 0.7], [32, 39.5, 200, '#c8f0d0', 0.6], [49, 39.5, 200, '#c09070', 0.5, 1],
+    [38, 4, 250, '#d6e2ff', 0.75], [48, 4.5, 270, '#d6e2ff', 0.8], [58, 4, 250, '#d6e2ff', 0.75],
+    [40, 12, 250, '#ffe2bf', 0.85], [48, 11, 230, '#ffe2bf', 0.8], [56, 12, 250, '#ffe2bf', 0.85], [40, 17, 220, '#ffe2bf', 0.7], [56, 17, 220, '#ffe2bf', 0.7],
+    [7, 6, 230, '#ffb066', 0.75], [14, 6, 230, '#ffb066', 0.75, 1], [10, 12, 220, '#ffb066', 0.7], [18, 13, 200, '#ffb066', 0.6],
+    [79, 6, 230, '#ffc070', 0.75], [88, 6, 230, '#ffc070', 0.75], [86, 12, 220, '#ffc070', 0.7, 1], [78, 13, 190, '#ffc070', 0.6],
+    [25, 12.5, 170, '#e6eeff', 0.6], [31, 12.5, 170, '#e6eeff', 0.6], [65, 12.5, 170, '#e6eeff', 0.6], [71, 12.5, 170, '#e6eeff', 0.6],
+    [48, 20.5, 190, '#e6eeff', 0.8],
+    [10, 18, 170, '#ff9a55', 0.6, 1], [10, 25, 170, '#ff9a55', 0.55], [86, 18, 170, '#ff9a55', 0.6], [86, 25, 170, '#ff9a55', 0.55, 1],
+    [42, 26, 260, '#dfe9ff', 0.85], [54, 26, 260, '#dfe9ff', 0.85], [42, 33, 260, '#dfe9ff', 0.85], [54, 33, 260, '#dfe9ff', 0.85], [48, 29.5, 230, '#cfe0ff', 0.6],
+    [32.5, 28, 150, '#e6eeff', 0.6], [63.5, 28, 150, '#e6eeff', 0.6],
+    [21, 25, 200, '#fff1d8', 0.7], [28, 25, 200, '#fff1d8', 0.7], [21, 29.5, 200, '#fff1d8', 0.7], [28, 29.5, 200, '#fff1d8', 0.65, 1],
+    [7, 32, 220, '#ffd9a6', 0.85], [12, 32, 220, '#ffd9a6', 0.8], [7, 39, 220, '#ffd9a6', 0.8], [12, 40, 210, '#ffd9a6', 0.75, 1],
+    [21, 38, 220, '#e6fff4', 0.8], [28, 39, 220, '#e6fff4', 0.8], [24, 33, 150, '#e6eeff', 0.55],
+    [68, 25, 230, '#bfe4ff', 0.85], [74, 25, 230, '#bfe4ff', 0.85], [68, 29.5, 230, '#bfe4ff', 0.8], [74, 29.5, 230, '#bfe4ff', 0.8],
+    [84, 31, 200, '#7fb6ff', 0.6], [89, 31, 200, '#7fb6ff', 0.6], [84, 37.5, 200, '#7fb6ff', 0.55], [89, 37.5, 200, '#7fb6ff', 0.6], [86, 41.5, 180, '#7fb6ff', 0.5],
+    [68, 38, 200, '#ffd59a', 0.65], [74, 38, 200, '#ffd59a', 0.6, 1], [72, 33, 150, '#e6eeff', 0.55],
+    [48, 39, 160, '#ffb070', 0.6], [48, 42.5, 160, '#ffb070', 0.6],
+    ...[9, 18, 27, 36, 44, 52, 60, 69, 78, 87].map((x): [number, number, number, string, number] => [x, 46, 200, '#ff9d5c', 0.6]),
+    [30, 53.5, 210, '#e8e2d0', 0.7], [48, 53.5, 210, '#c8f0d0', 0.6], [66, 53.5, 210, '#c09070', 0.5, 1],
   ];
   const lamps: Lamp[] = lampSpecs.map((l) => ({ x: l[0] * T, y: l[1] * T, r: l[2], color: l[3], i: l[4], flicker: !!l[5], poly: null }));
   const beacons: Point[] = [
-    { x: 6.5 * T, y: 30.5 * T }, { x: 57.5 * T, y: 30.5 * T }, { x: 32 * T, y: 26.5 * T },
-    { x: 18.5 * T, y: 14.5 * T }, { x: 45.5 * T, y: 14.5 * T },
+    { x: 8.5 * T, y: 44.5 * T }, { x: 87.5 * T, y: 44.5 * T }, { x: 48 * T, y: 37.5 * T },
+    { x: 34.5 * T, y: 23.5 * T }, { x: 61.5 * T, y: 23.5 * T }, { x: 10 * T, y: 15.5 * T }, { x: 86 * T, y: 15.5 * T },
   ];
 
   /* queries */
@@ -238,7 +312,8 @@ export const map: SiteMap = (() => {
       const a = a0 + ((a1 - a0) * i) / rays;
       const dx = Math.cos(a), dy = Math.sin(a);
       let d = M.raycast(x, y, dx, dy, radius);
-      if (d < radius) d += 6;
+      // Light reaches a little past the wall edge so lamps also light the wall face
+      if (d < radius) d += 12;
       pts.push(x + dx * d, y + dy * d);
     }
     return pts;
@@ -346,19 +421,26 @@ export const map: SiteMap = (() => {
 
   /* Static decoration */
   const labels: MapLabel[] = [
-    { t: 'SURFACE ACCESS', x: 32, y: 9.6, s: 15 },
-    { t: 'ATRIUM  SECTOR 2', x: 32, y: 25.3, s: 13 },
-    { t: 'ARMORY', x: 8, y: 14.8, s: 14 },
-    { t: 'MAINTENANCE', x: 7, y: 12.6, s: 10, rot: -Math.PI / 2 },
-    { t: 'RESEARCH LAB 4', x: 56, y: 12.8, s: 12 },
-    { t: 'FREIGHT', x: 58, y: 10.4, s: 12 },
-    { t: 'CONTAINMENT WING', x: 32, y: 30.7, s: 14 },
-    { t: 'SCP-173', x: 15, y: 42.4, s: 18 },
-    { t: 'SCP-049', x: 32, y: 42.4, s: 18 },
-    { t: 'SCP-106', x: 49, y: 42.4, s: 18 },
-    { t: 'CELL A', x: 15, y: 36, s: 11 },
-    { t: 'CELL B', x: 32, y: 36, s: 11 },
-    { t: 'CELL C', x: 49, y: 36, s: 11 },
+    { t: 'SITE-109  MAIN GATE', x: 48, y: 6.9, s: 15 },
+    { t: 'SURFACE ACCESS', x: 48, y: 18.3, s: 14 },
+    { t: 'VEHICLE BAY', x: 12, y: 14.4, s: 13 },
+    { t: 'FREIGHT DOCK', x: 81, y: 14.4, s: 13 },
+    { t: 'MAINTENANCE', x: 10, y: 22, s: 10, rot: -Math.PI / 2 },
+    { t: 'MAINTENANCE', x: 86, y: 22, s: 10, rot: Math.PI / 2 },
+    { t: 'ATRIUM  SECTOR 2', x: 48, y: 36.4, s: 13 },
+    { t: 'ADMINISTRATION', x: 24, y: 31.4, s: 11 },
+    { t: 'ARMORY', x: 9.5, y: 42.4, s: 14 },
+    { t: 'MEDICAL', x: 25, y: 42.4, s: 12 },
+    { t: 'RESEARCH LAB 4', x: 71, y: 31.4, s: 12 },
+    { t: 'SERVER HALL', x: 86, y: 42.4, s: 12 },
+    { t: 'RECORDS', x: 71, y: 35.6, s: 12 },
+    { t: 'CONTAINMENT WING', x: 48, y: 46.4, s: 14 },
+    { t: 'SCP-173', x: 30, y: 56.4, s: 18 },
+    { t: 'SCP-049', x: 48, y: 56.4, s: 18 },
+    { t: 'SCP-106', x: 66, y: 56.4, s: 18 },
+    { t: 'CELL A', x: 30, y: 49.8, s: 11 },
+    { t: 'CELL B', x: 48, y: 49.8, s: 11 },
+    { t: 'CELL C', x: 66, y: 49.8, s: 11 },
   ];
 
   function stripes(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, a: number) {
@@ -371,16 +453,170 @@ export const map: SiteMap = (() => {
     }
     g.restore();
   }
+  const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
+  const floorTile = (x: number, y: number) => {
+    const tx = Math.floor(x / T), ty = Math.floor(y / T);
+    return tx >= 0 && ty >= 0 && tx < W && ty < H && tiles[idx(tx, ty)] !== 1;
+  };
+  const inRoom = (x: number, y: number, f: number) => floorTile(x, y) && ftype[idx(Math.floor(x / T), Math.floor(y / T))] === f;
+
+  /* Floor decoration, generated once from a fixed seed so every chunk paints the same scene */
+  const decor: Decor[] = [];
+  function add(x0: number, y0: number, x1: number, y1: number, draw: (g: CanvasRenderingContext2D) => void) {
+    decor.push({ x0, y0, x1, y1, draw });
+  }
+  function stain(x: number, y: number, r: number, squash: number, rot: number, color: string) {
+    add(x - r, y - r, x + r, y + r, g => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r, r * squash, rot, 0, core.TAU); g.fill();
+    });
+  }
+  function crack(x: number, y: number, len: number, rnd: () => number) {
+    const pts: number[] = [x, y];
+    let a = rnd() * core.TAU, cx = x, cy = y;
+    for (let i = 0; i < 5; i++) {
+      a += (rnd() - 0.5) * 1.2;
+      cx += Math.cos(a) * len / 5; cy += Math.sin(a) * len / 5;
+      pts.push(cx, cy);
+    }
+    add(x - len, y - len, x + len, y + len, g => {
+      g.strokeStyle = 'rgba(0,0,0,0.38)'; g.lineWidth = 1.1; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+      g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.04)';
+      g.beginPath(); g.moveTo(pts[0] + 1, pts[1] + 1);
+      for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i] + 1, pts[i + 1] + 1);
+      g.stroke();
+    });
+  }
+  function puddle(x: number, y: number, r: number) {
+    add(x - r, y - r, x + r, y + r, g => {
+      g.fillStyle = 'rgba(8,12,18,0.42)';
+      g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0.2, 0, core.TAU); g.fill();
+      g.strokeStyle = 'rgba(200,220,255,0.08)'; g.lineWidth = 1.5;
+      g.beginPath(); g.ellipse(x, y, r * 0.86, r * 0.45, 0.2, Math.PI * 1.1, Math.PI * 1.7); g.stroke();
+    });
+  }
+  function paintBox(x: number, y: number, w: number, h: number, color: string) {
+    add(x, y, x + w, y + h, g => { g.fillStyle = color; g.fillRect(x, y, w, h); });
+  }
+  function drain(x: number, y: number) {
+    add(x - 14, y - 14, x + 14, y + 14, g => {
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(x, y, 12, 0, core.TAU); g.fill();
+      g.fillStyle = '#2a2d31'; g.beginPath(); g.arc(x, y, 10, 0, core.TAU); g.fill();
+      g.fillStyle = 'rgba(0,0,0,0.6)';
+      for (let k = -6; k <= 6; k += 3) g.fillRect(x - 7, y + k - 0.7, 14, 1.4);
+    });
+  }
+  function chevrons(cx: number, cy: number, n: number, gap: number) {
+    add(cx - 40, cy - 4, cx + 40, cy + n * gap + 30, g => {
+      g.fillStyle = 'rgba(214,164,52,0.24)';
+      for (let k = 0; k < n; k++) {
+        const y = cy + k * gap;
+        g.beginPath(); g.moveTo(cx - 34, y); g.lineTo(cx, y + 18); g.lineTo(cx + 34, y); g.lineTo(cx + 34, y + 8); g.lineTo(cx, y + 26); g.lineTo(cx - 34, y + 8); g.closePath(); g.fill();
+      }
+    });
+  }
+
+  (() => {
+    const rnd = core.seeded(109);
+    // grime everywhere, heavier in service areas
+    for (let i = 0; i < W * H * 0.07; i++) {
+      const x = rnd() * W * T, y = rnd() * H * T;
+      if (!floorTile(x, y)) continue;
+      stain(x, y, 10 + rnd() * 42, 0.5 + rnd() * 0.5, rnd() * 3, 'rgba(0,0,0,0.13)');
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = rnd() * W * T, y = rnd() * H * T;
+      if (inRoom(x, y, FL.concrete) || inRoom(x, y, FL.yard) || inRoom(x, y, FL.depot) || inRoom(x, y, FL.cell)) crack(x, y, 26 + rnd() * 50, rnd);
+    }
+    // exterior plaza: crosswalk, bays, puddles
+    add(44 * T, 7 * T, 52 * T, 8 * T, g => {
+      g.fillStyle = 'rgba(230,230,220,0.2)';
+      for (let x = 44 * T + 6; x < 52 * T - 4; x += 16) g.fillRect(x, 7 * T + 4, 8, T - 8);
+    });
+    for (const x of [35, 39, 56, 60]) paintBox(x * T, 1 * T + 6, 2, 2 * T, 'rgba(230,230,220,0.16)');
+    add(44 * T, 1 * T, 52 * T, 1 * T + 10, g => stripes(g, 44 * T, 1 * T, 8 * T, 10, 0.5));
+    for (let i = 0; i < 7; i++) puddle((35 + rnd() * 26) * T, (1.5 + rnd() * 5) * T, 18 + rnd() * 26);
+    // lobby: entrance mat and polished reflections
+    add(44 * T, 8 * T, 52 * T, 10.5 * T, g => {
+      g.fillStyle = 'rgba(14,16,20,0.55)'; g.fillRect(44 * T + 4, 8 * T + 4, 8 * T - 8, 2.2 * T);
+      g.fillStyle = 'rgba(255,255,255,0.03)';
+      for (let x = 44 * T + 8; x < 52 * T - 8; x += 6) g.fillRect(x, 8 * T + 8, 2, 2 * T - 6);
+    });
+    add(36 * T, 9 * T, 60 * T, 19 * T, g => {
+      const gr = g.createLinearGradient(36 * T, 9 * T, 60 * T, 19 * T);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.035)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.06)');
+      gr.addColorStop(0.55, 'rgba(255,255,255,0.035)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(36 * T, 9 * T, 24 * T, 10 * T);
+    });
+    // vehicle bay and freight dock: lanes, bays, tyre marks and oil
+    for (const [x0, x1] of [[3, 21], [75, 93]]) {
+      add(x0 * T, 3 * T, x1 * T, 15 * T, g => {
+        g.fillStyle = 'rgba(214,164,52,0.3)';
+        g.fillRect(x0 * T + 8, 7 * T, (x1 - x0) * T - 16, 3);
+        g.fillStyle = 'rgba(230,230,220,0.14)';
+        for (let x = x0 + 1; x < x1 - 1; x += 4) g.fillRect(x * T, 7.6 * T, 2, 6 * T);
+      });
+      add(x0 * T, 3 * T, x1 * T, 3 * T + 12, g => stripes(g, x0 * T + 4, 3 * T + 2, (x1 - x0) * T - 8, 10, 0.55));
+      for (let i = 0; i < 9; i++) stain((x0 + 1 + rnd() * (x1 - x0 - 2)) * T, (4 + rnd() * 10) * T, 8 + rnd() * 18, 0.6, rnd() * 3, 'rgba(6,6,4,0.45)');
+      for (let i = 0; i < 4; i++) {
+        const sx = (x0 + 3 + rnd() * (x1 - x0 - 6)) * T, sy = (6 + rnd() * 6) * T, a = rnd() * 3, r = 70 + rnd() * 90;
+        add(sx - r, sy - r, sx + r, sy + r, g => {
+          g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 5;
+          for (const o of [-14, 14]) { g.beginPath(); g.arc(sx, sy, r + o, a, a + 1.1); g.stroke(); }
+        });
+      }
+    }
+    // atrium inlay ring around the seal
+    add(LOGO.x - 130, LOGO.y - 130, LOGO.x + 130, LOGO.y + 130, g => {
+      g.strokeStyle = 'rgba(255,255,255,0.05)'; g.lineWidth = 3;
+      g.beginPath(); g.arc(LOGO.x, LOGO.y, 118, 0, core.TAU); g.stroke();
+      g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1;
+      g.beginPath(); g.arc(LOGO.x, LOGO.y, 124, 0, core.TAU); g.stroke();
+    });
+    // wayfinding stripes
+    add(18 * T, 35 * T, 31 * T, 43 * T, g => { g.fillStyle = 'rgba(80,200,170,0.22)'; g.fillRect(18 * T + 6, 42 * T + 20, 13 * T - 12, 3); });
+    add(65 * T, 22 * T, 78 * T, 32 * T, g => { g.fillStyle = 'rgba(90,170,255,0.2)'; g.fillRect(65 * T + 6, 31 * T + 20, 13 * T - 12, 3); });
+    // server cable trays
+    add(80 * T, 29 * T, 93 * T, 43 * T, g => {
+      g.fillStyle = 'rgba(0,0,0,0.3)';
+      for (const x of [84, 88]) g.fillRect(x * T + 10, 30 * T, 12, 12 * T);
+      g.fillStyle = 'rgba(255,190,90,0.08)';
+      for (const x of [84, 88]) for (let y = 30 * T + 8; y < 42 * T; y += 24) g.fillRect(x * T + 11, y, 10, 2);
+    });
+    // containment corridor edge lines, arrows and door hazards
+    add(6 * T, 44 * T, 90 * T, 48 * T, g => {
+      g.fillStyle = 'rgba(214,164,52,0.35)';
+      g.fillRect(6 * T + 6, 44 * T + 5, 84 * T - 12, 3);
+      g.fillRect(6 * T + 6, 48 * T - 8, 84 * T - 12, 3);
+    });
+    chevrons(48 * T, 37.6 * T, 4, 40);
+    for (const c of cells) {
+      add(c.door[0] * T - 16, (c.doorRow - 1) * T + 14, c.door[1] * T + T + 16, c.doorRow * T, g => stripes(g, c.door[0] * T - 16, (c.doorRow - 1) * T + 14, 2 * T + 32, 18, 0.55));
+      drain(c.x, c.y + 1.5 * T);
+    }
+    // cell interiors: stains in 173, corrosion in 106
+    for (let i = 0; i < 12; i++) {
+      const x = (26 + rnd() * 8) * T, y = (50 + rnd() * 7) * T, r = 6 + rnd() * 18;
+      stain(x, y, r, 0.6, rnd() * 3, `rgba(${70 + rnd() * 30},${30 + rnd() * 10},20,0.32)`);
+    }
+    for (let i = 0; i < 30; i++) {
+      const x = (61 + rnd() * 10) * T, y = (49 + rnd() * 9) * T, r = 10 + rnd() * 34;
+      add(x - r, y - r, x + r, y + r, g => {
+        const gr = g.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, 'rgba(16,10,6,0.75)'); gr.addColorStop(0.7, 'rgba(30,18,10,0.4)'); gr.addColorStop(1, 'rgba(30,18,10,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, core.TAU); g.fill();
+      });
+    }
+    // entry hazard bands for the shafts
+    for (const x of [8, 84]) add(x * T, 15 * T, (x + 4) * T, 15 * T + 10, g => stripes(g, x * T, 15 * T, 4 * T, 10, 0.5));
+  })();
 
   // Official SCP Wiki vector shared with the masthead and app icons
   let logoStamp: HTMLCanvasElement | null = null;
-  const drawLogo: SiteMap['drawLogo'] = function (g, cx, cy, R) {
-    if (!logoStamp) return;
-    g.save();
-    g.globalAlpha = 0.075;
-    g.drawImage(logoStamp, cx - R, cy - R, R * 2, R * 2);
-    g.restore();
-  };
   const loadArtwork: SiteMap['loadArtwork'] = signal => {
     const foundationLogo = new Image();
     foundationLogo.addEventListener('load', () => {
@@ -391,177 +627,347 @@ export const map: SiteMap = (() => {
       stamp.globalCompositeOperation = 'source-in';
       stamp.fillStyle = '#fff';
       stamp.fillRect(0, 0, 256, 256);
-      // The floor can be baked before the image finishes loading
-      if (M.floorCanvas) {
-        const g = core.canvasContext(M.floorCanvas);
-        g.save();
-        g.scale(M.FS, M.FS);
-        M.drawLogo(g, 32 * T, 20 * T, 82);
-        g.restore();
-      }
+      // The floor can be painted before the image finishes loading
+      M.floor?.invalidate(LOGO.x - LOGO.r, LOGO.y - LOGO.r, LOGO.x + LOGO.r, LOGO.y + LOGO.r);
     }, { once: true, signal });
     foundationLogo.src = new URL('icons/seal.svg', document.baseURI).href;
   };
 
-  function drawProp(g: CanvasRenderingContext2D, p: MapProp, rnd: () => number) {
-    const x = p.x * T, y = p.y * T, w = p.w * T, h = p.h * T;
-    g.fillStyle = 'rgba(0,0,0,0.45)';
-    core.rr(g, x + 4, y + 5, w - 2, h - 2, 4); g.fill();
-    if (p.type === 1) {
-      for (let i = 0; i < p.w; i++) for (let j = 0; j < p.h; j++) {
-        const cx = x + i * T, cy = y + j * T;
-        g.fillStyle = '#4a503e'; core.rr(g, cx + 2, cy + 2, T - 4, T - 4, 3); g.fill();
-        g.fillStyle = '#5a614c'; core.rr(g, cx + 4, cy + 4, T - 8, T - 8, 2); g.fill();
-        g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 2;
-        g.beginPath(); g.moveTo(cx + 5, cy + 5); g.lineTo(cx + T - 5, cy + T - 5); g.moveTo(cx + T - 5, cy + 5); g.lineTo(cx + 5, cy + T - 5); g.stroke();
-        g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(cx + 4, cy + 4, T - 8, 3);
+  /* Floor finishes, one tile at a time */
+  function paintTile(g: CanvasRenderingContext2D, x: number, y: number, f: number) {
+    const px = x * T, py = y * T, n = hash(x, y), v = n * 6 - 3;
+    if (f === FL.concrete) {
+      const tone = 54 + hash(x >> 1, y >> 1, 2) * 9 + v * 0.5;
+      g.fillStyle = rgb(tone, tone + 3, tone + 8); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.32)';
+      if (!(x & 1)) g.fillRect(px, py, 1, T);
+      if (!(y & 1)) g.fillRect(px, py, T, 1);
+      g.fillStyle = 'rgba(255,255,255,0.04)';
+      if (x & 1) g.fillRect(px + T - 1, py, 1, T);
+      if (y & 1) g.fillRect(px, py + T - 1, T, 1);
+    } else if (f === FL.grate) {
+      g.fillStyle = rgb(44 + v, 48 + v, 54 + v); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.42)';
+      for (let k = 4; k < T - 3; k += 5) g.fillRect(px + 3, py + k, T - 6, 2.4);
+      g.fillStyle = 'rgba(255,255,255,0.05)';
+      for (let k = 6.4; k < T - 3; k += 5) g.fillRect(px + 3, py + k, T - 6, 0.8);
+      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(px, py, T, 1.5); g.fillRect(px, py, 1.5, T);
+      g.fillStyle = 'rgba(255,255,255,0.08)';
+      for (const [bx, by] of [[3, 3], [T - 5, 3], [3, T - 5], [T - 5, T - 5]]) g.fillRect(px + bx, py + by, 2, 2);
+    } else if (f === FL.lobby) {
+      const b = ((x + y) & 1 ? 72 : 62) + v * 0.4;
+      g.fillStyle = rgb(b, b + 2, b + 6); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
+      g.fillStyle = 'rgba(255,255,255,0.045)';
+      g.beginPath(); g.moveTo(px + 1, py + T); g.lineTo(px + 11, py + T); g.lineTo(px + T, py + 11); g.lineTo(px + T, py + 1); g.closePath(); g.fill();
+    } else if (f === FL.lab) {
+      g.fillStyle = rgb(76 + v * 0.5, 82 + v * 0.5, 92 + v * 0.5); g.fillRect(px, py, T, T);
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+        const k = hash(x * 2 + i, y * 2 + j, 7);
+        if (k < 0.18) { g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(px + i * 16, py + j * 16, 16, 16); }
+        else if (k > 0.9) { g.fillStyle = 'rgba(0,10,30,0.07)'; g.fillRect(px + i * 16, py + j * 16, 16, 16); }
       }
-    } else if (p.type === 2) {
-      g.fillStyle = '#6a6a64'; core.rr(g, x + 1, y + 6, w - 2, h - 12, 4); g.fill();
-      g.fillStyle = '#7b7b74'; core.rr(g, x + 3, y + 9, w - 6, h - 18, 3); g.fill();
-      stripes(g, x + 6, y + 12, w - 12, h - 24, 0.75);
-    } else if (p.type === 3) {
-      g.fillStyle = '#2e2a26'; core.rr(g, x + 1, y + 3, w - 2, h - 6, 3); g.fill();
-      g.fillStyle = '#3a352f'; core.rr(g, x + 3, y + 5, w - 6, h - 10, 2); g.fill();
-      for (let i = 0; i < p.w; i += 2) {
-        g.fillStyle = '#15181c'; g.fillRect(x + i * T + 10, y + 7, 18, 11);
-        g.fillStyle = 'rgba(120,200,255,0.35)'; g.fillRect(x + i * T + 12, y + 9, 14, 7);
-        g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(x + i * T + 34, y + 12, 14, 8);
+      g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
+      g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(px + 16, py, 1, T); g.fillRect(px, py + 16, T, 1);
+    } else if (f === FL.cell) {
+      const b = 54 + v;
+      g.fillStyle = rgb(b + 3, b + 1, b - 1); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.2)';
+      if (x % 3 === 0) g.fillRect(px, py, 1, T);
+      if (y % 3 === 0) g.fillRect(px, py, T, 1);
+    } else if (f === FL.rot) {
+      const b = 44 + v;
+      g.fillStyle = rgb(b + 6, b + 1, b - 4); g.fillRect(px, py, T, T);
+      if (n < 0.5) {
+        g.fillStyle = 'rgba(20,12,6,0.3)';
+        g.beginPath(); g.ellipse(px + hash(x, y, 5) * T, py + hash(x, y, 6) * T, 6 + n * 18, 4 + n * 10, n * 6, 0, core.TAU); g.fill();
       }
-    } else if (p.type === 4) {
-      g.fillStyle = '#16191e'; core.rr(g, x + 2, y + 1, w - 4, h - 2, 3); g.fill();
-      g.fillStyle = '#20252c'; g.fillRect(x + 5, y + 4, w - 10, h - 8);
-      g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 1;
-      for (let k = y + 8; k < y + h - 6; k += 6) { g.beginPath(); g.moveTo(x + 7, k); g.lineTo(x + w - 7, k); g.stroke(); }
-      for (let k = y + 9; k < y + h - 8; k += 12) M.leds.push({ x: x + w - 9, y: k, c: rnd() < 0.7 ? 0 : 1, ph: rnd() * 10 });
-    } else if (p.type === 5) {
-      g.fillStyle = '#25332a'; core.rr(g, x + 2, y + 1, w - 3, h - 2, 3); g.fill();
-      g.fillStyle = '#2f4034'; g.fillRect(x + 5, y + 4, w - 10, h - 8);
-      g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x + w / 2 - 1, y + 6, 2, h - 12);
-      g.fillStyle = 'rgba(232,176,74,0.7)'; g.fillRect(x + 7, y + h / 2 - 8, 4, 16);
-    } else if (p.type === 6) {
-      g.fillStyle = '#2b3036'; core.rr(g, x + 1, y + 3, w - 2, h - 6, 3); g.fill();
-      g.fillStyle = '#d6dde4'; g.globalAlpha = 0.15; g.fillRect(x + 6, y + 7, w - 12, h - 14); g.globalAlpha = 1;
+    } else if (f === FL.server) {
+      g.fillStyle = rgb(34 + v * 0.5, 39 + v * 0.5, 48 + v * 0.5); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(px, py, T, 1.5); g.fillRect(px, py, 1.5, T);
+      g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(px + 1.5, py + 1.5, T - 3, 1);
+      if (hash(x, y, 8) < 0.35) {
+        g.fillStyle = 'rgba(0,0,0,0.45)';
+        for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) g.fillRect(px + 5 + i * 4, py + 5 + j * 4, 2, 2);
+      } else {
+        g.fillStyle = 'rgba(255,255,255,0.08)';
+        for (const [bx, by] of [[4, 4], [T - 6, 4], [4, T - 6], [T - 6, T - 6]]) g.fillRect(px + bx, py + by, 2, 2);
+      }
+    } else if (f === FL.med) {
+      const b = 92 + v * 0.4;
+      g.fillStyle = rgb(b - 4, b + 4, b + 2); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,30,25,0.14)';
+      g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T); g.fillRect(px + 16, py, 1, T); g.fillRect(px, py + 16, T, 1);
+      g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(px + 2, py + 2, 12, 2);
+    } else if (f === FL.depot) {
+      const tone = 58 + hash(x >> 2, y >> 2, 9) * 6 + v * 0.6;
+      g.fillStyle = rgb(tone, tone + 5, tone + 2); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      if (x % 4 === 0) g.fillRect(px, py, 1, T);
+      if (y % 4 === 0) g.fillRect(px, py, T, 1);
+      if (n < 0.3) {
+        g.fillStyle = 'rgba(0,0,0,0.06)';
+        g.beginPath(); g.ellipse(px + 16, py + 16, 14, 9, n * 9, 0, core.TAU); g.fill();
+      }
+    } else if (f === FL.office) {
+      const alt = (x + y) & 1, b = 50 + v * 0.4 + alt * 2;
+      g.fillStyle = rgb(b, b + 4, b + 14); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.12)';
+      for (let k = 2; k < T; k += 4) alt ? g.fillRect(px, py + k, T, 1) : g.fillRect(px + k, py, 1, T);
+      g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
+    } else {
+      const b = 42 + v;
+      g.fillStyle = rgb(b, b + 1, b + 3); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(255,255,255,0.035)';
+      for (let k = 0; k < 6; k++) g.fillRect(px + hash(x, y, 50 + k) * T, py + hash(x, y, 60 + k) * T, 1.5, 1.5);
+    }
+    for (let k = 0; k < 4; k++) {
+      const a = hash(x, y, 20 + k), b = hash(x, y, 30 + k);
+      g.fillStyle = hash(x, y, 40 + k) < 0.5 ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.045)';
+      g.fillRect(px + a * T, py + b * T, 1 + a * 2, 1 + b * 2);
     }
   }
 
-  const renderFloor: SiteMap['renderFloor'] = function () {
-    const FS = 1.5;
-    M.FS = FS;
-    const c = document.createElement('canvas');
-    c.width = Math.ceil(M.pw * FS); c.height = Math.ceil(M.ph * FS);
-    const g = core.canvasContext(c);
-    g.scale(FS, FS);
-    const rnd = core.seeded(109);
-    g.fillStyle = '#0c0e11'; g.fillRect(0, 0, M.pw, M.ph);
-    M.leds = [];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (tiles[idx(x, y)] === 1) continue;
-      const px = x * T, py = y * T, f = ftype[idx(x, y)];
-      const v = rnd() * 6 - 3;
-      if (f === 0) {
-        const b = 58 + v;
-        g.fillStyle = `rgb(${b},${b + 3},${b + 8})`; g.fillRect(px, py, T, T);
-        if ((x + y) % 2 === 0) { g.fillStyle = 'rgba(255,255,255,0.015)'; g.fillRect(px, py, T, T); }
-        g.fillStyle = 'rgba(0,0,0,0.28)';
-        if (x % 2 === 0) g.fillRect(px, py, 1, T);
-        if (y % 2 === 0) g.fillRect(px, py, T, 1);
-      } else if (f === 1) {
-        g.fillStyle = `rgb(${46 + v},${50 + v},${56 + v})`; g.fillRect(px, py, T, T);
-        g.fillStyle = 'rgba(0,0,0,0.32)';
-        for (let k = 3; k < T; k += 6) g.fillRect(px + 3, py + k, T - 6, 2);
-        g.fillStyle = 'rgba(255,255,255,0.035)';
-        for (let k = 5; k < T; k += 6) g.fillRect(px + 3, py + k, T - 6, 1);
-        g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
-      } else if (f === 2) {
-        const alt = (Math.floor(x / 2) + Math.floor(y / 2)) % 2;
-        const b = (alt ? 70 : 64) + v * 0.5;
-        g.fillStyle = `rgb(${b},${b + 2},${b + 6})`; g.fillRect(px, py, T, T);
+  /* Soft shadow where floor meets a wall */
+  function paintOcclusion(g: CanvasRenderingContext2D, x: number, y: number) {
+    const px = x * T, py = y * T;
+    for (const [ox, oy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      if (M.tileAt(x + ox, y + oy) !== 1) continue;
+      // The wall face already shades the floor in front of it, so the shadow below a wall is longer
+      const reach = oy === -1 ? 22 : 14;
+      let gr;
+      if (oy === -1) gr = g.createLinearGradient(0, py, 0, py + reach);
+      else if (oy === 1) gr = g.createLinearGradient(0, py + T, 0, py + T - reach);
+      else if (ox === -1) gr = g.createLinearGradient(px, 0, px + reach, 0);
+      else gr = g.createLinearGradient(px + T, 0, px + T - reach, 0);
+      gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(px, py, T, T);
+    }
+  }
+
+  /* Walls read as solid blocks: a dark top, a lit face toward the viewer and thin side bevels */
+  const FACE = 12;
+  const faceColor: Record<number, string> = {
+    [FL.concrete]: '#3b434d', [FL.grate]: '#373f48', [FL.lobby]: '#4f463a', [FL.lab]: '#4d5b6c', [FL.cell]: '#46413a', [FL.rot]: '#3f3329',
+    [FL.server]: '#2d3646', [FL.med]: '#4b5f5c', [FL.depot]: '#444b3d', [FL.office]: '#4e4a40', [FL.yard]: '#605f58',
+  };
+  const topPatterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>();
+  let topTexture: HTMLCanvasElement | null = null;
+  function topPattern(g: CanvasRenderingContext2D) {
+    if (topPatterns.has(g)) return topPatterns.get(g) ?? null;
+    if (!topTexture) {
+      topTexture = document.createElement('canvas');
+      topTexture.width = topTexture.height = 64;
+      const t = core.canvasContext(topTexture);
+      t.strokeStyle = 'rgba(255,255,255,0.03)'; t.lineWidth = 1;
+      for (let k = -64; k < 128; k += 8) { t.beginPath(); t.moveTo(k, 64); t.lineTo(k + 64, 0); t.stroke(); }
+      const rnd = core.seeded(7);
+      for (let i = 0; i < 90; i++) { t.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.03)'; t.fillRect(rnd() * 64, rnd() * 64, 1.5, 1.5); }
+    }
+    const pattern = g.createPattern(topTexture, 'repeat');
+    topPatterns.set(g, pattern);
+    return pattern;
+  }
+  function paintWall(g: CanvasRenderingContext2D, x: number, y: number) {
+    const px = x * T, py = y * T;
+    g.fillStyle = '#12151a'; g.fillRect(px, py, T, T);
+    const pattern = topPattern(g);
+    if (pattern) { g.fillStyle = pattern; g.fillRect(px, py, T, T); }
+    g.fillStyle = 'rgba(0,0,0,0.4)';
+    if (!(x & 1)) g.fillRect(px, py, 1, T);
+    if (!(y & 1)) g.fillRect(px, py, T, 1);
+    if (!(x & 1) && !(y & 1)) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(px + 3, py + 3, 1.5, 1.5); }
+    const open = (i: number, j: number) => M.tileAt(i, j) !== 1;
+    if (open(x - 1, y)) {
+      g.fillStyle = '#1a1f25'; g.fillRect(px, py, 4, T);
+      g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(px, py, 1, T);
+    }
+    if (open(x + 1, y)) {
+      g.fillStyle = '#161a20'; g.fillRect(px + T - 4, py, 4, T);
+      g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(px + T - 1, py, 1, T);
+    }
+    if (open(x, y - 1)) {
+      g.fillStyle = '#232a32'; g.fillRect(px, py, T, 3);
+      g.fillStyle = 'rgba(255,255,255,0.09)'; g.fillRect(px, py, T, 1);
+    }
+    if (!open(x, y + 1)) return;
+    const f = ftype[idx(x, y + 1)], fy = py + T - FACE;
+    g.fillStyle = faceColor[f] ?? faceColor[FL.concrete]; g.fillRect(px, fy, T, FACE);
+    g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(px, fy, T, 1.5);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(px, fy + 1.5, T, 1);
+    g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(px, py + T - 3, T, 3); g.fillRect(px, fy, 1, FACE);
+    if (f === FL.lab || f === FL.med || f === FL.office || f === FL.lobby) { g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(px + 16, fy, 1, FACE); }
+    if (f === FL.yard) { g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect(px, fy + 6, T, 1); }
+    if (f === FL.depot) stripes(g, px, py + T - 4, T, 3, 0.55);
+    const k = hash(x, y, 11);
+    if (k < 0.1) {
+      g.fillStyle = '#15191e'; g.fillRect(px + 9, fy + 3, 14, 6);
+      g.fillStyle = 'rgba(255,255,255,0.09)';
+      for (let i = 0; i < 3; i++) g.fillRect(px + 10, fy + 4 + i * 2, 12, 0.8);
+    } else if (k < 0.16) {
+      g.fillStyle = '#d8d2c0'; g.fillRect(px + 11, fy + 3, 10, 3);
+    } else if (k < 0.22 && f !== FL.yard && f !== FL.grate) {
+      g.fillStyle = f === FL.med ? '#2f7d6e' : f === FL.lab ? '#2a5a8a' : '#6b5a2a'; g.fillRect(px + 8, fy + 3, 16, 5);
+    }
+  }
+
+  /* Props: drop shadow, a side face toward the viewer, then the top */
+  function block(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, top: string, side: string, lift = 5, r = 3) {
+    g.fillStyle = 'rgba(0,0,0,0.42)'; core.rr(g, x + 3, y + 5, w, h, r); g.fill();
+    g.fillStyle = side; core.rr(g, x, y, w, h, r); g.fill();
+    g.fillStyle = top; core.rr(g, x, y, w, h - lift, r); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.09)'; g.fillRect(x + r, y + 1, Math.max(0, w - r * 2), 1.2);
+  }
+  function screen(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, glow: string) {
+    g.fillStyle = '#0f1216'; g.fillRect(x, y, w, h);
+    g.fillStyle = glow; g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x + 1.5, y + 1.5, w - 3, 1);
+  }
+  function paintProp(g: CanvasRenderingContext2D, p: MapProp) {
+    const x = p.x * T, y = p.y * T, w = p.w * T, h = p.h * T, k = hash(p.x, p.y, 13);
+    switch (p.type) {
+      case PR.crate:
+        for (let i = 0; i < p.w; i++) for (let j = 0; j < p.h; j++) {
+          const cx = x + i * T, cy = y + j * T;
+          block(g, cx + 2, cy + 2, T - 4, T - 4, '#5a6447', '#3c4430');
+          g.strokeStyle = 'rgba(0,0,0,0.32)'; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(cx + 6, cy + 6); g.lineTo(cx + T - 6, cy + T - 11); g.moveTo(cx + T - 6, cy + 6); g.lineTo(cx + 6, cy + T - 11); g.stroke();
+          g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 1; g.strokeRect(cx + 4.5, cy + 4.5, T - 9, T - 14);
+          if (hash(p.x + i, p.y + j, 14) < 0.5) { g.fillStyle = 'rgba(230,220,190,0.35)'; g.fillRect(cx + 9, cy + 11, 14, 3); }
+        }
+        break;
+      case PR.barrier:
+        block(g, x + 1, y + 7, w - 2, h - 13, '#85857c', '#5c5c56', 6, 4);
+        g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 4, y + 11, w - 8, 2);
+        stripes(g, x + 5, y + h - 11, w - 10, 4, 0.85);
+        break;
+      case PR.desk:
+        block(g, x + 1, y + 3, w - 2, h - 6, '#3c3731', '#26221e');
+        for (let i = 0; i < p.w; i += 2) {
+          screen(g, x + i * T + 8, y + 6, 20, 10, 'rgba(110,190,255,0.45)');
+          g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x + i * T + 34, y + 10, 16, 6);
+        }
+        break;
+      case PR.rack:
+        block(g, x + 2, y + 1, w - 4, h - 2, '#1e2329', '#121519', 4);
+        g.fillStyle = 'rgba(0,0,0,0.6)';
+        for (let k2 = y + 7; k2 < y + h - 8; k2 += 5) g.fillRect(x + 6, k2, w - 16, 1.4);
+        g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x + 4, y + 3, 1, h - 10);
+        break;
+      case PR.locker:
+        block(g, x + 2, y + 1, w - 3, h - 2, '#2f4536', '#1f2e24');
+        g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x + w / 2 - 1, y + 5, 2, h - 14);
+        g.fillStyle = 'rgba(232,176,74,0.75)'; g.fillRect(x + 6, y + h / 2 - 9, 4, 16);
+        g.fillStyle = 'rgba(126,224,160,0.6)'; g.fillRect(x + w - 11, y + 8, 5, 5);
+        break;
+      case PR.bench:
+        block(g, x + 2, y + 8, w - 4, h - 15, '#55473a', '#33291f', 4);
+        g.fillStyle = 'rgba(0,0,0,0.25)';
+        for (let i = x + 8; i < x + w - 6; i += 7) g.fillRect(i, y + 9, 1.5, h - 20);
+        break;
+      case PR.cubicle:
+        block(g, x + 1, y + 2, w - 2, h - 5, '#4a463e', '#2f2c27');
+        g.fillStyle = '#2b2f36'; g.fillRect(x + 1, y + 2, w - 2, 4);
+        screen(g, x + 12, y + 9, 16, 9, 'rgba(120,200,255,0.4)');
+        screen(g, x + w - 26, y + 9, 12, 9, 'rgba(255,220,160,0.3)');
+        g.fillStyle = '#20242a'; g.beginPath(); g.arc(x + w / 2, y + h - 1, 6, 0, core.TAU); g.fill();
+        break;
+      case PR.bed:
+        block(g, x + 3, y + 1, w - 6, h - 2, '#c3ccce', '#848e91');
+        g.fillStyle = '#eef2f2'; core.rr(g, x + 6, y + 4, w - 12, 10, 3); g.fill();
+        g.fillStyle = k < 0.5 ? '#3f8a7c' : '#4f7fa8'; core.rr(g, x + 5, y + 18, w - 10, h - 28, 2); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x + 6, y + 19, w - 12, 2);
+        break;
+      case PR.shelf:
+        block(g, x + 1, y + 3, w - 2, h - 6, '#3d4248', '#25282c');
+        for (let i = x + 4; i < x + w - 10; i += 11) {
+          const c = hash(i, p.y, 15);
+          g.fillStyle = c < 0.4 ? '#7a6a4a' : c < 0.7 ? '#52606e' : '#6b4a3a';
+          g.fillRect(i, y + 6, 9, h - 17);
+          g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(i, y + 6, 9, 1.5);
+        }
+        break;
+      case PR.truck: {
+        g.fillStyle = 'rgba(0,0,0,0.45)'; core.rr(g, x + 9, y + 9, w - 10, h - 6, 8); g.fill();
+        g.fillStyle = '#16191d';
+        for (const wy of [y + 20, y + h - 40]) { g.fillRect(x + 4, wy, 8, 24); g.fillRect(x + w - 12, wy, 8, 24); }
+        block(g, x + 9, y + 40, w - 18, h - 46, '#c8ccd0', '#8b9298', 6, 4);
+        g.fillStyle = 'rgba(0,0,0,0.12)';
+        for (let i = y + 48; i < y + h - 14; i += 8) g.fillRect(x + 12, i, w - 24, 1.5);
+        g.fillStyle = '#2f5d8f'; g.fillRect(x + 9, y + h - 34, w - 18, 4);
+        block(g, x + 12, y + 6, w - 24, 38, '#2c4a6c', '#1c3048', 5, 6);
+        g.fillStyle = '#10161d'; core.rr(g, x + 16, y + 9, w - 32, 12, 3); g.fill();
+        g.fillStyle = 'rgba(180,220,255,0.18)'; g.fillRect(x + 18, y + 10, w - 36, 2);
+        g.fillStyle = 'rgba(255,230,170,0.7)'; g.fillRect(x + 14, y + 6, 5, 3); g.fillRect(x + w - 19, y + 6, 5, 3);
+        break;
+      }
+      case PR.container: {
+        const body = k < 0.5 ? ['#7a3b2a', '#55281c'] : ['#2f5a78', '#1e3c52'];
+        block(g, x + 1, y + 2, w - 2, h - 4, body[0], body[1], 7, 2);
+        g.fillStyle = 'rgba(0,0,0,0.22)';
+        for (let i = x + 5; i < x + w - 4; i += 5) g.fillRect(i, y + 4, 1.5, h - 15);
+        g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + 1, y + 2, w - 2, 2);
+        break;
+      }
+      case PR.planter:
+        block(g, x + 3, y + 3, T - 6, T - 6, '#4c5157', '#33373c', 4);
+        g.fillStyle = '#1d1a16'; g.beginPath(); g.arc(x + 16, y + 14, 9, 0, core.TAU); g.fill();
+        for (let i = 0; i < 7; i++) {
+          const a = i / 7 * core.TAU + k * 3;
+          g.fillStyle = i & 1 ? '#3f6b3a' : '#56904c';
+          g.beginPath(); g.ellipse(x + 16 + Math.cos(a) * 6, y + 14 + Math.sin(a) * 6, 7, 3.2, a, 0, core.TAU); g.fill();
+        }
+        g.fillStyle = '#6aa85c'; g.beginPath(); g.arc(x + 16, y + 14, 3, 0, core.TAU); g.fill();
+        break;
+      case PR.generator:
+        block(g, x + 3, y + 3, w - 6, h - 6, '#4b4d42', '#30322a', 7);
+        g.fillStyle = 'rgba(0,0,0,0.4)';
+        for (let i = 0; i < 4; i++) g.fillRect(x + 10, y + 12 + i * 6, w - 34, 2.5);
+        g.fillStyle = '#23252a'; g.beginPath(); g.arc(x + w - 16, y + 16, 7, 0, core.TAU); g.fill();
+        g.fillStyle = '#111316'; g.beginPath(); g.arc(x + w - 16, y + 16, 4, 0, core.TAU); g.fill();
+        stripes(g, x + 6, y + h - 16, w - 12, 4, 0.8);
+        g.fillStyle = '#7ee0a0'; g.fillRect(x + w - 14, y + h - 26, 4, 3);
+        break;
+      case PR.bench2:
+        block(g, x + 1, y + 3, w - 2, h - 6, '#c2cad2', '#7b858e');
+        g.fillStyle = '#9aa4ad'; g.fillRect(x + 6, y + 7, 22, 10);
+        g.fillStyle = '#5a646e'; g.fillRect(x + 8, y + 9, 18, 6);
+        g.fillStyle = '#2a2f36'; g.beginPath(); g.arc(x + 46, y + 12, 5, 0, core.TAU); g.fill(); g.fillRect(x + 44, y + 12, 4, 8);
+        for (let i = 0; i < 3; i++) { g.fillStyle = ['rgba(90,200,230,0.8)', 'rgba(140,230,150,0.8)', 'rgba(230,150,90,0.8)'][i]; g.beginPath(); g.arc(x + 64 + i * 8, y + 12, 3, 0, core.TAU); g.fill(); }
+        break;
+      case PR.counter:
+        block(g, x + 1, y + 2, w - 2, h - 5, '#5c4834', '#3a2c20', 6);
+        g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x + 4, y + 5, w - 8, 3);
+        for (let i = 1; i < p.w; i += 3) screen(g, x + i * T + 2, y + 9, 18, 9, 'rgba(110,190,255,0.42)');
+        break;
+      case PR.pallet:
+        g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x + 6, y + 8, w - 6, h - 6);
+        g.fillStyle = '#6d5638'; g.fillRect(x + 3, y + 3, w - 6, h - 6);
         g.fillStyle = 'rgba(0,0,0,0.3)';
-        if (x % 2 === 0) g.fillRect(px, py, 1, T);
-        if (y % 2 === 0) g.fillRect(px, py, T, 1);
-        g.fillStyle = 'rgba(255,255,255,0.03)';
-        g.beginPath(); g.moveTo(px, py + T); g.lineTo(px + 10, py + T); g.lineTo(px + T, py + 10); g.lineTo(px + T, py); g.closePath(); g.fill();
-      } else if (f === 3) {
-        const b = 74 + v * 0.6;
-        g.fillStyle = `rgb(${b},${b + 5},${b + 12})`; g.fillRect(px, py, T, T);
-        g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
-        g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(px + 16, py, 1, T); g.fillRect(px, py + 16, T, 1);
-      } else if (f === 4) {
-        const b = 56 + v;
-        g.fillStyle = `rgb(${b + 2},${b + 1},${b})`; g.fillRect(px, py, T, T);
-      } else if (f === 5) {
-        const b = 46 + v;
-        g.fillStyle = `rgb(${b + 4},${b},${b - 4})`; g.fillRect(px, py, T, T);
-      }
+        for (let i = y + 9; i < y + h - 4; i += 9) g.fillRect(x + 3, i, w - 6, 2);
+        block(g, x + 9, y + 7, w - 22, h - 22, '#8a7350', '#62502f', 5, 2);
+        g.fillStyle = 'rgba(230,220,190,0.3)'; g.fillRect(x + w / 2 - 6, y + 7, 3, h - 27);
+        break;
     }
-    // speckle and wear
-    for (let i = 0; i < 9000; i++) {
-      const x = rnd() * M.pw, y = rnd() * M.ph;
-      if (tiles[idx(Math.floor(x / T), Math.floor(y / T))] === 1) continue;
-      g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.04)';
-      g.fillRect(x, y, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+
+  /* Paints every static layer that touches a world rectangle: floors, decoration, props and walls */
+  function paintFloor(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+    const tx0 = core.clamp(Math.floor(x0 / T), 0, W - 1), tx1 = core.clamp(Math.floor(x1 / T), 0, W - 1);
+    const ty0 = core.clamp(Math.floor(y0 / T), 0, H - 1), ty1 = core.clamp(Math.floor(y1 / T), 0, H - 1);
+    g.fillStyle = '#0c0e11';
+    g.fillRect(tx0 * T, ty0 * T, (tx1 - tx0 + 1) * T, (ty1 - ty0 + 1) * T);
+    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (tiles[idx(x, y)] !== 1) paintTile(g, x, y, ftype[idx(x, y)]);
+    for (const d of decor) if (d.x1 >= x0 && d.x0 <= x1 && d.y1 >= y0 && d.y0 <= y1) d.draw(g);
+    if (logoStamp && LOGO.x + LOGO.r >= x0 && LOGO.x - LOGO.r <= x1 && LOGO.y + LOGO.r >= y0 && LOGO.y - LOGO.r <= y1) {
+      g.globalAlpha = 0.075;
+      g.drawImage(logoStamp, LOGO.x - LOGO.r, LOGO.y - LOGO.r, LOGO.r * 2, LOGO.r * 2);
+      g.globalAlpha = 1;
     }
-    for (let i = 0; i < 160; i++) {
-      const x = rnd() * M.pw, y = rnd() * M.ph;
-      if (tiles[idx(Math.floor(x / T), Math.floor(y / T))] === 1) continue;
-      const r = 10 + rnd() * 40;
-      const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, 'rgba(0,0,0,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r, r * (0.5 + rnd() * 0.5), rnd() * 3, 0, core.TAU); g.fill();
-    }
-    // corroded cell
-    for (let i = 0; i < 26; i++) {
-      const x = (44 + rnd() * 10) * T, y = (35 + rnd() * 9) * T, r = 10 + rnd() * 34;
-      const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, 'rgba(16,10,6,0.75)'); gr.addColorStop(0.7, 'rgba(30,18,10,0.4)'); gr.addColorStop(1, 'rgba(30,18,10,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, core.TAU); g.fill();
-    }
-    // contained stains in 173 cell
-    for (let i = 0; i < 10; i++) {
-      const x = (11 + rnd() * 8) * T, y = (36 + rnd() * 7) * T, r = 6 + rnd() * 18;
-      g.fillStyle = `rgba(${60 + rnd() * 30},${30 + rnd() * 10},20,0.18)`;
-      g.beginPath(); g.ellipse(x, y, r, r * 0.6, rnd() * 3, 0, core.TAU); g.fill();
-    }
-    // corridor paint lines
-    g.fillStyle = 'rgba(214,164,52,0.35)';
-    g.fillRect(6 * T + 6, 30 * T + 5, 52 * T - 12, 3);
-    g.fillRect(6 * T + 6, 34 * T - 8, 52 * T - 12, 3);
-    // chevrons toward containment
-    g.fillStyle = 'rgba(214,164,52,0.22)';
-    for (let k = 0; k < 3; k++) {
-      const cy = 26.6 * T + k * 34, cx = 32 * T;
-      g.beginPath(); g.moveTo(cx - 34, cy); g.lineTo(cx, cy + 18); g.lineTo(cx + 34, cy); g.lineTo(cx + 34, cy + 8); g.lineTo(cx, cy + 26); g.lineTo(cx - 34, cy + 8); g.closePath(); g.fill();
-    }
-    // hazard zones
-    for (const c of M.cells) stripes(g, c.door[0] * T - 16, 33 * T + 14, 2 * T + 32, 18, 0.55);
-    stripes(g, 29 * T, 2 * T, 6 * T, 10, 0.5);
-    stripes(g, 5 * T, 2 * T, 4 * T, 10, 0.5);
-    stripes(g, 55 * T, 4 * T, 6 * T, 10, 0.5);
-    // elevator doors
-    g.fillStyle = '#2a2f36'; g.fillRect(29 * T + 6, 1 * T + 2, 6 * T - 12, T - 6);
-    g.fillStyle = '#353b44'; g.fillRect(29 * T + 10, 1 * T + 6, 3 * T - 12, T - 14); g.fillRect(32 * T + 2, 1 * T + 6, 3 * T - 12, T - 14);
-    // logo
-    M.drawLogo(g, 32 * T, 20 * T, 82);
-    // wall ambient occlusion
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (tiles[idx(x, y)] === 1) continue;
-      const px = x * T, py = y * T;
-      const sides = [[0, -1], [0, 1], [-1, 0], [1, 0]];
-      for (const [ox, oy] of sides) {
-        if (M.tileAt(x + ox, y + oy) !== 1) continue;
-        let gr;
-        if (oy === -1) gr = g.createLinearGradient(0, py, 0, py + 16);
-        else if (oy === 1) gr = g.createLinearGradient(0, py + T, 0, py + T - 16);
-        else if (ox === -1) gr = g.createLinearGradient(px, 0, px + 16, 0);
-        else gr = g.createLinearGradient(px + T, 0, px + T - 16, 0);
-        gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = gr; g.fillRect(px, py, T, T);
-      }
-    }
-    // labels
     g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const l of M.labels) {
+      const reach = l.t.length * l.s * 0.75;
+      if (l.x * T + reach < x0 || l.x * T - reach > x1 || l.y * T + reach < y0 || l.y * T - reach > y1) continue;
       g.save();
       g.translate(l.x * T, l.y * T);
       if (l.rot) g.rotate(l.rot);
@@ -571,25 +977,28 @@ export const map: SiteMap = (() => {
       g.fillText(l.t, 0, 0);
       g.restore();
     }
-    for (const p of M.props) drawProp(g, p, rnd);
-    M.floorCanvas = c;
+    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (tiles[idx(x, y)] !== 1) paintOcclusion(g, x, y);
+    for (const p of M.props) {
+      if ((p.x + p.w) * T + 12 < x0 || p.x * T - 4 > x1 || (p.y + p.h) * T + 12 < y0 || p.y * T - 4 > y1) continue;
+      paintProp(g, p);
+    }
+    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (tiles[idx(x, y)] === 1) paintWall(g, x, y);
+  }
+
+  const renderFloor: SiteMap['renderFloor'] = function () {
+    if (M.floor) { M.floor.invalidate(); return; }
+    // Phones get a lighter floor cache. They never zoom in as far as desktop screens.
+    const scale = window.matchMedia('(pointer: coarse)').matches ? 1 : 1.5;
+    M.floor = new ChunkLayer(M.pw, M.ph, 512, scale, paintFloor, 1);
     buildWallGeometry();
     buildPenalty();
     M.renderMini();
-    return c;
   };
+  const drawFloor: SiteMap['drawFloor'] = (ctx, x0, y0, x1, y1) => M.floor?.draw(ctx, x0, y0, x1, y1);
+  const warmFloor: SiteMap['warmFloor'] = ms => M.floor?.warm(ms);
 
-  /* Wall geometry for per-frame vector drawing */
+  /* Wall outlines drawn above the light buffer so walls stay readable in the dark */
   function buildWallGeometry() {
-    M.wallRuns = [];
-    for (let y = 0; y < H; y++) {
-      let s = -1;
-      for (let x = 0; x <= W; x++) {
-        const w = x < W && tiles[idx(x, y)] === 1;
-        if (w && s < 0) s = x;
-        if (!w && s >= 0) { M.wallRuns.push([s * T, y * T, (x - s) * T, T]); s = -1; }
-      }
-    }
     const segs: WallEdge[] = [];
     const isW = (x: number, y: number) => M.tileAt(x, y) === 1;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -608,37 +1017,10 @@ export const map: SiteMap = (() => {
       else merged.push([...s]);
     }
     M.wallEdges = merged;
-    const pc = document.createElement('canvas'); pc.width = 12; pc.height = 12;
-    const pg = core.canvasContext(pc);
-    pg.strokeStyle = 'rgba(255,255,255,0.028)'; pg.lineWidth = 1;
-    pg.beginPath(); pg.moveTo(0, 12); pg.lineTo(12, 0); pg.stroke();
-    M.hatchSrc = pc;
   }
 
   const drawWalls: SiteMap['drawWalls'] = function (ctx, x0, y0, x1, y1) {
-    if (!M.hatch && M.hatchSrc) M.hatch = ctx.createPattern(M.hatchSrc, 'repeat');
-    ctx.fillStyle = '#101216';
-    ctx.beginPath();
-    for (const r of M.wallRuns) {
-      if (r[0] > x1 || r[0] + r[2] < x0 || r[1] > y1 || r[1] + r[3] < y0) continue;
-      ctx.rect(r[0], r[1], r[2], r[3]);
-    }
-    ctx.fill();
-    if (M.hatch) { ctx.fillStyle = M.hatch; ctx.fill(); }
-    // inner cap band
-    ctx.fillStyle = '#1a1e24';
-    ctx.beginPath();
-    for (const s of M.wallEdges) {
-      if (s[0] === 'h') {
-        if (s[1] < y0 - 8 || s[1] > y1 + 8 || s[3] < x0 || s[2] > x1) continue;
-        ctx.rect(s[2], s[4] > 0 ? s[1] : s[1] - 7, s[3] - s[2], 7);
-      } else {
-        if (s[1] < x0 - 8 || s[1] > x1 + 8 || s[3] < y0 || s[2] > y1) continue;
-        ctx.rect(s[4] > 0 ? s[1] : s[1] - 7, s[2], 7, s[3] - s[2]);
-      }
-    }
-    ctx.fill();
-    ctx.strokeStyle = '#3d4550'; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#3d4550'; ctx.lineWidth = 1.2;
     ctx.beginPath();
     for (const s of M.wallEdges) {
       if (s[0] === 'h') {
@@ -657,9 +1039,10 @@ export const map: SiteMap = (() => {
     const c = document.createElement('canvas'); c.width = W * s; c.height = H * s;
     const g = core.canvasContext(c);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const t = tiles[idx(x, y)];
+      const t = tiles[idx(x, y)], f = ftype[idx(x, y)];
       if (t === 1) continue;
-      g.fillStyle = t === 2 ? 'rgba(160,170,185,0.32)' : ftype[idx(x, y)] >= 4 ? 'rgba(232,176,74,0.18)' : 'rgba(160,170,185,0.16)';
+      g.fillStyle = t === 2 ? 'rgba(160,170,185,0.32)' : f === FL.cell || f === FL.rot ? 'rgba(232,176,74,0.18)'
+        : f === FL.yard ? 'rgba(160,170,185,0.1)' : 'rgba(160,170,185,0.16)';
       g.fillRect(x * s, y * s, s, s);
     }
     M.miniCanvas = c; M.miniScale = s;
@@ -747,11 +1130,10 @@ export const map: SiteMap = (() => {
 
   M = {
     W, H, T, pw: W * T, ph: H * T, width: W * T, height: H * T, tile: T,
-    tiles, ftype, props, labels, cells, doorOpen, entries, start, lockers, lamps, beacons,
-    dirty: false, leds: [], FS: 1.5, miniScale: 3, floorCanvas: null, miniCanvas: null,
-    hatchSrc: null, hatch: null, wallRuns: [], wallEdges: [],
+    tiles, ftype, props, labels, cells, doorOpen, entries, start, lockers, lamps, beacons, patrol, surface: 19 * T,
+    dirty: false, leds, miniScale: 3, floor: null, miniCanvas: null, wallEdges: [],
     setDoor, reset, tileAt, solid, opaque, solidAt, opaqueAt, collide, raycast, los,
-    visPoly, large, field, fieldDir, fieldValue, randomFloorNear, loadArtwork, drawLogo, renderFloor,
+    visPoly, large, field, fieldDir, fieldValue, randomFloorNear, loadArtwork, renderFloor, drawFloor, warmFloor,
     drawWalls, renderMini, bakeLamps, open, trace, move, routeCost, direction,
   };
   M.reset();

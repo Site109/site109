@@ -72,6 +72,12 @@ export const art = (() => {
       c.fillStyle = p.dark; core.rr(c, -14, -6, 7, 12, 2); c.fill();
     }
     const bulk = kind === 'breacher' ? 1.14 : 1;
+    // dark rim keeps the silhouette readable on detailed floors
+    if (!opts.dead) {
+      c.fillStyle = 'rgba(6,8,10,0.55)';
+      c.beginPath(); c.ellipse(-1, 0, 8.6 * bulk + 1.4, 12.4 * bulk + 1.4, 0, 0, TAU); c.fill();
+      dot(c, 0, -10 * bulk, 5.6, 'rgba(6,8,10,0.55)'); dot(c, 0, 10 * bulk, 5.6, 'rgba(6,8,10,0.55)');
+    }
     // torso
     c.fillStyle = p.armor;
     c.beginPath(); c.ellipse(-1, 0, 8.6 * bulk, 12.4 * bulk, 0, 0, TAU); c.fill();
@@ -407,10 +413,10 @@ export const art = (() => {
   };
 
   /* Corpses are stamped into the decal layer */
-  const corpse = function (c: CanvasRenderingContext2D, e: Enemy) {
+  const corpse = function (c: CanvasRenderingContext2D, e: Enemy, angle: number) {
     const kind = hasPalette(e.type) ? e.type : 'trooper';
     c.globalAlpha = 0.9;
-    A.human(c, { x: e.x, y: e.y, r: e.r, angle: e.angle + core.rand(-0.6, 0.6), step: 0 }, kind, 0, { dead: true });
+    A.human(c, { x: e.x, y: e.y, r: e.r, angle, step: 0 }, kind, 0, { dead: true });
     c.globalAlpha = 1;
   };
 
