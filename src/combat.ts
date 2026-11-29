@@ -289,13 +289,13 @@ export class CombatSystem {
         const range = throwSpeed * (1 - FRAG_DRAG ** duration) / -Math.log(FRAG_DRAG);
         speed *= core.clamp(core.dist(p.x, p.y, input.aimX, input.aimY) / range, 0.15, 1);
       }
-      this.run.devices.push({ type, x: p.x, y: p.y, vx: Math.cos(p.angle) * speed, vy: Math.sin(p.angle) * speed,
+      this.run.devices.push({ type, x: p.x, y: p.y, vx: Math.cos(p.aim) * speed, vy: Math.sin(p.aim) * speed,
         life: duration, duration, bounce: 0, contacts: new Map(), age: 0, r: 5 });
       audio.play('throw');
     }
     if (input.sentry && bag.sentry) {
       bag.sentry--;
-      this.run.devices.push({ type: 'sentry', x: p.x, y: p.y, angle: p.angle, life: 24, duration: 24, cd: 0 });
+      this.run.devices.push({ type: 'sentry', x: p.x, y: p.y, angle: p.aim, life: 24, duration: 24, cd: 0 });
       audio.play('deploy');
     }
   }

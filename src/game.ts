@@ -73,6 +73,7 @@ export class Operation {
   private walkY = 0;
   private dashBuffer = 0;
   private fireBuffer = 0;
+  private aimHold = 0;
   private dryFireAt = 0;
 
   constructor(public endless: boolean, difficulty: number) {
@@ -84,7 +85,7 @@ export class Operation {
     this.up = { dmg: 0, reload: 0, hp: 0, armor: 0, dash: 0, ammo: 0 };
     this.inventory = { frag: 3, scp500: 1, scp018: 0, scp207: 0, sentry: 0 };
     this.player = {
-      ...siteMap.start, r: 13, angle: -Math.PI / 2, hp: 100, armor: 50, weapon: 1, kick: 0, bloom: 0,
+      ...siteMap.start, r: 13, angle: -Math.PI / 2, aim: -Math.PI / 2, hp: 100, armor: 50, weapon: 1, kick: 0, bloom: 0,
       arms: data.WEAPONS.map((w, i) => ({ owned: i < 2, mag: w.mag, reserve: w.reserve, cd: 0, reload: 0 })),
       dash: 0, dashTime: 0, dashAngle: 0, invulnerable: 0, cola: 0, step: 0, flash: 0, hit: 0,
     };
@@ -338,8 +339,16 @@ export class Operation {
   updatePlayer(dt: number, input: InputSnapshot) {
     const p = this.player;
     const x = p.x, y = p.y;
-    p.angle = Math.atan2(input.aimY - p.y, input.aimX - p.x);
-    if (input.padAim) p.angle = this.combat.assist(p.angle);
+    p.aim = Math.atan2(input.aimY - p.y, input.aimX - p.x);
+    if (input.padAim) p.aim = this.combat.assist(p.aim);
+    // The body faces the aim while shooting or throwing and for a beat after, otherwise it turns toward the walk
+    if (input.fire || input.firePressed || this.fireBuffer || input.grenade || input.ball || input.sentry) this.aimHold = 0.35;
+    else this.aimHold = Math.max(0, this.aimHold - dt);
+    if (this.aimHold) p.angle = p.aim;
+    else {
+      const walk = p.dashTime ? p.dashAngle : Math.hypot(input.mx, input.my) > 0.05 ? Math.atan2(input.my, input.mx) : null;
+      if (walk !== null) p.angle += core.angDiff(p.angle, walk) * (1 - Math.exp(-dt * 22));
+    }
     for (const timer of ['dash', 'dashTime', 'invulnerable', 'cola', 'flash', 'hit'] as const) p[timer] = Math.max(0, p[timer] - dt);
     p.kick = Math.max(0, p.kick - dt * 9);
     p.bloom = Math.max(0, p.bloom - dt * 0.35);

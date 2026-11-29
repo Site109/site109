@@ -472,7 +472,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     const pad = input && input.padAim;
     if (!input || (!pad && !controls.mouse.ready)) return;
     let x, y;
-    if (pad) { const c = screen(p.x + Math.cos(p.angle) * 140, p.y + Math.sin(p.angle) * 140); x = c.x; y = c.y; }
+    if (pad) { const c = screen(p.x + Math.cos(p.aim) * 140, p.y + Math.sin(p.aim) * 140); x = c.x; y = c.y; }
     else { x = input.crossX; y = input.crossY; }
     const w2 = data.WEAPONS[p.weapon], arm = p.arms[p.weapon];
     const gap = 5 + (p.bloom || 0) * 60 + (w2.spread || 0) * 40;
@@ -534,7 +534,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     // camera with aim look-ahead
     let lx = 0, ly = 0;
     if (p.hp > 0 && input) {
-      if (input.padAim) { lx = Math.cos(p.angle) * 90; ly = Math.sin(p.angle) * 90; }
+      if (input.padAim) { lx = Math.cos(p.aim) * 90; ly = Math.sin(p.aim) * 90; }
       else { lx = core.clamp((input.aimX - p.x) * 0.2, -150, 150); ly = core.clamp((input.aimY - p.y) * 0.2, -110, 110); }
     }
     const ease = 1 - Math.pow(0.0025, dt || 0.016);

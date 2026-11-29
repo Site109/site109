@@ -8,7 +8,7 @@ export type Outcome = 'win' | 'kia' | 'lost';
 export type Team = 'hostile' | 'player' | 'sentry';
 export interface Arm { owned: boolean; mag: number; reserve: number; cd: number; reload: number }
 export interface Player extends CollisionBody {
-  angle: number; hp: number; armor: number; weapon: number; kick: number; bloom: number;
+  angle: number; aim: number; hp: number; armor: number; weapon: number; kick: number; bloom: number;
   arms: Arm[]; dash: number; dashTime: number; dashAngle: number; invulnerable: number; cola: number;
   step: number; flash: number; hit: number; vx?: number; vy?: number; hurtAngle?: number; warned?: boolean;
 }
