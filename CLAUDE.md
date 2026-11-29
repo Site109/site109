@@ -17,7 +17,7 @@ Node 20.19+ or 22.12+. `npm ci` installs Vite and TypeScript.
 
 ## Release
 
-Pushing a tag `v<version>` runs `.github/workflows/release.yml`. The tag must equal `package.json` `version` or the job fails. It builds, zips `dist/` as `site109-<tag>.zip`, and creates a GitHub Release with `public/PLAY.md` as the notes. The old GitHub Pages site is a frozen snapshot and is no longer deployed. Commits use the repo-local git identity (`lemonhub-io` noreply). There are no git hooks.
+Pushing a tag `v<version>` runs `.github/workflows/release.yml`. The tag must equal `package.json` `version` or the job fails. It builds, zips `dist/` as `site109-<tag>.zip`, and creates a GitHub Release with `public/PLAY.md` as the notes. Every push to `main` also runs `.github/workflows/pages.yml`, which builds and deploys `dist/` to GitHub Pages at https://site109.github.io/site109/. Deploying to Pages is always approved: once a change builds, commit and push it to `main` without asking. Commits use the repo-local git identity (`lemonhub-io` noreply). There are no git hooks.
 
 ## Architecture
 
