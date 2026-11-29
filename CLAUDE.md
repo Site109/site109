@@ -1,0 +1,40 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Site-109 Lockdown: a browser top-down shooter (SCP Foundation vs Global Occult Coalition), Canvas 2D + Web Audio, strict TypeScript, bundled by Vite into a static site with an offline service worker. No runtime dependencies, no test suite, no linter.
+
+## Commands
+
+Node 20.19+ or 22.12+. `npm ci` installs Vite and TypeScript.
+
+- `npm run dev`: Vite dev server with live reload. The service worker is disabled here (`import.meta.env.DEV` check in `src/pwa.ts`)
+- `npm run typecheck`: runs two passes, `tsconfig.json` (game, DOM lib, `src/*.ts`) and `tsconfig.worker.json` (`src/worker/sw.ts` only, WebWorker lib)
+- `npm run build`: typecheck, then `vite build` into `dist/`
+- `npm run preview`: serves `dist/` with PWA features, which is the only way to exercise offline and update flows
+
+`src/main.ts` only boots on `http:`/`https:`, so opening `index.html` from disk does nothing.
+
+## Release
+
+Pushing a tag `v<version>` runs `.github/workflows/release.yml`. The tag must equal `package.json` `version` or the job fails. It builds, zips `dist/` as `site109-<tag>.zip`, and creates a GitHub Release with `public/PLAY.md` as the notes. The old GitHub Pages site is a frozen snapshot and is no longer deployed. Commits use the repo-local git identity (`lemonhub-io` noreply). There are no git hooks.
+
+## Architecture
+
+**Lifecycle.** `src/runtime.ts` `startGame` owns one `AbortController`. Every subsystem (`audio`, `createInput`, `map.loadArtwork`, `createRenderer`, `mountUi`, `startPwa`) receives its `signal` and registers listeners with it, so new listeners should take the signal too. The rAF loop clamps `dt` to 0.033 s, polls input, calls `ui.update`, then renders the active run or the attract screen. `RuntimeSession.state` (`src/session.ts`) is the current screen. The renderer gets `dt = 0` outside `play`.
+
+**One run = one `Operation`** (`src/game.ts`). `ui.ts` creates it on mission start and calls `run.update(dt, input)`. It holds all mutable run state (player, enemies, anomalies, projectiles, devices, cells, waves, economy) and composes three systems that receive a back reference to it: `CombatSystem` (`combat.ts`: firing, projectiles, explosions, items, drops), `ThreatSystem` (`threats.ts`: spawning and per-enemy and per-anomaly updates), `EnemyTactics` (`enemy-ai.ts`: shared perception, contacts, modes like search/cover/escort/plant). `render.ts` only reads the `Operation`.
+
+**Module singletons.** `audio`, `haptics`, `map`, `fx` and `art` are IIFE-built module-level objects with internal state. `haptics` (gamepad rumble) gets the active pad from `input.ts` each poll, and gameplay code calls `haptics.pulse` directly, the same way it calls `audio.play`. `map` is generated deterministically (`core.seeded(109)`). The `Operation` constructor calls `siteMap.reset()` and `effects.reset()`, so per-run state in these singletons must be cleared through `reset()`.
+
+**Types and data.** Shared entity types (Player, Enemy, EnemyMind, Projectile, Effect, etc.) live in `src/simulation.d.ts` and are imported as `./simulation` with type-only imports (`verbatimModuleSyntax` is on). Balance and content tables (difficulties, weapons, enemy stats, waves and `buildWave` for endless, shop, cells) live in `src/data.ts`. Math helpers, canvas helpers, `settings` and the `store` localStorage wrapper (keys prefixed `s109_`) live in `src/core.ts`.
+
+**Assets.** All sprites (`art.ts`) and sounds (`audio.ts`) are generated procedurally at runtime. The only bundled art is the official SCP logo under `public/icons/`. `public/` holds files that need stable URLs (fonts, icons, manifest, `PLAY.md`).
+
+**i18n.** `src/i18n.ts` holds `STR.en` and `STR.zh`. `t(key, vars)` falls back to English, then to the raw key, and substitutes `{name}` placeholders. Static markup in `index.html` uses `data-i18n="key"` attributes, filled by `applyI18n()`. Newer keys are appended through `Object.assign` blocks at the bottom of the file. Every user-facing string needs both an `en` and a `zh` entry.
+
+**Service worker.** `src/worker/sw.ts` is not part of the Vite module graph. The `site109-offline` plugin in `vite.config.mjs` runs after the bundle is written. It hashes the worker source plus every file in `dist/`, transpiles the worker with `ts.transpileModule`, substitutes `__SITE109_REVISION__` (the hash) and `__SITE109_ASSETS__` (the full `dist/` file list), and writes `dist/sw.js`. The worker precaches exactly that list into a revision-named cache and deletes older caches on activate. `pwa.ts` handles registration, the install prompt and the `APPLY_UPDATE` message. `base: './'` keeps all URLs relative so the build works from a subdirectory.
+
+## License constraints
+
+Content derives from the SCP Wiki under CC BY-SA 3.0. The README lists the logo attribution requirements. `public/icons/seal.svg` keeps the official path geometry, so display variants may only change color, size and padding.
