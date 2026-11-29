@@ -120,9 +120,10 @@ export interface Settings {
   lang: Language;
   difficulty: number;
   hints: boolean;
+  rumble: boolean;
 }
 
-const defaults: Settings = { master: 0.8, music: 0.55, sfx: 0.85, shake: 1, dmgNums: true, lang: 'en', difficulty: 1, hints: true };
+const defaults: Settings = { master: 0.8, music: 0.55, sfx: 0.85, shake: 1, dmgNums: true, lang: 'en', difficulty: 1, hints: true, rumble: true };
 
 function loadSettings(): Settings {
   const lang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
@@ -134,7 +135,7 @@ function loadSettings(): Settings {
     const value = saved[key];
     if (typeof value === 'number' && Number.isFinite(value)) result[key] = value;
   }
-  for (const key of ['dmgNums', 'hints'] as const) {
+  for (const key of ['dmgNums', 'hints', 'rumble'] as const) {
     const value = saved[key];
     if (typeof value === 'boolean') result[key] = value;
   }

@@ -434,26 +434,89 @@ kbd {
 
 #touch { display: none; position: fixed; inset: 0; z-index: 1; touch-action: none; }
 .touch.playing #touch { display: block; }
+/* Touch actions sit in the corner under the right thumb: consumables on top, frequent actions below, dash largest */
+:root { --touch-pad-w: 12rem; }
 .touch-actions {
   position: absolute;
   z-index: 1;
   right: calc(.75rem + env(safe-area-inset-right));
-  bottom: max(5.9rem, calc(env(safe-area-inset-bottom) + 5.6rem));
+  bottom: calc(.75rem + env(safe-area-inset-bottom));
+  width: var(--touch-pad-w);
   display: grid;
-  grid-template-columns: repeat(3, auto);
-  gap: .25rem;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: 2.6rem 3rem 3.6rem;
+  grid-template-areas:
+    "heal heal heal ball ball ball cola cola cola sentry sentry sentry"
+    "swap swap swap swap frag frag frag frag reload reload reload reload"
+    "use use use use dash dash dash dash dash dash dash dash";
+  gap: .3rem;
 }
+.touch-actions [data-tb=heal] { grid-area: heal; }
+.touch-actions [data-tb=ball] { grid-area: ball; }
+.touch-actions [data-tb=cola] { grid-area: cola; }
+.touch-actions [data-tb=sentry] { grid-area: sentry; }
+.touch-actions [data-tb=swap] { grid-area: swap; }
+.touch-actions [data-tb=frag] { grid-area: frag; }
+.touch-actions [data-tb=reload] { grid-area: reload; }
+.touch-actions [data-tb=use] { grid-area: use; }
+.touch-actions [data-tb=dash] { grid-area: dash; }
 .touch-actions button {
-  min-width: 2.55rem;
-  min-height: 2.55rem;
-  background: #222a33ed;
-  color: #dfe3e7;
-  padding: .3rem .48rem;
+  --fill: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .12rem;
+  min-width: 0;
+  padding: .2rem;
+  overflow: hidden;
   border-radius: 6px;
-  font-weight: 700;
-  font-size: .72rem;
+  background: #1c232ae8;
+  box-shadow: inset 0 1px #ffffff0f;
+  color: var(--paper);
+  font: 600 .72rem/1.1 var(--ui);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: transform .08s ease-out, background-color .12s ease-out, opacity .15s ease-out;
 }
-.touch-actions button.down { background: #b9792a; }
+/* Cooldown and reload progress rise from the bottom of the button */
+.touch-actions button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #e9a23b33;
+  transform: scaleY(var(--fill));
+  transform-origin: bottom;
+}
+.touch-actions button > * { position: relative; }
+.touch-actions b { font: 600 .84rem/1 var(--mono); color: var(--accent); }
+.touch-actions [data-item] { font-size: .56rem; letter-spacing: .02em; }
+.touch-actions [data-item] span { color: var(--soft); }
+.touch-actions [data-tb=frag] { font-size: .72rem; }
+.touch-actions [data-tb=dash] { font-size: 1rem; font-weight: 700; color: var(--muted); }
+.touch-actions [data-tb=dash][data-ready], .touch-actions [data-tb=reload][data-live] { color: var(--accent); }
+.touch-actions [data-tb=use] { opacity: .45; }
+.touch-actions [data-tb=use][data-live] { opacity: 1; background: var(--accent); color: #17130b; }
+.touch-actions [data-empty], .touch-actions [data-idle] { opacity: .38; }
+.touch-actions [data-empty] b { color: var(--muted); }
+.touch-actions button.down { opacity: 1; background: var(--accent); color: #17130b; transform: scale(.94); }
+.touch-actions button.down span, .touch-actions button.down b { color: inherit; }
+.touch #items { display: none; }
+@media (orientation: landscape) {
+  .touch.playing .hud-bottom { right: calc(var(--touch-pad-w) + 1.5rem + env(safe-area-inset-right)); }
+}
+@media (orientation: landscape) and (pointer: coarse) {
+  .playing .hud-bottom { right: calc(var(--touch-pad-w) + 1.5rem + env(safe-area-inset-right)); }
+}
+@media (orientation: portrait) {
+  .touch-actions { bottom: calc(7.1rem + env(safe-area-inset-bottom)); }
+  .touch .hud-bottom .radio { max-width: calc(100vw - var(--touch-pad-w) - 2.25rem); }
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .playing .hud-bottom .radio { max-width: calc(100vw - var(--touch-pad-w) - 2.25rem); }
+}
 .stick {
   display: none;
   position: absolute;
@@ -518,7 +581,8 @@ kbd {
   .difficulty { margin: 1rem 0 .85rem; }
   .site-status { display: none; }
   .radar { display: none; }
-  .touch-actions { bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
+  :root { --touch-pad-w: 11rem; }
+  .touch-actions { grid-template-rows: 2.3rem 2.6rem 3.1rem; gap: .25rem; bottom: calc(.45rem + env(safe-area-inset-bottom)); }
   .banner { top: 17%; }
   #interaction { top: 52%; }
 }

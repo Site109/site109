@@ -33,6 +33,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const content = String(value);
     if (el.textContent !== content) el.textContent = content;
   };
+  const touchButtons = Array.from(document.querySelectorAll<HTMLElement>('#touch [data-tb]'));
+  const touchButton = (name: string) => touchButtons.find(b => b.dataset.tb === name);
+  const dashButton = touchButton('dash'), reloadButton = touchButton('reload'), useButton = touchButton('use'), swapButton = touchButton('swap');
+  const fill = (el: HTMLElement | undefined, value: number) => {
+    const level = core.clamp(value, 0, 1).toFixed(2);
+    if (el && el.style.getPropertyValue('--fill') !== level) el.style.setProperty('--fill', level);
+  };
   let run: Operation | null = null;
   let selectedEndless = false, settingsFrom: 'menu' | 'pause' = 'menu', manualTab: ManualTab = 'controls', category: ShopCategory = 'weapons';
   const record: Record<string, number> = {};
@@ -310,13 +317,15 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('armor-value', Math.ceil(p.armor));
     meter($('hp-meter'), p.hp / s.healthLimit);
     meter($('armor-meter'), p.armor / s.armorLimit);
-    meter($('dash-meter'), 1 - p.dash / (2.9 * (1 - 0.25 * s.up.dash)));
+    const dashReady = 1 - p.dash / (2.9 * (1 - 0.25 * s.up.dash));
+    const reloaded = arm.reload ? 1 - arm.reload / (weapon.reload * (1 - s.up.reload * 0.14)) : 0;
+    meter($('dash-meter'), dashReady);
     text('active-weapon', t('wpn_' + weapon.id));
     text('mag', core.pad(Math.floor(arm.mag)));
     text('reserve', weapon.regen ? '/ ' + weapon.mag : Number.isFinite(arm.reserve) ? '/ ' + arm.reserve : '/ ∞');
     text('weapon-status', arm.reload ? t('hud_reloading') : weapon.regen && arm.mag < 1 ? t('hud_charge') :
       !arm.mag && !arm.reserve ? t('hud_noammo') : '');
-    meter($('weapon-meter'), arm.reload ? 1 - arm.reload / (weapon.reload * (1 - s.up.reload * 0.14)) : arm.mag / weapon.mag);
+    meter($('weapon-meter'), arm.reload ? reloaded : arm.mag / weapon.mag);
 
     const notes = s.notes.map(n => [t(n.key, n.vars), n.tone]);
     let cache = JSON.stringify(notes);
@@ -341,6 +350,25 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
         chip.append(document.createTextNode(label), node('b', String(count)));
         return chip;
       }));
+    }
+
+    // Touch buttons carry their own counts, cooldown and reload progress, and light up when Use applies.
+    if (touch) {
+      for (const button of touchButtons) {
+        const item = button.dataset.item as ItemId | undefined;
+        if (!item) continue;
+        const count = String(s.inventory[item]), badge = button.querySelector('b');
+        if (badge && badge.textContent !== count) badge.textContent = count;
+        button.toggleAttribute('data-empty', !s.inventory[item]);
+      }
+      fill(dashButton, dashReady);
+      dashButton?.toggleAttribute('data-ready', !p.dash);
+      const canReload = !weapon.regen && !arm.reload && arm.mag < weapon.mag && arm.reserve > 0;
+      fill(reloadButton, reloaded);
+      reloadButton?.toggleAttribute('data-idle', !canReload && !arm.reload);
+      reloadButton?.toggleAttribute('data-live', canReload && arm.mag <= weapon.mag * 0.25);
+      useButton?.toggleAttribute('data-live', !!s.interaction && s.interaction.key !== 'alert_ammo_cd');
+      swapButton?.toggleAttribute('data-idle', p.arms.filter(a => a.owned).length < 2);
     }
 
     const msg = s.message && s.message.until > s.time ? s.message : null;
@@ -413,7 +441,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }, { signal }));
   document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(input => {
     const key = input.dataset.setting;
-    if (key === 'dmgNums' || key === 'hints') {
+    if (key === 'dmgNums' || key === 'hints' || key === 'rumble') {
       input.checked = core.settings[key];
       input.addEventListener('input', () => { core.settings[key] = input.checked; core.saveSettings(); }, { signal });
     } else if (key === 'master' || key === 'music' || key === 'sfx' || key === 'shake') {

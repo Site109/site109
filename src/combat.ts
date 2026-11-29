@@ -4,10 +4,14 @@ import * as core from './core';
 import * as data from './data';
 import type { Weapon } from './data';
 import { fx as effects } from './fx';
+import { haptics } from './haptics';
 import type { Operation } from './game';
 import type { InputSnapshot } from './input';
 import { map as siteMap } from './map';
 import type { Anomaly, Arm, Enemy, Player, ProjectileOptions, Shot, Team } from './simulation';
+
+// Fraction of a frag's speed left after one second of sliding.
+const FRAG_DRAG = 0.26;
 
 export class CombatSystem {
   constructor(private readonly run: Operation) {}
@@ -100,6 +104,7 @@ export class CombatSystem {
     if (e.boss) {
       this.run.hitstop = 0.22;
       this.run.shake = 1;
+      haptics.pulse(1, 0.8, 500);
       for (let i = 0; i < 6; i++) effects.explosion(e.x + core.rand(-40, 40), e.y + core.rand(-40, 40), core.rand(40, 80));
       this.run.fx(e.x, e.y, { type: 'ring', radius: 260, color: '#ff9a4a', duration: 1, bright: true });
       this.run.radio('c_site', 'com_boss_down');
@@ -114,6 +119,22 @@ export class CombatSystem {
 
   targets(): (Enemy | Anomaly)[] {
     return [...this.run.enemies.filter(e => !e.dead), ...this.run.anomalies.filter(a => a.kind === 'scp106' && !a.dormant)];
+  }
+
+  /* Stick and touch aim turns onto a visible target lying just off the aim line */
+  assist(angle: number): number {
+    const p = this.run.player;
+    let turn = 0, best = Infinity;
+    for (const e of this.targets()) {
+      const d = core.dist(p.x, p.y, e.x, e.y);
+      if (d < 1 || d > 560) continue;
+      const diff = core.angDiff(angle, Math.atan2(e.y - p.y, e.x - p.x));
+      const cone = Math.min(0.2, 0.06 + Math.atan(e.r / d));
+      if (Math.abs(diff) > cone || Math.abs(diff) >= best || siteMap.trace(p.x, p.y, e.x, e.y) < 1) continue;
+      turn = diff;
+      best = Math.abs(diff);
+    }
+    return angle + turn;
   }
 
   fire(w: Weapon, slot: Arm): void {
@@ -135,6 +156,7 @@ export class CombatSystem {
     effects.muzzle(x, y, p.angle, w.type === 'tesla' ? '#9fe8ff' : w.type === 'rail' ? '#ffb36b' : '#ffd9a0', w.id === 'b12' || w.type === 'rail' ? 1.4 : w.id === 'p9' ? 0.8 : 1);
     if (!w.type) effects.casing(p.x + Math.cos(p.angle) * 8, p.y + Math.sin(p.angle) * 8, p.angle, w.id === 'b12');
     audio.play(w.sound);
+    haptics.pulse(w.shake * 1.2, 0.15 + w.shake, 40 + w.shake * 200);
     if (w.type === 'tesla') {
       const seen = this.targets().filter(e => core.dist(x, y, e.x, e.y) <= w.range &&
         Math.abs(core.angDiff(p.angle, Math.atan2(e.y - y, e.x - x))) <= 0.46 &&
@@ -232,6 +254,8 @@ export class CombatSystem {
       this.run.damage(damage * (1 - 0.55 * d / radius) * (team === 'hostile' ? 1 : 0.24), x, y);
     }
     this.run.shake = Math.max(this.run.shake, Math.min(1, 0.9 / (1 + d / 380)));
+    const felt = 1 / (1 + d / 260);
+    if (felt > 0.25) haptics.pulse(felt, felt * 0.6, 260);
     this.run.fx(x, y, { type: 'ring', radius: radius * 1.1, color: '#ffb070', bright: true, duration: 0.45 });
     effects.explosion(x, y, radius * 0.55);
     audio.play(radius > 80 ? 'explosion' : 'smallboom', { x, y });
@@ -255,9 +279,15 @@ export class CombatSystem {
       this.run.fx(p.x, p.y, { type: 'ring', radius: 60, color: '#ff4a57', duration: 0.4, bright: true });
       audio.play('can');
     }
-    for (const [pressed, type, duration, speed] of [[input.grenade, 'frag', 0.88, 520], [input.ball, 'scp018', 7.5, 430]] as const) {
+    for (const [pressed, type, duration, throwSpeed] of [[input.grenade, 'frag', 0.88, 520], [input.ball, 'scp018', 7.5, 430]] as const) {
       if (!pressed || !bag[type]) continue;
       bag[type]--;
+      let speed: number = throwSpeed;
+      if (type === 'frag' && !input.padAim) {
+        // A mouse throw bursts at the cursor, up to the full throwing range. Matches the drag in updateDevices.
+        const range = throwSpeed * (1 - FRAG_DRAG ** duration) / -Math.log(FRAG_DRAG);
+        speed *= core.clamp(core.dist(p.x, p.y, input.aimX, input.aimY) / range, 0.15, 1);
+      }
       this.run.devices.push({ type, x: p.x, y: p.y, vx: Math.cos(p.angle) * speed, vy: Math.sin(p.angle) * speed,
         life: duration, duration, bounce: 0, contacts: new Map(), age: 0, r: 5 });
       audio.play('throw');
@@ -299,8 +329,8 @@ export class CombatSystem {
       if (d.x === x && d.vx) { d.vx *= -1; bounce = true; }
       if (d.y === y && d.vy) { d.vy *= -1; bounce = true; }
       if (d.type === 'frag') {
-        d.vx *= 0.26 ** dt;
-        d.vy *= 0.26 ** dt;
+        d.vx *= FRAG_DRAG ** dt;
+        d.vy *= FRAG_DRAG ** dt;
         if (bounce) audio.play('bounce', d);
         continue;
       }

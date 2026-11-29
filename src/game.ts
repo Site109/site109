@@ -7,6 +7,7 @@ import type { Point } from './core';
 import * as data from './data';
 import type { Difficulty, EnemyType, ItemId, ShopEntry, UpgradeId, Wave, Weapon } from './data';
 import { fx as effects } from './fx';
+import { haptics } from './haptics';
 import * as translations from './i18n';
 import type { InputSnapshot } from './input';
 import { map as siteMap } from './map';
@@ -68,6 +69,11 @@ export class Operation {
   restored = 0;
   killMarker = 0;
   hitMarker = 0;
+  private walkX = 0;
+  private walkY = 0;
+  private dashBuffer = 0;
+  private fireBuffer = 0;
+  private dryFireAt = 0;
 
   constructor(public endless: boolean, difficulty: number) {
     siteMap.reset();
@@ -158,6 +164,7 @@ export class Operation {
     if (absorbed) effects.sparks(p.x, p.y, '#8ec8ff', 6, 220, away, 0.8);
     if (remaining > 0.5) effects.blood(p.x, p.y, away, Math.min(12, 3 + remaining / 4));
     audio.play('hurt');
+    haptics.pulse(Math.min(1, 0.45 + amount / 90), 0.4, 180);
     if (!p.hp) {
       effects.blood(p.x, p.y, away, 22, '#8e1f1c', 260);
       effects.pool(p.x, p.y, 22);
@@ -332,6 +339,7 @@ export class Operation {
     const p = this.player;
     const x = p.x, y = p.y;
     p.angle = Math.atan2(input.aimY - p.y, input.aimX - p.x);
+    if (input.padAim) p.angle = this.combat.assist(p.angle);
     for (const timer of ['dash', 'dashTime', 'invulnerable', 'cola', 'flash', 'hit'] as const) p[timer] = Math.max(0, p[timer] - dt);
     p.kick = Math.max(0, p.kick - dt * 9);
     p.bloom = Math.max(0, p.bloom - dt * 0.35);
@@ -348,14 +356,19 @@ export class Operation {
         if (i === p.weapon) audio.play('reloadEnd');
       }
     }
-    if (input.weapon >= 0 && p.arms[input.weapon]?.owned) p.weapon = input.weapon;
+    if (input.weapon >= 0 && p.arms[input.weapon]?.owned) this.equip(input.weapon);
     if (input.weaponDelta) {
       const equipped = p.arms.flatMap((arm, i) => arm.owned ? [i] : []);
-      p.weapon = equipped[(equipped.indexOf(p.weapon) + input.weaponDelta + equipped.length) % equipped.length];
+      this.equip(equipped[(equipped.indexOf(p.weapon) + input.weaponDelta + equipped.length) % equipped.length]);
     }
     const move = Math.hypot(input.mx, input.my), norm = Math.max(1, move);
     const w = data.WEAPONS[p.weapon], arm = p.arms[p.weapon];
-    if (input.dash && !p.dash) {
+    // Presses shortly before an action is ready still count.
+    this.dashBuffer = input.dash ? 0.15 : Math.max(0, this.dashBuffer - dt);
+    this.fireBuffer = input.firePressed ? 0.14 : Math.max(0, this.fireBuffer - dt);
+    if (this.dashBuffer && !p.dash) {
+      this.dashBuffer = 0;
+      haptics.pulse(0, 0.3, 80);
       p.dash = 2.9 * (1 - 0.25 * this.up.dash);
       p.dashTime = 0.17;
       p.invulnerable = Math.max(p.invulnerable, 0.23);
@@ -367,19 +380,42 @@ export class Operation {
     if (p.dashTime) {
       this.fx(p.x, p.y, { type: 'afterimage', angle: p.angle, duration: 0.16 });
       siteMap.move(p, Math.cos(p.dashAngle) * 665 * dt, Math.sin(p.dashAngle) * 665 * dt);
+      this.walkX = Math.cos(p.dashAngle) * speed;
+      this.walkY = Math.sin(p.dashAngle) * speed;
     } else {
-      siteMap.move(p, input.mx / norm * speed * dt, input.my / norm * speed * dt);
+      // A brief ramp gives the operative some weight without dulling direction changes.
+      const blend = 1 - Math.exp(-(move > 0.05 ? 30 : 40) * dt);
+      this.walkX += (input.mx / norm * speed - this.walkX) * blend;
+      this.walkY += (input.my / norm * speed - this.walkY) * blend;
+      if (siteMap.move(p, this.walkX * dt, this.walkY * dt) && dt > 0) {
+        this.walkX = (p.x - x) / dt;
+        this.walkY = (p.y - y) / dt;
+      }
     }
     p.vx = dt > 0 ? (p.x - x) / dt : 0;
     p.vy = dt > 0 ? (p.y - y) / dt : 0;
-    p.step += Math.min(1, move) * dt * 12;
+    p.step += Math.min(1, Math.hypot(this.walkX, this.walkY) / speed) * dt * 12;
     if (move > 0.2) p.bloom = Math.min(0.09, p.bloom + dt * 0.05);
     if (input.reload) this.reload(w, arm);
-    if (input.fire && !arm.cd && !arm.reload && !p.dashTime) {
-      if (arm.mag >= 1) this.combat.fire(w, arm);
-      else this.reload(w, arm);
+    if ((input.fire || this.fireBuffer) && !arm.cd && !arm.reload && !p.dashTime) {
+      this.fireBuffer = 0;
+      if (arm.mag >= 1) {
+        this.combat.fire(w, arm);
+        if (arm.mag < 1) this.reload(w, arm);
+      } else if (!w.regen && arm.reserve) this.reload(w, arm);
+      else if (this.time >= this.dryFireAt) {
+        this.dryFireAt = this.time + 0.25;
+        audio.play('empty');
+      }
     }
     this.combat.useItems(input);
+  }
+
+  equip(i: number) {
+    if (i === this.player.weapon) return;
+    this.player.weapon = i;
+    this.fireBuffer = 0;
+    audio.play('swap');
   }
 
   reload(w: Weapon, arm: Arm) {
@@ -446,6 +482,7 @@ export class Operation {
     effects.dust(cell.x, dy, 14, '#6d7278');
     effects.light(cell.x, dy, 320, '#ff7a3d', 0.8, 1.2);
     this.shake = Math.max(this.shake, 0.8);
+    haptics.pulse(0.8, 0.5, 400);
     audio.play('clang', { x: cell.x, y: dy });
     this.fx(cell.x, dy, { type: 'ring', color: '#ff7a3d', radius: 170, duration: 1.1, bright: true });
     if (!this.intact) this.finish('lost');

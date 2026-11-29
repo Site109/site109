@@ -22,15 +22,15 @@
     <div class="stick stick-l"><div class="knob"></div></div>
     <div class="stick stick-r"><div class="knob"></div></div>
     <div class="touch-actions">
-      <button type="button" data-tb="heal" data-i18n="it_scp500"></button>
-      <button type="button" data-tb="ball" data-i18n="it_scp018"></button>
-      <button type="button" data-tb="cola" data-i18n="it_scp207"></button>
-      <button type="button" data-tb="sentry" data-i18n="it_sentry"></button>
-      <button type="button" data-tb="frag" data-i18n="it_frag"></button>
-      <button type="button" data-tb="reload" data-i18n="hint_reload"></button>
-      <button type="button" data-tb="use" data-i18n="touch_use"></button>
-      <button type="button" data-tb="swap" data-i18n="touch_swap"></button>
-      <button type="button" data-tb="dash" data-i18n="hint_dash_short"></button>
+      <button type="button" data-tb="heal" data-item="scp500"><span data-i18n="it_scp500"></span><b></b></button>
+      <button type="button" data-tb="ball" data-item="scp018"><span data-i18n="it_scp018"></span><b></b></button>
+      <button type="button" data-tb="cola" data-item="scp207"><span data-i18n="it_scp207"></span><b></b></button>
+      <button type="button" data-tb="sentry" data-item="sentry"><span data-i18n="it_sentry"></span><b></b></button>
+      <button type="button" data-tb="swap"><span data-i18n="touch_swap"></span></button>
+      <button type="button" data-tb="frag" data-item="frag"><span data-i18n="it_frag"></span><b></b></button>
+      <button type="button" data-tb="reload"><span data-i18n="hint_reload"></span></button>
+      <button type="button" data-tb="use"><span data-i18n="touch_use"></span></button>
+      <button type="button" data-tb="dash"><span data-i18n="hint_dash_short"></span></button>
     </div>
   </div>
 
@@ -182,6 +182,7 @@
         <label for="shake" data-i18n="set_shake"></label><input id="shake" data-setting="shake" type="range" min="0" max="1" step=".05">
         <label for="dmgNums" data-i18n="set_dmg"></label><input id="dmgNums" data-setting="dmgNums" type="checkbox">
         <label for="tutorial" data-i18n="set_hints"></label><input id="tutorial" data-setting="hints" type="checkbox">
+        <label for="rumble" data-i18n="set_rumble"></label><input id="rumble" data-setting="rumble" type="checkbox">
         <label for="set-language" data-i18n="set_lang"></label>
         <select id="set-language"><option value="en">English</option><option value="zh">简体中文</option></select>
       </div>

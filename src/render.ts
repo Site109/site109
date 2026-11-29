@@ -542,8 +542,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     view.x = core.lerp(view.x, p.x + lx, ease);
     view.y = core.lerp(view.y, p.y + ly, ease);
     const shake = session.state === 'play' ? (s.shake * s.shake) * 26 * core.settings.shake : 0;
-    view.sx = core.rand(-shake, shake) + (s.kickX || 0);
-    view.sy = core.rand(-shake, shake) + (s.kickY || 0);
+    // Smooth noise keeps the shake the same at any refresh rate instead of jittering every frame.
+    const t = performance.now() / 1000;
+    view.sx = shake * (Math.sin(t * 97) * 0.6 + Math.sin(t * 61 + 1.3) * 0.4) + (s.kickX || 0);
+    view.sy = shake * (Math.sin(t * 89 + 2.1) * 0.6 + Math.sin(t * 53 + 0.4) * 0.4) + (s.kickY || 0);
     render(s, time, input, false);
     if (time - radarAt > 0.1 || radarAt > time) { minimap(s, time); radarAt = time; }
   }

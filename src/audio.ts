@@ -251,6 +251,7 @@ export const audio = (() => {
     reload(t, d) { noise(t, 0.04, 'bandpass', 2600, 2600, 3, 0.25, d); noise(t + 0.18, 0.05, 'bandpass', 1700, 1700, 3, 0.3, d); },
     reloadEnd(t, d) { noise(t, 0.05, 'bandpass', 3200, 3200, 4, 0.35, d); tone(t, 'square', 600, 400, 0.03, 0.05, d); },
     empty(t, d) { tone(t, 'square', 1900, 1900, 0.025, 0.07, d); },
+    swap(t, d) { noise(t, 0.04, 'bandpass', 2000, 2000, 3, 0.2, d); noise(t + 0.07, 0.04, 'bandpass', 3000, 3000, 4, 0.18, d); },
     dash(t, d) { noise(t, 0.24, 'bandpass', 500, 2200, 1.3, 0.3, d, 0.03); },
     pickup(t, d) { tone(t, 'sine', 880, 880, 0.07, 0.12, d); tone(t + 0.06, 'sine', 1320, 1320, 0.1, 0.12, d); },
     buy(t, d) { tone(t, 'sine', 660, 660, 0.06, 0.12, d); tone(t + 0.05, 'sine', 990, 990, 0.08, 0.12, d); tone(t + 0.1, 'sine', 1320, 1320, 0.12, 0.1, d); },
@@ -284,7 +285,7 @@ export const audio = (() => {
     gameover(t, d) { tone(t, 'sawtooth', 110, 55, 2.2, 0.14, d, 0.1); tone(t, 'sawtooth', 112, 56, 2.2, 0.14, d, 0.1); },
     victory(t, d) { [523, 659, 784, 1046].forEach((f, i) => tone(t + i * 0.12, 'triangle', f, f, 0.6, 0.1, d)); },
   };
-  const MIN_GAP: Partial<Record<string, number>> = { enemy: 0.03, hit: 0.03, hitmarker: 0.035, minigun: 0.045, ricochet: 0.06, bounce: 0.05, shield: 0.05, scrape: 0.18, zombie: 0.6, hover: 0.04 };
+  const MIN_GAP: Partial<Record<string, number>> = { enemy: 0.03, hit: 0.03, hitmarker: 0.035, minigun: 0.045, ricochet: 0.06, bounce: 0.05, shield: 0.05, scrape: 0.18, zombie: 0.6, hover: 0.04, swap: 0.05 };
 
   /* opts: {x, y} positional, {ui:true}, {vol}, {p} */
   function play(name: string, opts: SoundOptions = {}) {

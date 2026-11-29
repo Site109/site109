@@ -1,10 +1,11 @@
 import type { Point } from './core';
+import { haptics } from './haptics';
 import type { RuntimeSession } from './session';
 
 /* Keyboard, mouse, gamepad and touch unified into one per-frame snapshot */
 export interface InputSnapshot {
   mx: number; my: number; aimX: number; aimY: number; crossX: number; crossY: number;
-  fire: boolean; grenade: boolean; dash: boolean; reload: boolean; interact: boolean;
+  fire: boolean; firePressed: boolean; grenade: boolean; dash: boolean; reload: boolean; interact: boolean;
   interactPressed: boolean; heal: boolean; ball: boolean; cola: boolean; sentry: boolean;
   weapon: number; weaponDelta: number; pause: boolean;
   padAim?: boolean; menuMove?: number; menuSelect?: boolean; menuBack?: boolean;
@@ -32,10 +33,11 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
     wheel: 0, usingPad: false, touch: false, state: null,
     setupTouch, resetTouch, poll, endFrame,
   };
-  const pad: { aimX: number; aimY: number; prev: PadButtons; menuStick?: number } = { aimX: 1, aimY: 0, prev: {} };
-  const touch: { move: TouchStick | null; aim: TouchStick | null; buttons: Record<string, number> } = {
-    move: null, aim: null, buttons: {},
+  const pad: { aimX: number; aimY: number; prev: PadButtons; trigger: boolean; menuStick?: number } = { aimX: 1, aimY: 0, prev: {}, trigger: false };
+  const touch: { move: TouchStick | null; aim: TouchStick | null; buttons: Record<string, number>; firing: boolean } = {
+    move: null, aim: null, buttons: {}, firing: false,
   };
+  const wheel = { total: 0, at: 0, stepAt: 0 };
   const buttonTouch = new WeakMap<Element, number>();
 
   window.addEventListener('keydown', (e) => {
@@ -59,7 +61,17 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
     if (e.button === 2) I.mouse.rdown = false;
   }, { signal });
   window.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
-  window.addEventListener('wheel', (e) => { I.wheel += Math.sign(e.deltaY); }, { passive: true, signal });
+  // Trackpads send a stream of small deltas, so switching waits for a full notch and is rate limited.
+  window.addEventListener('wheel', (e) => {
+    const now = performance.now();
+    if (now - wheel.at > 250) wheel.total = 0;
+    wheel.at = now;
+    wheel.total += e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
+    if (Math.abs(wheel.total) < 50 || now - wheel.stepAt < 120) return;
+    I.wheel += Math.sign(wheel.total);
+    wheel.total = 0;
+    wheel.stepAt = now;
+  }, { passive: true, signal });
 
   /* Touch: left half moves, right half aims and fires, buttons on the right */
   function setupTouch() {
@@ -131,6 +143,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
 
   function resetTouch() {
     touch.move = touch.aim = null;
+    touch.firing = false;
     touch.buttons = {};
     const layer = document.getElementById('touch');
     if (!layer) return;
@@ -161,7 +174,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
     const w = I.mouse.ready ? screenToWorld(I.mouse.x, I.mouse.y) : { x: px, y: py - 200 };
     const s: InputSnapshot = {
       mx, my, aimX: w.x, aimY: w.y,
-      fire: I.mouse.down || I.mouse.lpressed, grenade: I.mouse.rpressed,
+      fire: I.mouse.down || I.mouse.lpressed, firePressed: I.mouse.lpressed, grenade: I.mouse.rpressed,
       dash: !!(p.Space || p.ShiftLeft || p.ShiftRight),
       reload: !!p.KeyR, interact: !!k.KeyE, interactPressed: !!p.KeyE,
       heal: !!p.KeyQ, ball: !!p.KeyF, cola: !!p.KeyC, sentry: !!p.KeyX,
@@ -178,17 +191,24 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
     if (gp) {
       const { cur, edge } = padButtons(gp);
       const ax = gp.axes;
-      const dz = (v: number) => (Math.abs(v) < 0.18 ? 0 : v);
-      const lx = dz(ax[0] || 0), ly = dz(ax[1] || 0), rx = dz(ax[2] || 0), ry = dz(ax[3] || 0);
-      const any = lx || ly || rx || ry || Object.values(cur).some(Boolean);
+      const lx = ax[0] || 0, ly = ax[1] || 0, rx = ax[2] || 0, ry = ax[3] || 0;
+      // Radial dead zones keep diagonal aim from snapping to the axes.
+      const move = Math.hypot(lx, ly), aim = Math.hypot(rx, ry);
+      const any = move > 0.18 || aim > 0.18 || Object.values(cur).some(Boolean);
       if (any) I.usingPad = true;
       if (I.usingPad) {
-        if (lx || ly) { s.mx = lx; s.my = ly; }
-        if (Math.hypot(rx, ry) > 0.3) { pad.aimX = rx; pad.aimY = ry; }
+        if (move > 0.18) {
+          const k = Math.min(1, (move - 0.18) / 0.82) / move;
+          s.mx = lx * k; s.my = ly * k;
+        }
+        if (aim > 0.3) { pad.aimX = rx; pad.aimY = ry; }
         const m = Math.hypot(pad.aimX, pad.aimY) || 1;
         s.aimX = px + (pad.aimX / m) * 240; s.aimY = py + (pad.aimY / m) * 240;
         s.padAim = true;
-        s.fire = s.fire || cur[7] || (gp.buttons[7]?.value ?? 0) > 0.3;
+        const trigger = cur[7] || (gp.buttons[7]?.value ?? 0) > 0.3;
+        s.fire = s.fire || trigger;
+        s.firePressed = s.firePressed || (trigger && !pad.trigger);
+        pad.trigger = trigger;
         s.grenade = s.grenade || edge[6];
         s.dash = s.dash || edge[0];
         s.reload = s.reload || edge[2];
@@ -222,6 +242,8 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
         if (m > 10) { pad.aimX = dx; pad.aimY = dy; }
         s.fire = m > 22;
       }
+      s.firePressed = s.firePressed || (s.fire && !touch.firing);
+      touch.firing = s.fire;
       const mm = Math.hypot(pad.aimX, pad.aimY) || 1;
       s.aimX = px + (pad.aimX / mm) * 240; s.aimY = py + (pad.aimY / mm) * 240;
       s.padAim = true;
@@ -239,6 +261,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       s.interactPressed = s.interactPressed || edgeB('use');
       s.pause = s.pause || edgeB('pause');
     }
+    haptics.use(I.usingPad && gp ? gp : null);
     I.state = s;
     return s;
   }
