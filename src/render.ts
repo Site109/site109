@@ -8,7 +8,7 @@ import type { Operation } from './game';
 import type { InputSnapshot, InputState } from './input';
 import { map as siteMap } from './map';
 import type { RuntimeSession } from './session';
-import type { ContainmentCell, Enemy, Player } from './simulation';
+import type { ContainmentCell, Player } from './simulation';
 import { buildTour } from './tour';
 
 /* Layered renderer: floor, decals, actors, light buffer, additive glow, walls, overlays */
@@ -572,19 +572,16 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     screenLayer(s, input, time);
   }
 
-  /* Menu backdrop: a GOC fireteam sweeps the site on a fixed loop and the camera follows it.
-     The corners follow corridor centres with a soldier's width of clearance. Retrace them if the layout changes. */
+  /* Menu backdrop: the camera drifts along a fixed loop through the site.
+     The corners follow corridor centres so the view stays on open floor. Retrace them if the layout changes. */
   const tour = buildTour(([[48, 16], [45, 23], [43, 29], [37, 28], [24, 26], [22, 28], [22, 29], [15, 31], [11, 35], [17, 38], [24, 39],
     [26, 46], [62, 46], [87, 45], [87, 36], [85, 36], [83, 31], [77, 29], [74, 26], [67, 27], [58, 28], [55, 28], [51, 26], [48, 17]] as const)
     .map(([x, y]) => ({ x: (x + 0.5) * T, y: (y + 0.5) * T })));
-  const SQUAD: Enemy['type'][] = ['shield', 'trooper', 'adept', 'sapper', 'trooper'];
-  const squad: Enemy[] = SQUAD.map(type => ({ x: 0, y: 0, r: data.ENEMY[type]?.r || 13, type, angle: 0, hp: 1, max: 1, speed: 0, cd: 0, grace: 0,
-    boss: false, wards: 0, ward: 0, hit: 0, step: 0, swing: 1, lock: 0, lockAngle: 0, planting: 0, armed: 0, stomp: 0 }));
-  const PACE = 64, GAP = 40;
+  const PACE = 64;
   let walked = 0;
   const cam = { x: 0, y: 0, set: false };
   const idle: Scene = {
-    time: 0, alarm: 0.7, marks: [], enemies: squad, projectiles: [], effects: [], devices: [], drops: [], lockers: [],
+    time: 0, alarm: 0.7, marks: [], enemies: [], projectiles: [], effects: [], devices: [], drops: [], lockers: [],
     cells: M.cells.map(c => ({ ...c, hp: 100, charge: null })),
     anomalies: [
       { kind: 'scp173', x: M.cells[0].x, y: M.cells[0].y - T, r: 17, angle: -Math.PI / 2, cell: M.cells[0] },
@@ -599,19 +596,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     idle.alarm = 0.55 + Math.sin(t * 0.25) * 0.25;
     idle.anomalies[1].angle += Math.sin(t * 0.6) * dt * 0.4;
     walked += PACE * dt;
-    squad.forEach((e, i) => {
-      const s = walked - i * GAP, p = tour.at(s);
-      e.x = p.x; e.y = p.y;
-      // The point man faces the route, the rest sweep their sectors
-      e.angle = p.angle + (i ? Math.sin(t * 0.9 + i * 1.7) * 0.35 : 0);
-      e.step = s * 0.055;
-    });
-    const focus = tour.at(walked - GAP * 2 + 60);
+    const focus = tour.at(walked);
     const k = cam.set ? 1 - Math.exp(-dt * 1.4) : 1;
     cam.x += (focus.x - cam.x) * k; cam.y += (focus.y - cam.y) * k; cam.set = true;
     const z = view.zoom;
     view.zoom = z * 1.1;
-    // Keep the squad clear of the menu copy: to its right on wide screens, above it on tall ones
+    // Keep the focus clear of the menu copy: to its right on wide screens, above it on tall ones
     const wide = view.w > view.h && view.w >= 900;
     view.x = cam.x - (wide ? view.w * 0.14 : 0) / view.zoom;
     view.y = cam.y + (wide ? 0 : view.h * 0.24) / view.zoom;
