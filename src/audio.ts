@@ -228,11 +228,11 @@ export const audio = (() => {
   }
 
   const SOUNDS: Partial<Record<string, (time: number, dest: AudioNode, opts: SoundOptions) => void>> = {
-    pistol(t, d) { noise(t, 0.14, 'bandpass', 2400, 900, 0.8, 0.55, d); tone(t, 'sine', 190, 55, 0.1, 0.55, d); },
-    rifle(t, d) { noise(t, 0.1, 'highpass', 1100, 700, 0.6, 0.45, d); noise(t, 0.07, 'bandpass', 600, 300, 1, 0.4, d); tone(t, 'sine', 150, 50, 0.08, 0.5, d); },
-    shotgun(t, d) { noise(t, 0.36, 'lowpass', 3400, 500, 0.7, 0.9, d); tone(t, 'sine', 120, 38, 0.25, 0.85, d); noise(t + 0.25, 0.05, 'bandpass', 2500, 2500, 3, 0.12, d); },
-    lmg(t, d) { noise(t, 0.12, 'bandpass', 1300, 600, 0.7, 0.55, d); tone(t, 'sine', 130, 45, 0.1, 0.6, d); },
-    tesla(t, d) { tone(t, 'sawtooth', 1400, 220, 0.13, 0.13, d); noise(t, 0.09, 'highpass', 3500, 2000, 0.5, 0.3, d); tone(t, 'square', 90, 60, 0.08, 0.08, d); },
+    pistol(t, d) { const v = 0.96 + Math.random() * 0.08; noise(t, 0.14, 'bandpass', 2500 * v, 850, 0.8, 0.58, d); tone(t, 'sine', 200 * v, 52, 0.11, 0.58, d); },
+    rifle(t, d) { const v = 0.95 + Math.random() * 0.1; noise(t, 0.1, 'highpass', 1200 * v, 680, 0.6, 0.48, d); noise(t, 0.07, 'bandpass', 650 * v, 290, 1, 0.42, d); tone(t, 'sine', 160 * v, 48, 0.085, 0.54, d); },
+    shotgun(t, d) { const v = 0.96 + Math.random() * 0.08; noise(t, 0.36, 'lowpass', 3600 * v, 460, 0.7, 0.92, d); tone(t, 'sine', 135 * v, 36, 0.27, 0.9, d); noise(t + 0.25, 0.05, 'bandpass', 2500, 2500, 3, 0.14, d); },
+    lmg(t, d) { const v = 0.95 + Math.random() * 0.1; noise(t, 0.12, 'bandpass', 1350 * v, 580, 0.7, 0.58, d); tone(t, 'sine', 138 * v, 44, 0.11, 0.64, d); },
+    tesla(t, d) { const v = 0.94 + Math.random() * 0.12; tone(t, 'sawtooth', 1450 * v, 220, 0.13, 0.14, d); noise(t, 0.09, 'highpass', 3500, 2000, 0.5, 0.32, d); tone(t, 'square', 92 * v, 60, 0.08, 0.09, d); },
     rail(t, d) { tone(t, 'sine', 500, 2600, 0.07, 0.12, d); noise(t + 0.03, 0.5, 'lowpass', 7000, 400, 0.6, 0.85, d); tone(t + 0.03, 'sine', 75, 28, 0.45, 0.8, d); tone(t + 0.03, 'triangle', 1800, 900, 0.3, 0.08, d); },
     enemy(t, d) { noise(t, 0.09, 'bandpass', 3000, 1500, 1.4, 0.32, d); tone(t, 'square', 950, 280, 0.06, 0.05, d); tone(t, 'sine', 160, 70, 0.06, 0.25, d); },
     eshotgun(t, d) { noise(t, 0.28, 'lowpass', 2600, 500, 0.8, 0.6, d); tone(t, 'sine', 110, 45, 0.2, 0.5, d); },
@@ -242,9 +242,23 @@ export const audio = (() => {
     missile(t, d) { noise(t, 0.5, 'bandpass', 900, 2600, 1.2, 0.3, d, 0.05); },
     explosion(t, d) { noise(t, 1.4, 'lowpass', 2600, 120, 0.7, 1.0, d); tone(t, 'sine', 85, 24, 1.0, 1.0, d); noise(t, 0.12, 'highpass', 2000, 1000, 0.5, 0.5, d); },
     smallboom(t, d) { noise(t, 0.6, 'lowpass', 2200, 160, 0.7, 0.7, d); tone(t, 'sine', 110, 35, 0.4, 0.6, d); },
-    hit(t, d) { tone(t, 'sine', 230, 90, 0.07, 0.3, d); noise(t, 0.05, 'lowpass', 1000, 400, 1, 0.25, d); },
+    hit(t, d) { const v = 0.93 + Math.random() * 0.14; tone(t, 'sine', 260 * v, 85, 0.075, 0.34, d); noise(t, 0.055, 'bandpass', 1400 * v, 500, 0.9, 0.3, d); },
     hurt(t, d) { tone(t, 'sawtooth', 160, 70, 0.18, 0.2, d); noise(t, 0.15, 'lowpass', 1400, 300, 1, 0.4, d); },
-    hitmarker(t, d) { tone(t, 'sine', 2700, 2500, 0.035, 0.11, d); },
+    hitmarker(t, d, o) {
+      const kind = o.p || 0;
+      const v = 0.97 + Math.random() * 0.06;
+      if (kind === 3) {
+        tone(t, 'sine', 1800, 2900, 0.06, 0.18, d);
+        tone(t, 'sine', 160, 65, 0.08, 0.24, d);
+      } else if (kind === 2) {
+        tone(t, 'triangle', 1200 * v, 950, 0.045, 0.13, d);
+      } else if (kind === 1) {
+        tone(t, 'sine', 3100 * v, 2700, 0.04, 0.17, d);
+        tone(t + 0.025, 'sine', 3600, 3400, 0.04, 0.12, d);
+      } else {
+        tone(t, 'sine', 2750 * v, 2350, 0.036, 0.15, d);
+      }
+    },
     kill(t, d) { tone(t, 'sine', 1700, 2700, 0.07, 0.12, d); tone(t + 0.03, 'sine', 900, 900, 0.08, 0.08, d); },
     shield(t, d) { tone(t, 'triangle', 1350, 1250, 0.28, 0.12, d); tone(t, 'triangle', 2150, 2000, 0.2, 0.07, d); },
     ricochet(t, d) { tone(t, 'sine', 3400, 1100, 0.16, 0.06, d); },

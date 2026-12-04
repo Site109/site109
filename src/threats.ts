@@ -66,6 +66,11 @@ export class ThreatSystem {
     e.kick = Math.max(0, (e.kick || 0) - dt * 8);
     e.ward = Math.max(0, e.ward - dt);
     e.flash = Math.max(0, (e.flash || 0) - dt);
+    if (e.flinchX || e.flinchY) {
+      const flinchDecay = Math.exp(-26 * dt);
+      e.flinchX = (e.flinchX || 0) * flinchDecay;
+      e.flinchY = (e.flinchY || 0) * flinchDecay;
+    }
     if ((e.grace -= dt) > 0 || e.type === 'pylon' || this.run.phase !== 'combat') return;
     const p = this.run.player;
     e.cd -= dt;

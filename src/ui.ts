@@ -212,7 +212,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       ['arm_bonus', '+' + core.fmt(current.bonus)], ['arm_cells', current.intact + ' / 3'],
     ]);
     tabs('arm-tabs', data.SHOP_CATS.map(key => [key, 'cat_' + key] as const), category, key => { category = key; drawArmory(); });
-    text('arm-loadout', t('arm_loadout') + '  ' + current.player.arms.flatMap((arm, i) => arm.owned ? [t('wpn_' + data.WEAPONS[i].id)] : []).join('  ·  '));
+    const loadout = $('arm-loadout');
+    const tags = current.player.arms.flatMap((arm, i) => arm.owned ? [node('span', t('wpn_' + data.WEAPONS[i].id), 'loadout-tag')] : []);
+    loadout.replaceChildren(
+      node('span', t('arm_loadout'), 'loadout-label'),
+      ...tags,
+      node('span', `${t('hud_hp')} ${Math.ceil(current.player.hp)}/${current.healthLimit}  ${t('hud_armor')} ${Math.ceil(current.player.armor)}/${current.armorLimit}`, 'loadout-vitals'),
+    );
     const shelf = $('arm-items');
     const active = document.activeElement;
     const focused = active instanceof HTMLElement && shelf.contains(active) ? active.dataset.buy : null;
@@ -236,7 +242,19 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       buy.setAttribute('aria-label', cost === null ? title + ' ' + availability : t('arm_purchase', { item: title }) + ' ' + availability);
       buy.addEventListener('click', () => { if (current.buy(entry)) { drawArmory(); updateHud(); } });
       const footer = node('footer');
-      footer.append(node('span', detail), buy);
+      if (entry.kind === 'upgrade') {
+        const level = current.up[entry.up];
+        const pips = node('div', null, 'up-pips');
+        pips.setAttribute('aria-label', detail);
+        for (let idx = 0; idx < entry.costs.length; idx++) {
+          const pip = node('i');
+          if (idx < level) pip.className = 'on';
+          pips.append(pip);
+        }
+        footer.append(pips, buy);
+      } else {
+        footer.append(node('span', detail), buy);
+      }
       article.append(description, footer);
       return article;
     }));
@@ -279,9 +297,12 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('hud-hostiles', core.pad(s.hostiles));
     text('hud-credits', core.fmt(s.credits));
     text('hud-score', core.fmt(s.score));
-    const combo = $('hud-combo');
-    combo.hidden = s.mult <= 1;
-    if (s.mult > 1) text('hud-combo', 'x' + s.mult.toFixed(1));
+    const comboWrap = $('hud-combo-wrap');
+    comboWrap.hidden = s.mult <= 1;
+    if (s.mult > 1) {
+      text('hud-combo', 'x' + s.mult.toFixed(1) + '  ' + s.combo);
+      meter($('combo-meter'), s.comboT / 3.2);
+    }
     const slots = p.arms.map((a, i) => (a.owned ? (i === p.weapon ? 2 : 1) : 0)).join('');
     if (slots !== lastSlots) {
       lastSlots = slots;
@@ -317,14 +338,26 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('armor-value', Math.ceil(p.armor));
     meter($('hp-meter'), p.hp / s.healthLimit);
     meter($('armor-meter'), p.armor / s.armorLimit);
+    const vitalsEl = $('hud-vitals');
+    vitalsEl.dataset.low = String(p.hp > 0 && p.hp < s.healthLimit * 0.3);
+    vitalsEl.dataset.hurt = String(p.hit > 0.25);
+    const colaActive = p.cola > 0;
+    $('buff-cola').hidden = !colaActive;
+    if (colaActive) text('buff-cola', 'SCP-207  ' + p.cola.toFixed(1) + 's');
     const dashReady = 1 - p.dash / (2.9 * (1 - 0.25 * s.up.dash));
     const reloaded = arm.reload ? 1 - arm.reload / (weapon.reload * (1 - s.up.reload * 0.14)) : 0;
     meter($('dash-meter'), dashReady);
+    $('hud-dash').dataset.ready = String(p.dash <= 0);
+    text('dash-status', p.dash <= 0 ? t('dash_ready') : p.dash.toFixed(1) + 's');
     text('active-weapon', t('wpn_' + weapon.id));
     text('mag', core.pad(Math.floor(arm.mag)));
     text('reserve', weapon.regen ? '/ ' + weapon.mag : Number.isFinite(arm.reserve) ? '/ ' + arm.reserve : '/ ∞');
     text('weapon-status', arm.reload ? t('hud_reloading') : weapon.regen && arm.mag < 1 ? t('hud_charge') :
       !arm.mag && !arm.reserve ? t('hud_noammo') : '');
+    const roundsEl = $('mag').parentElement;
+    if (roundsEl) {
+      roundsEl.dataset.state = arm.reload ? 'reload' : arm.mag < 1 ? 'empty' : (!weapon.regen && arm.mag <= weapon.mag * 0.25) ? 'low' : 'ok';
+    }
     meter($('weapon-meter'), arm.reload ? reloaded : arm.mag / weapon.mag);
 
     const notes = s.notes.map(n => [t(n.key, n.vars), n.tone]);
@@ -340,12 +373,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const pad = controls.usingPad, touch = controls.touch;
     const caps: Record<ItemId, string> = { frag: pad ? 'LT' : 'G', scp500: pad ? 'Y' : 'Q', scp018: pad ? '◀' : 'F', scp207: pad ? '▶' : 'C', sentry: pad ? '▼' : 'X' };
     const items = (Object.entries(s.inventory) as [ItemId, number][]).map(([key, n]) => [key, t('it_' + key), n] as const);
-    cache = JSON.stringify(items) + pad + touch;
+    cache = JSON.stringify(items) + pad + touch + (p.cola > 0);
     if (cache !== lastItems) {
       lastItems = cache;
       $('items').replaceChildren(...items.map(([key, label, count]) => {
         const chip = node('span', null, 'item-chip');
         if (!count) chip.dataset.empty = '';
+        if (key === 'scp207' && p.cola > 0) chip.dataset.active = '';
         if (!touch) chip.append(node('kbd', caps[key]));
         chip.append(document.createTextNode(label), node('b', String(count)));
         return chip;

@@ -633,6 +633,7 @@ Object.assign(STR.en, {
   end_partial: 'The Coalition withdrew. The site is secure, but breached cells remain under quarantine.',
   arm_purchase: 'Purchase {item}',
   man_tip: 'Charges planted on containment doors detonate after a short fuse. Repeated detonations breach a cell and release its anomaly. Reinforce damaged cells in the armory.',
+  dash_ready: 'Ready',
 });
 
 Object.assign(STR.zh, {
@@ -651,4 +652,5 @@ Object.assign(STR.zh, {
   end_partial: '联盟已经撤退。站点已守住，失效收容间继续封锁。',
   arm_purchase: '购买{item}',
   man_tip: '安放在收容间门上的炸药会在短暂倒计时后引爆。收容间多次受损会失效并释放异常。可以在军械库修复受损的收容间。',
+  dash_ready: '就绪',
 });

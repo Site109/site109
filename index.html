@@ -89,44 +89,56 @@
 
   <div id="hud" class="ui-layer" hidden>
     <div class="hud-top">
-      <div class="wave-block">
-        <div><span data-i18n="hud_wave"></span><strong id="hud-wave"></strong></div>
-        <div><span data-i18n="hud_hostiles"></span><strong id="hud-hostiles"></strong></div>
+      <div class="hud-left">
+        <div class="wave-block">
+          <div><span data-i18n="hud_wave"></span><strong id="hud-wave"></strong></div>
+          <div><span data-i18n="hud_hostiles"></span><strong id="hud-hostiles"></strong></div>
+        </div>
+        <figure class="radar">
+          <figcaption data-i18n="hud_map"></figcaption>
+          <canvas id="radar" width="250" height="188" aria-hidden="true"></canvas>
+        </figure>
       </div>
-      <div class="containment">
-        <span class="hud-label" data-i18n="hud_cells"></span>
-        <div id="hud-cells"></div>
+      <div class="hud-top-center">
+        <div class="containment">
+          <span class="hud-label" data-i18n="hud_cells"></span>
+          <div id="hud-cells"></div>
+        </div>
+        <div id="boss" class="boss" hidden>
+          <div><span data-i18n="boss_tag"></span><strong id="boss-name"></strong></div>
+          <div class="meter"><i id="boss-meter"></i></div>
+        </div>
       </div>
-      <div class="hud-right">
-        <div class="requisition score"><span class="hud-label" data-i18n="hud_score"></span><strong id="hud-score"></strong></div>
-        <span id="hud-combo" class="combo" hidden></span>
-        <div class="requisition"><span class="hud-label" data-i18n="hud_req"></span><strong id="hud-credits"></strong></div>
-        <button type="button" class="flat pause-button" id="pause-open" data-i18n="pause_title_button"></button>
+      <div class="hud-right-col">
+        <div class="hud-right">
+          <div class="requisition score"><span class="hud-label" data-i18n="hud_score"></span><strong id="hud-score"></strong></div>
+          <div class="requisition"><span class="hud-label" data-i18n="hud_req"></span><strong id="hud-credits"></strong></div>
+          <button type="button" class="flat pause-button" id="pause-open" data-i18n="pause_title_button"></button>
+        </div>
+        <div id="hud-combo-wrap" class="combo-wrap" hidden>
+          <span id="hud-combo" class="combo"></span>
+          <div class="meter combo-meter"><i id="combo-meter"></i></div>
+        </div>
+        <div id="notifications" aria-live="polite"></div>
       </div>
-    </div>
-    <figure class="radar">
-      <figcaption data-i18n="hud_map"></figcaption>
-      <canvas id="radar" width="250" height="188" aria-hidden="true"></canvas>
-    </figure>
-    <div id="boss" class="boss" hidden>
-      <div><span data-i18n="boss_tag"></span><strong id="boss-name"></strong></div>
-      <div class="meter"><i id="boss-meter"></i></div>
     </div>
     <div id="banner" class="banner" hidden><strong id="banner-title"></strong><span id="banner-sub"></span></div>
-    <div id="notifications" aria-live="polite"></div>
     <div id="interaction" hidden><span id="interaction-label"></span><div class="meter"><i id="interaction-meter"></i></div></div>
 
     <div class="hud-bottom">
-      <section class="vitals">
-        <span class="callsign" data-i18n="hud_callsign"></span>
+      <section class="vitals" id="hud-vitals">
+        <div class="vitals-head">
+          <span class="callsign" data-i18n="hud_callsign"></span>
+          <span id="buff-cola" class="buff-tag" hidden>SCP-207</span>
+        </div>
         <div class="vital">
           <span data-i18n="hud_hp"></span><div class="meter"><i id="hp-meter"></i></div><strong id="hp-value"></strong>
         </div>
         <div class="vital armor">
           <span data-i18n="hud_armor"></span><div class="meter"><i id="armor-meter"></i></div><strong id="armor-value"></strong>
         </div>
-        <div class="vital dash">
-          <span data-i18n="hint_dash_short"></span><div class="meter"><i id="dash-meter"></i></div>
+        <div class="vital dash" id="hud-dash">
+          <span data-i18n="hint_dash_short"></span><div class="meter"><i id="dash-meter"></i></div><strong id="dash-status"></strong>
         </div>
       </section>
       <div class="hud-center">
@@ -135,11 +147,13 @@
         </div>
         <div id="hints" class="hints"></div>
       </div>
-      <section class="equipment">
+      <section class="equipment" id="hud-equipment">
         <div id="slots" class="slots"></div>
-        <span id="active-weapon" class="hud-label"></span>
+        <div class="weapon-row">
+          <span id="active-weapon" class="hud-label"></span>
+          <span id="weapon-status"></span>
+        </div>
         <div class="rounds"><strong id="mag"></strong><span id="reserve"></span></div>
-        <div id="weapon-status"></div>
         <div class="meter weapon-meter"><i id="weapon-meter"></i></div>
         <div id="items"></div>
       </section>

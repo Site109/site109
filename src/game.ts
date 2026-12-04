@@ -47,6 +47,7 @@ export class Operation {
   kickX = 0;
   kickY = 0;
   hitstop = 0;
+  hitstopCd = 0;
   ending = 0;
   result: Outcome | null = null;
   phase: Phase = 'combat';
@@ -69,6 +70,7 @@ export class Operation {
   restored = 0;
   killMarker = 0;
   hitMarker = 0;
+  hitMarkerKind: 'normal' | 'crit' | 'shield' | 'kill' = 'normal';
   private walkX = 0;
   private walkY = 0;
   private dashBuffer = 0;
@@ -153,6 +155,7 @@ export class Operation {
     const p = this.player;
     if (this.phase !== 'combat' || this.result || p.invulnerable > 0 || p.hp <= 0) return;
     amount *= this.diff.dmg;
+    const prevArmor = p.armor;
     const absorbed = Math.min(p.armor, amount * 0.65);
     p.armor -= absorbed;
     const remaining = amount - absorbed;
@@ -163,6 +166,11 @@ export class Operation {
     this.shake = Math.max(this.shake, Math.min(0.75, 0.3 + amount / 80));
     const away = p.hurtAngle + Math.PI;
     if (absorbed) effects.sparks(p.x, p.y, '#8ec8ff', 6, 220, away, 0.8);
+    if (prevArmor > 0 && p.armor <= 0) {
+      effects.sparks(p.x, p.y, '#8ec8ff', 14, 300);
+      this.fx(p.x, p.y, { type: 'ring', radius: 46, color: '#8ec8ff', duration: 0.32, bright: true });
+      audio.play('shield');
+    }
     if (remaining > 0.5) effects.blood(p.x, p.y, away, Math.min(12, 3 + remaining / 4));
     audio.play('hurt');
     haptics.pulse(Math.min(1, 0.45 + amount / 90), 0.4, 180);
@@ -268,6 +276,7 @@ export class Operation {
   }
 
   update(dt: number, input: InputSnapshot) {
+    this.hitstopCd = Math.max(0, this.hitstopCd - dt);
     if (this.hitstop > 0) { this.hitstop -= dt; return; }
     if (this.ending > 0) {
       this.ending -= dt;
@@ -277,7 +286,7 @@ export class Operation {
     this.time += dt;
     this.waveTime += dt;
     const p = this.player;
-    const settle = Math.exp(-14 * dt);
+    const settle = Math.exp(-19 * dt);
     this.kickX *= settle;
     this.kickY *= settle;
     this.comboT -= dt;
@@ -287,7 +296,15 @@ export class Operation {
     effects.update(dt);
     for (const f of this.effects) {
       f.life -= dt;
-      if ('vx' in f) { f.x += f.vx * dt; f.y += f.vy * dt; }
+      if ('vx' in f) {
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        if (f.type === 'number') {
+          const damp = Math.exp(-3.4 * dt);
+          f.vx *= damp;
+          f.vy *= damp;
+        }
+      }
     }
     this.effects = this.effects.filter(f => f.life > 0);
     for (const m of this.marks) m.life -= dt;
@@ -350,8 +367,10 @@ export class Operation {
       if (walk !== null) p.angle += core.angDiff(p.angle, walk) * (1 - Math.exp(-dt * 22));
     }
     for (const timer of ['dash', 'dashTime', 'invulnerable', 'cola', 'flash', 'hit'] as const) p[timer] = Math.max(0, p[timer] - dt);
-    p.kick = Math.max(0, p.kick - dt * 9);
-    p.bloom = Math.max(0, p.bloom - dt * 0.35);
+    p.kick = Math.max(0, p.kick - dt * 10);
+    p.crossKick = Math.max(0, (p.crossKick || 0) - dt * 6.5);
+    p.dryFire = Math.max(0, (p.dryFire || 0) - dt * 5.5);
+    p.bloom = Math.max(0, p.bloom - dt * 0.38);
     for (const [i, arm] of p.arms.entries()) {
       if (!arm.owned) continue;
       const w = data.WEAPONS[i];
@@ -414,6 +433,7 @@ export class Operation {
       } else if (!w.regen && arm.reserve) this.reload(w, arm);
       else if (this.time >= this.dryFireAt) {
         this.dryFireAt = this.time + 0.25;
+        p.dryFire = 1;
         audio.play('empty');
       }
     }

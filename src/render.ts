@@ -13,7 +13,7 @@ import { buildTour } from './tour';
 
 /* Layered renderer: floor, decals, actors, light buffer, additive glow, walls, overlays */
 type Scene = Pick<Operation, 'time' | 'alarm' | 'enemies' | 'projectiles' | 'effects' | 'devices' | 'drops' | 'lockers' | 'cells' | 'marks' | 'shake'>
-  & Partial<Pick<Operation, 'healthLimit' | 'hitMarker' | 'killMarker' | 'up'>>
+  & Partial<Pick<Operation, 'healthLimit' | 'hitMarker' | 'hitMarkerKind' | 'killMarker' | 'up'>>
   & { player: Player | null; anomalies: AnomalySprite[] };
 export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasElement, session: RuntimeSession, controls: InputState, signal: AbortSignal) {
   const ctx = core.canvasContext(canvas, { alpha: false });
@@ -178,9 +178,11 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     ctx.lineCap = 'round';
     for (const b of s.projectiles) {
       if (b.homing) continue;
-      const back = Math.min(b.len || 16, b.traveled + 4);
+      const tail = b.kind === 'b12' ? 11 : b.kind === 'lmg' ? 22 : b.kind === 'k17' ? 19 : (b.len || 16);
+      const back = Math.min(tail, b.traveled + 4);
       const bx = b.x - Math.cos(b.angle) * back, by = b.y - Math.sin(b.angle) * back;
-      line(ctx, bx, by, b.x, b.y, b.team === 'hostile' ? '#ffd2c2' : '#fff7dc', b.team === 'hostile' ? 2.4 : 1.6);
+      const w = b.team === 'hostile' ? 2.4 : b.kind === 'lmg' ? 2.1 : b.kind === 'b12' ? 1.9 : 1.6;
+      line(ctx, bx, by, b.x, b.y, b.team === 'hostile' ? '#ffd2c2' : '#fff8e3', w);
     }
   }
 
@@ -193,11 +195,14 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         dot(ctx, b.x, b.y, b.blast ? 2.6 : 3.6, '#ffffff');
         if (b.blast) line(ctx, b.x, b.y, b.x - Math.cos(b.angle) * 14, b.y - Math.sin(b.angle) * 14, b.color, 3);
       } else {
-        const back = Math.min((b.len || 16) * 1.6, b.traveled + 4);
-        ctx.globalAlpha = 0.55;
-        line(ctx, b.x - Math.cos(b.angle) * back, b.y - Math.sin(b.angle) * back, b.x, b.y, b.color, b.team === 'hostile' ? 5 : 3.5);
+        const mult = b.kind === 'lmg' ? 1.9 : b.kind === 'k17' ? 1.75 : b.kind === 'b12' ? 1.25 : 1.5;
+        const back = Math.min((b.len || 16) * mult, b.traveled + 4);
+        ctx.globalAlpha = b.kind === 'lmg' ? 0.68 : 0.55;
+        const glowW = b.team === 'hostile' ? 5 : b.kind === 'lmg' ? 4.4 : b.kind === 'b12' ? 4.0 : 3.4;
+        line(ctx, b.x - Math.cos(b.angle) * back, b.y - Math.sin(b.angle) * back, b.x, b.y, b.color, glowW);
         ctx.globalAlpha = 1;
         if (b.team === 'hostile') F.drawGlow(ctx, b.x, b.y, 12, '#ff5a3c', 0.6);
+        else if (b.kind === 'lmg' || b.kind === 'b12') F.drawGlow(ctx, b.x, b.y, 8, b.color, 0.35);
       }
     }
     for (const e of s.enemies) {
@@ -410,9 +415,11 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const f of s.effects) {
       if (f.type !== 'number' && f.type !== 'text') continue;
       const t = 1 - f.life / f.duration;
-      ctx.globalAlpha = Math.min(1, (1 - t) * 2);
-      const size = f.type === 'text' ? 13 : f.big ? 17 : 13;
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,10,12,0.8)';
+      const pop = t < 0.14 ? 1 + (1 - t / 0.14) * 0.35 : 1;
+      ctx.globalAlpha = Math.min(1, (1 - t) * 2.2);
+      const base = f.type === 'text' ? 13 : f.big ? 17 : 13;
+      const size = Math.round(base * pop);
+      ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(8,10,12,0.85)';
       ctx.font = '700 ' + size + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.strokeText(String(f.text), f.x, f.y);
       text(ctx, f.text, f.x, f.y, f.color || '#ffe2a8', size, 'center', 700);
@@ -474,24 +481,57 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     let x, y;
     if (pad) { const c = screen(p.x + Math.cos(p.aim) * 140, p.y + Math.sin(p.aim) * 140); x = c.x; y = c.y; }
     else { x = input.crossX; y = input.crossY; }
+    if (p.dryFire) x += Math.sin(time * 95) * p.dryFire * 4;
     const w2 = data.WEAPONS[p.weapon], arm = p.arms[p.weapon];
-    const gap = 5 + (p.bloom || 0) * 60 + (w2.spread || 0) * 40;
-    const hit = (s.hitMarker ?? 0) > s.time;
-    const col = '#f2efe4';
+    const kickGap = (p.crossKick || 0) * 6;
+    const gap = 4.5 + (p.bloom || 0) * 62 + (w2.spread || 0) * 38 + kickGap;
+    const col = p.dryFire && p.dryFire > 0.35 ? '#ff7a5a' : w2.type === 'tesla' ? '#c8f2ff' : w2.type === 'rail' ? '#ffd9b0' : '#f2efe4';
     ctx.lineCap = 'butt';
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      line(ctx, x + dx * (gap + 1), y + dy * (gap + 1), x + dx * (gap + 8), y + dy * (gap + 8), 'rgba(0,0,0,0.6)', 3.5);
-      line(ctx, x + dx * gap, y + dy * gap, x + dx * (gap + 7), y + dy * (gap + 7), col, 1.6);
+    if (w2.id === 'b12') {
+      // Shotgun spread arc brackets
+      const r = gap + 2;
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3.6;
+      for (const a0 of [-0.55, Math.PI / 2 - 0.55, Math.PI - 0.55, -Math.PI / 2 - 0.55]) {
+        ctx.beginPath(); ctx.arc(x, y, r, a0, a0 + 1.1); ctx.stroke();
+      }
+      ctx.strokeStyle = col; ctx.lineWidth = 1.7;
+      for (const a0 of [-0.55, Math.PI / 2 - 0.55, Math.PI - 0.55, -Math.PI / 2 - 0.55]) {
+        ctx.beginPath(); ctx.arc(x, y, r, a0, a0 + 1.1); ctx.stroke();
+      }
+    } else {
+      const tick = w2.type === 'rail' ? 10 : w2.id === 'p9' ? 6 : 7.5;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        line(ctx, x + dx * (gap + 0.5), y + dy * (gap + 0.5), x + dx * (gap + tick + 1), y + dy * (gap + tick + 1), 'rgba(0,0,0,0.62)', 3.4);
+        line(ctx, x + dx * gap, y + dy * gap, x + dx * (gap + tick), y + dy * (gap + tick), col, w2.type === 'rail' ? 1.8 : 1.6);
+      }
     }
-    dot(ctx, x, y, 1.4, col);
-    if (hit) {
-      const k = (s.killMarker ?? 0) > s.time;
-      const c2 = k ? '#ff5a3c' : '#ffffff';
-      for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) line(ctx, x + dx * 6, y + dy * 6, x + dx * 13, y + dy * 13, c2, 2);
+    dot(ctx, x, y, w2.type === 'rail' ? 1.8 : 1.4, col);
+    const hitLeft = (s.hitMarker ?? 0) - s.time;
+    if (hitLeft > 0) {
+      const kill = (s.killMarker ?? 0) > s.time;
+      const kind = kill ? 'kill' : (s.hitMarkerKind || 'normal');
+      const dur = kill ? 0.2 : 0.16;
+      const u = core.clamp(1 - hitLeft / dur, 0, 1);
+      const pop = 1 + (1 - core.easeOut(u)) * 0.42;
+      const inner = (kind === 'kill' ? 6.5 : 5.5) * pop;
+      const outer = (kind === 'kill' ? 15.5 : kind === 'crit' ? 14 : kind === 'shield' ? 11 : 12.5) * pop;
+      const c2 = kind === 'kill' ? '#ff5a3c' : kind === 'crit' ? '#ffb547' : kind === 'shield' ? '#8ae6ff' : '#ffffff';
+      ctx.globalAlpha = core.clamp(hitLeft * 9, 0, 1);
+      const lw = kind === 'kill' ? 2.5 : kind === 'crit' ? 2.2 : 1.9;
+      for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        line(ctx, x + dx * inner, y + dy * inner, x + dx * outer, y + dy * outer, 'rgba(0,0,0,0.55)', lw + 1.6);
+        line(ctx, x + dx * inner, y + dy * inner, x + dx * outer, y + dy * outer, c2, lw);
+      }
+      if (kind === 'kill') {
+        for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          line(ctx, x + dx * (outer + 2.5), y + dy * (outer + 2.5), x + dx * (outer + 5), y + dy * (outer + 5), '#ffffff', 1.6);
+        }
+      }
+      ctx.globalAlpha = 1;
     }
     if (arm.reload) {
       const total = w2.reload * (1 - (s.up ? s.up.reload : 0) * 0.14);
-      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(x, y, 20, 0, core.TAU); ctx.stroke();
       ctx.strokeStyle = '#e9a23b'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(x, y, 20, -Math.PI / 2, -Math.PI / 2 + core.TAU * (1 - arm.reload / total)); ctx.stroke();

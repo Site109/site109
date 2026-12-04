@@ -6,7 +6,7 @@ import type { Enemy, Player, Turret } from './simulation';
 
 /* Procedural top-down sprites. Every draw call is centred on the entity */
 interface GunSprite { len: number; w: number; mag?: number; glow?: string }
-interface HumanSprite extends CollisionBody { angle: number; step: number; hit?: number; kick?: number; ward?: number; elite?: boolean; flash?: number }
+interface HumanSprite extends CollisionBody { angle: number; step: number; hit?: number; kick?: number; ward?: number; elite?: boolean; flash?: number; flinchX?: number; flinchY?: number }
 export interface AnomalySprite extends CollisionBody {
   kind: AnomalyId; cell: MapCell; angle: number; step?: number; dormant?: number; watched?: boolean;
 }
@@ -39,7 +39,7 @@ export const art = (() => {
     const p = !opts.dead && (e.hit ?? 0) > 0.05 ? HIT : base;
     const s = e.r / 13;
     c.save();
-    c.translate(e.x, e.y);
+    c.translate(e.x + (e.flinchX || 0), e.y + (e.flinchY || 0));
     if (!opts.dead) shadow(c, 2.5 * s, 4 * s, e.r * 1.12, e.r * 0.9);
     if (!opts.dead && (e.elite || (e.ward ?? 0) > 0)) {
       c.strokeStyle = (e.ward ?? 0) > 0 ? `rgba(130,215,255,${0.45 + Math.sin(time * 9) * 0.2})` : 'rgba(242,179,61,0.55)';
@@ -179,7 +179,7 @@ export const art = (() => {
     const s = e.r / 10;
     const hit = (e.hit ?? 0) > 0.05;
     c.save();
-    c.translate(e.x, e.y);
+    c.translate(e.x + (e.flinchX || 0), e.y + (e.flinchY || 0));
     shadow(c, 9, 14, 11 * s, 8 * s, 0.25);
     c.rotate(e.angle);
     c.scale(s, s);
@@ -207,7 +207,7 @@ export const art = (() => {
     const hit = (e.hit ?? 0) > 0.05;
     const W = hit ? '#ffffff' : '#d2dae1', P = hit ? '#ffe5dc' : '#8e9aa6', D = hit ? '#ffd6c8' : '#2b333c';
     c.save();
-    c.translate(e.x, e.y);
+    c.translate(e.x + (e.flinchX || 0) * 0.5, e.y + (e.flinchY || 0) * 0.5);
     shadow(c, 5, 9, 44, 36, 0.42);
     c.rotate(e.angle);
     const st = Math.sin(e.step || 0) * 7;
@@ -256,7 +256,7 @@ export const art = (() => {
   const archon = function (c: CanvasRenderingContext2D, e: Enemy, time: number) {
     const hit = (e.hit ?? 0) > 0.05;
     c.save();
-    c.translate(e.x, e.y);
+    c.translate(e.x + (e.flinchX || 0) * 0.6, e.y + (e.flinchY || 0) * 0.6);
     const bob = Math.sin(time * 2.2) * 2;
     shadow(c, 6, 14, 22, 16, 0.25);
     // rune rings
@@ -298,7 +298,7 @@ export const art = (() => {
   const pylon = function (c: CanvasRenderingContext2D, e: Enemy, time: number) {
     const hit = (e.hit ?? 0) > 0.05;
     c.save();
-    c.translate(e.x, e.y);
+    c.translate(e.x + (e.flinchX || 0) * 0.4, e.y + (e.flinchY || 0) * 0.4);
     shadow(c, 3, 6, 14, 10, 0.3);
     c.rotate(time * 0.8);
     c.fillStyle = hit ? '#ffffff' : '#25304f';

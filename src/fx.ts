@@ -5,7 +5,7 @@ import { map as siteMap } from './map';
 import type { CollisionBody } from './map';
 
 export interface ParticleInput extends Point {
-  t: 'spark' | 'flash' | 'smoke' | 'casing' | 'drop' | 'chunk' | 'flare' | 'fire' | 'ember';
+  t: 'spark' | 'flash' | 'smoke' | 'casing' | 'drop' | 'chunk' | 'flare' | 'fire' | 'ember' | 'impact';
   color: string; size: number; life: number;
   vx?: number; vy?: number; rot?: number; vr?: number; drag?: number; grow?: number; bake?: boolean; a?: number;
 }
@@ -22,6 +22,7 @@ interface Effects {
   drawGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, alpha?: number): void;
   light(x: number, y: number, r: number, color: string, life: number, intensity?: number): void;
   sparks(x: number, y: number, color: string, n?: number, speed?: number, angle?: number, spread?: number): void;
+  impact(x: number, y: number, color?: string, scale?: number): void;
   muzzle(x: number, y: number, angle: number, color: string, scale?: number): void;
   casing(x: number, y: number, angle: number, big: boolean): void;
   blood(x: number, y: number, angle: number, n?: number, color?: string, speed?: number): void;
@@ -102,9 +103,14 @@ export const fx: Effects = (() => {
       F.add({ t: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.12, 0.38), color, size: core.rand(1, 2), drag: 5 });
     }
   };
+  const impact: Effects['impact'] = function (x, y, color = '#ffe6c7', scale = 1) {
+    F.add({ t: 'impact', x, y, rot: Math.random() * core.TAU, life: 0.075, size: 8.5 * scale, color });
+    F.light(x, y, 52 * scale, color, 0.06, 0.65);
+  };
   const muzzle: Effects['muzzle'] = function (x, y, angle, color, scale = 1) {
-    F.add({ t: 'flash', x, y, rot: angle, life: 0.055, size: 16 * scale, color });
-    F.light(x, y, 150 * scale, color, 0.07, 0.9);
+    F.add({ t: 'flash', x, y, rot: angle, life: 0.055, size: 17 * scale, color });
+    F.light(x, y, 160 * scale, color, 0.075, 0.95);
+    F.sparks(x, y, color, Math.round(2 * scale), 260 * scale, angle, 0.28);
     for (let i = 0; i < 2; i++) {
       const a = angle + core.rand(-0.4, 0.4), v = core.rand(30, 70);
       F.add({ t: 'smoke', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.35, 0.6), size: core.rand(3, 5), grow: 18, drag: 3, a: 0.16, color: '#9aa0a6' });
@@ -238,6 +244,18 @@ export const fx: Effects = (() => {
         F.drawGlow(ctx, p.x, p.y, p.size * (1.3 - t * 0.3), p.color, t);
       } else if (p.t === 'ember') {
         F.drawGlow(ctx, p.x, p.y, p.size * 3, p.color, t);
+      } else if (p.t === 'impact') {
+        const s = p.size * (0.45 + (1 - t) * 0.75);
+        F.drawGlow(ctx, p.x, p.y, s * 1.9, p.color, t * 0.85);
+        ctx.globalAlpha = t;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6 * t + 0.5;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.beginPath();
+        ctx.moveTo(-s, 0); ctx.lineTo(s, 0);
+        ctx.moveTo(0, -s * 0.7); ctx.lineTo(0, s * 0.7);
+        ctx.stroke();
+        ctx.restore();
       } else if (p.t === 'flash') {
         ctx.globalAlpha = 1;
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
@@ -305,7 +323,7 @@ export const fx: Effects = (() => {
   };
 
   F = { parts, lights, decals,
-    glow, drawGlow, reset, add, light, sparks, muzzle, casing, blood, dust, debris,
+    glow, drawGlow, reset, add, light, sparks, impact, muzzle, casing, blood, dust, debris,
     explosion, update, drawNormal, drawAdd, drawLights, scorch, pool, hole, corrosion, stamp };
   return F;
 })();

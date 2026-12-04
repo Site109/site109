@@ -11,6 +11,7 @@ export interface Player extends CollisionBody {
   angle: number; aim: number; hp: number; armor: number; weapon: number; kick: number; bloom: number;
   arms: Arm[]; dash: number; dashTime: number; dashAngle: number; invulnerable: number; cola: number;
   step: number; flash: number; hit: number; vx?: number; vy?: number; hurtAngle?: number; warned?: boolean;
+  crossKick?: number; dryFire?: number;
 }
 export interface Charge extends Point { fuse: number; max: number; progress: number; nextBeep: number }
 export interface ContainmentCell extends MapCell { hp: number; charge: Charge | null }
@@ -24,6 +25,7 @@ export interface Enemy extends CollisionBody {
   boss: boolean; wards: number; ward: number; hit: number; step: number; swing: number;
   lock: number; lockAngle: number; planting: number; armed: number; stomp: number;
   dead?: boolean; elite?: boolean; from?: number; ai?: EnemyMind; kick?: number; flash?: number;
+  flinchX?: number; flinchY?: number;
   target?: ContainmentCell | null; warded?: boolean; wardRetryAt?: number; special?: number;
   casts?: number; burst?: number; spin?: number; drones?: boolean; podReady?: boolean;
 }
@@ -40,7 +42,7 @@ export interface Threat extends Point { r: number; device: ThrownDevice }
 export interface Shot { hit: boolean }
 export interface ProjectileOptions {
   life?: number; len?: number; color?: string; homing?: number; blast?: number; lob?: boolean;
-  shot?: Shot; knock?: number; falloff?: number;
+  shot?: Shot; knock?: number; falloff?: number; kind?: string;
 }
 export interface Projectile extends Point, ProjectileOptions {
   angle: number; speed: number; damage: number; team: Team; life: number; len: number; color: string; traveled: number;
@@ -59,7 +61,7 @@ export interface EffectPayloads {
   beam: { tx: number; ty: number; color: string };
   ring: { radius: number; color: string; bright?: boolean };
   text: { color: string; text: string | number; vx: number; vy: number };
-  number: { color: string; text: string | number; vx: number; vy: number; big?: boolean };
+  number: { color: string; text: string | number; vx: number; vy: number; big?: boolean; target?: object; value?: number };
 }
 export type EffectKind = keyof EffectPayloads;
 export type EffectSpec = { [K in EffectKind]: { type: K; duration?: number } & EffectPayloads[K] }[EffectKind];

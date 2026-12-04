@@ -16,25 +16,56 @@ const FRAG_DRAG = 0.26;
 export class CombatSystem {
   constructor(private readonly run: Operation) {}
 
-  mark(shot: Shot | undefined): void {
+  mark(shot: Shot | undefined, kind: 'normal' | 'crit' | 'shield' | 'kill' = 'normal'): void {
     if (shot && !shot.hit) { shot.hit = true; this.run.hits++; }
-    if (shot) this.run.hitMarker = this.run.time + 0.14;
+    if (!shot) return;
+    const rank = { shield: 0, normal: 1, crit: 2, kill: 3 };
+    const active = this.run.hitMarker > this.run.time;
+    if (!active || rank[kind] >= rank[this.run.hitMarkerKind]) this.run.hitMarkerKind = kind;
+    this.run.hitMarker = this.run.time + (kind === 'kill' ? 0.2 : 0.16);
   }
 
   sparks(x: number, y: number, color: string, count = 6, speed = 160, angle?: number, spread?: number): void {
     effects.sparks(x, y, color, count, speed * 1.6, angle, spread);
   }
 
-  popup(x: number, y: number, text: number | string, color: string, big: boolean): void {
-    this.run.fx(x, y, { type: 'number', vy: -38, vx: core.rand(-12, 12), text, color, big, duration: big ? 0.9 : 0.6 });
+  popup(x: number, y: number, value: number | string, color: string, big: boolean, target?: object): void {
+    if (target && typeof value === 'number') {
+      const existing = this.run.effects.find(
+        (f): f is Extract<typeof f, { type: 'number' }> => f.type === 'number' && f.target === target && f.life > f.duration - 0.05,
+      );
+      if (existing) {
+        existing.value = (existing.value || 0) + value;
+        existing.text = Math.round(existing.value);
+        if (big || existing.value >= 100) existing.big = true;
+        if (big) existing.color = color;
+        existing.duration = existing.big ? 0.9 : 0.6;
+        existing.life = existing.duration;
+        return;
+      }
+    }
+    this.run.fx(x, y, {
+      type: 'number', vy: -48, vx: core.rand(-16, 16), text: value, color, big,
+      duration: big ? 0.9 : 0.6, target, value: typeof value === 'number' ? value : undefined,
+    });
   }
 
-  strike(e: Enemy | Anomaly, damage: number, x: number, y: number, piercing = false, knock = 0): boolean {
+  strike(
+    e: Enemy | Anomaly, damage: number, x: number, y: number, piercing = false, knock = 0,
+    opts?: { hx?: number; hy?: number; shot?: Shot; heavy?: boolean },
+  ): boolean {
     const angle = Math.atan2(e.y - y, e.x - x);
+    const hx = opts?.hx ?? (e.x + Math.cos(angle + Math.PI) * e.r * 0.85);
+    const hy = opts?.hy ?? (e.y + Math.sin(angle + Math.PI) * e.r * 0.85);
     if ('kind' in e) {
       if (e.kind !== 'scp106' || e.dormant) return false;
       e.health -= damage;
-      effects.blood(e.x, e.y, angle, 3, '#1a110c');
+      effects.impact(hx, hy, '#88677b', 0.9);
+      effects.blood(hx, hy, angle, 5, '#1a110c', 180);
+      if (opts?.shot) {
+        this.mark(opts.shot, 'normal');
+        audio.play('hitmarker', { ui: true, p: 0 });
+      }
       if (e.health <= 0) {
         e.dormant = 12;
         e.health = 560;
@@ -49,9 +80,14 @@ export class CombatSystem {
     const guard = data.ENEMY[e.type]?.frontGuard;
     const guarded = guard && !piercing && relative < guard.halfAngle;
     if (e.warded || guarded) {
-      const hx = e.x + Math.cos(angle + Math.PI) * (e.r + 4), hy = e.y + Math.sin(angle + Math.PI) * (e.r + 4);
-      effects.sparks(hx, hy, '#8ae6ff', 5, 240, angle + Math.PI, 0.9);
+      effects.impact(hx, hy, '#8ae6ff', 1.1);
+      effects.sparks(hx, hy, '#8ae6ff', 7, 260, angle + Math.PI, 0.9);
+      this.run.fx(hx, hy, { type: 'ring', radius: 18, color: '#8ae6ff', duration: 0.16 });
       audio.play('shield', e);
+      if (opts?.shot) {
+        this.mark(opts.shot, 'shield');
+        audio.play('hitmarker', { ui: true, p: 2 });
+      }
       if (e.warded) return false;
     }
     let weak = false;
@@ -61,20 +97,31 @@ export class CombatSystem {
     else if (e.ward > 0 && !piercing) damage *= 0.55;
     e.hp -= damage;
     e.hit = 0.11;
+    const flinch = Math.min(4.5, 1.5 + knock * 0.012);
+    e.flinchX = core.clamp((e.flinchX || 0) + Math.cos(angle) * flinch, -5, 5);
+    e.flinchY = core.clamp((e.flinchY || 0) + Math.sin(angle) * flinch, -5, 5);
     if (e.ai) e.ai.pressureUntil = this.run.time + 0.85;
     if (knock && !e.boss) siteMap.move(e, Math.cos(angle) * knock * 0.045, Math.sin(angle) * knock * 0.045, e.type === 'drone');
-    if (core.settings.dmgNums) this.popup(e.x + core.rand(-6, 6), e.y - e.r - 8, Math.round(damage), weak ? '#ffb070' : '#f2efe4', weak || damage >= 100);
+    if (core.settings.dmgNums) this.popup(e.x + core.rand(-6, 6), e.y - e.r - 8, Math.round(damage), weak ? '#ffb070' : '#f2efe4', weak || damage >= 100, e);
     if (!guarded) {
       const metal = e.type === 'drone' || e.type === 'exo' || e.type === 'pylon';
-      if (metal) effects.sparks(e.x, e.y, e.type === 'pylon' ? '#8ae6ff' : '#ffd27a', 5, 260, angle, 0.9);
-      else effects.blood(e.x, e.y, angle, 4, e.type === 'zombie' ? '#3d4a1c' : e.type === 'adept' || e.type === 'archon' ? '#3a6fd8' : '#8e1f1c');
+      effects.impact(hx, hy, weak ? '#ffb547' : metal ? '#ffd27a' : '#ffe6c7', weak ? 1.3 : 0.95);
+      if (metal || weak) effects.sparks(hx, hy, weak ? '#ffb547' : e.type === 'pylon' ? '#8ae6ff' : '#ffd27a', weak ? 9 : 6, 280, angle + Math.PI, 0.85);
+      if (!metal) effects.blood(hx, hy, angle, weak ? 8 : 6, e.type === 'zombie' ? '#3d4a1c' : e.type === 'adept' || e.type === 'archon' ? '#3a6fd8' : '#8e1f1c', 210);
       audio.play('hit', e);
+      if (opts?.shot && e.hp > 0) {
+        this.mark(opts.shot, weak ? 'crit' : 'normal');
+        audio.play('hitmarker', { ui: true, p: weak ? 1 : 0 });
+      }
     }
-    if (e.hp <= 0) this.kill(e, angle);
+    if (e.hp <= 0) {
+      this.kill(e, angle, opts?.heavy);
+      if (opts?.shot) this.mark(opts.shot, 'kill');
+    }
     return true;
   }
 
-  kill(e: Enemy, angle = e.angle + Math.PI): void {
+  kill(e: Enemy, angle = e.angle + Math.PI, heavy = false): void {
     if (e.dead) return;
     e.dead = true;
     const def = data.ENEMY[e.type];
@@ -88,8 +135,10 @@ export class CombatSystem {
       this.run.score += pts;
       this.run.fx(e.x, e.y - e.r - 20, { type: 'text', vy: -26, vx: 0, text: '+' + pts, color: this.run.mult > 1 ? '#ffb547' : '#c9d1d8', duration: 0.9 });
       if (!e.boss && core.chance(0.26)) this.run.drops.push({ x: e.x, y: e.y, kind: core.pick(['ammo', 'ammo', 'plate', 'med']), life: 20 });
-      this.run.killMarker = this.run.time + 0.14;
-      this.run.hitMarker = this.run.time + 0.14;
+      this.run.killMarker = this.run.time + 0.2;
+      this.run.hitMarker = this.run.time + 0.2;
+      this.run.hitMarkerKind = 'kill';
+      audio.play('hitmarker', { ui: true, p: 3 });
     }
     if (e.type === 'drone' || e.type === 'pylon') {
       effects.explosion(e.x, e.y, e.type === 'pylon' ? 40 : 30);
@@ -99,9 +148,15 @@ export class CombatSystem {
       effects.pool(e.x, e.y, e.r * 1.4, blood);
       const fall = angle + core.rand(-0.6, 0.6);
       effects.stamp(e.x, e.y, e.r * 2.5, c => art.corpse(c, e, fall));
-      effects.blood(e.x, e.y, angle, 10, e.type === 'zombie' ? '#3d4a1c' : '#8e1f1c', 240);
+      effects.blood(e.x, e.y, angle, 12, e.type === 'zombie' ? '#3d4a1c' : '#8e1f1c', 260);
+      effects.impact(e.x, e.y, '#ffb070', 1.2);
+      this.run.fx(e.x, e.y, { type: 'ring', radius: e.r * 2.2, color: '#ff8a6a', duration: 0.24 });
     }
     if (e.elite) this.run.hitstop = Math.max(this.run.hitstop, 0.04);
+    else if (heavy && !e.boss && this.run.hitstopCd <= 0) {
+      this.run.hitstop = Math.max(this.run.hitstop, 0.022);
+      this.run.hitstopCd = 0.18;
+    }
     if (e.boss) {
       this.run.hitstop = 0.22;
       this.run.shake = 1;
@@ -111,7 +166,7 @@ export class CombatSystem {
       this.run.radio('c_site', 'com_boss_down');
       audio.play('explosion', e);
       effects.scorch(e.x, e.y, 90);
-    } else audio.play('kill', { ...e, vol: 0.5 });
+    } else audio.play('kill', { ...e, vol: 0.55 });
     if (e.type === 'pylon') {
       const archon = this.run.enemies.find(other => other.type === 'archon' && !other.dead);
       if (archon && !this.run.enemies.some(other => other.type === 'pylon' && !other.dead)) archon.warded = false;
@@ -151,10 +206,11 @@ export class CombatSystem {
     this.run.enemyNoise = { x: p.x, y: p.y, at: this.run.time };
     p.flash = 0.075;
     p.kick = 1;
-    this.run.shake = Math.max(this.run.shake, w.shake * 1.4);
-    this.run.kickX -= Math.cos(p.angle) * w.recoil * 0.9;
-    this.run.kickY -= Math.sin(p.angle) * w.recoil * 0.9;
-    effects.muzzle(x, y, p.angle, w.type === 'tesla' ? '#9fe8ff' : w.type === 'rail' ? '#ffb36b' : '#ffd9a0', w.id === 'b12' || w.type === 'rail' ? 1.4 : w.id === 'p9' ? 0.8 : 1);
+    p.crossKick = Math.min(2.2, (p.crossKick || 0) + (w.id === 'b12' ? 1.5 : w.type === 'rail' ? 1.8 : w.id === 'p9' ? 0.75 : 0.55));
+    this.run.shake = Math.max(this.run.shake, w.shake * 1.45);
+    this.run.kickX -= Math.cos(p.angle) * w.recoil * 1.15;
+    this.run.kickY -= Math.sin(p.angle) * w.recoil * 1.15;
+    effects.muzzle(x, y, p.angle, w.type === 'tesla' ? '#9fe8ff' : w.type === 'rail' ? '#ffb36b' : '#ffd9a0', w.id === 'b12' || w.type === 'rail' ? 1.45 : w.id === 'p9' ? 0.85 : 1);
     if (!w.type) effects.casing(p.x + Math.cos(p.angle) * 8, p.y + Math.sin(p.angle) * 8, p.angle, w.id === 'b12');
     audio.play(w.sound);
     haptics.pulse(w.shake * 1.2, 0.15 + w.shake, 40 + w.shake * 200);
@@ -168,7 +224,8 @@ export class CombatSystem {
       let target: Enemy | Anomaly | undefined = seen[0];
       for (let n = 0; n < w.chain && target; n++) {
         this.run.fx(from.x, from.y, { type: 'arc', tx: target.x, ty: target.y, color: w.color, duration: 0.16 });
-        if (this.strike(target, damage * 0.8 ** n, from.x, from.y, true, w.knock)) this.mark(shot);
+        effects.impact(target.x, target.y, w.color, 1.05);
+        this.strike(target, damage * 0.8 ** n, from.x, from.y, true, w.knock, { hx: target.x, hy: target.y, shot });
         visited.add(target);
         from = target;
         target = this.targets().filter(e => !visited.has(e) && core.dist(from.x, from.y, e.x, e.y) < w.chainRange &&
@@ -179,8 +236,18 @@ export class CombatSystem {
       const tx = x + Math.cos(p.angle) * 1100, ty = y + Math.sin(p.angle) * 1100;
       const t = siteMap.trace(x, y, tx, ty);
       const ex = core.lerp(x, tx, t), ey = core.lerp(y, ty, t);
+      this.run.fx(x, y, { type: 'ring', radius: 34, color: '#ffb36b', duration: 0.18, bright: true });
       for (const e of this.targets()) {
-        if (core.segCircle(x, y, ex, ey, e.x, e.y, e.r) >= 0 && this.strike(e, damage, x, y, true, w.knock)) this.mark(shot);
+        const hitT = core.segCircle(x, y, ex, ey, e.x, e.y, e.r);
+        if (hitT >= 0) {
+          this.strike(e, damage, x, y, true, w.knock, {
+            hx: core.lerp(x, ex, hitT), hy: core.lerp(y, ey, hitT), shot, heavy: true,
+          });
+        }
+      }
+      if (t < 1) {
+        effects.sparks(ex, ey, '#ffb36b', 10, 320, p.angle + Math.PI, 0.9);
+        effects.light(ex, ey, 110, '#ffb36b', 0.18, 0.9);
       }
       this.run.fx(x, y, { type: 'beam', tx: ex, ty: ey, color: w.color, duration: 0.26 });
     } else {
@@ -188,7 +255,7 @@ export class CombatSystem {
       p.bloom = Math.min(0.12, p.bloom + w.recoil * 0.006);
       for (let n = 0; n < w.pellets; n++) {
         const a = p.angle + core.rand(-spread, spread);
-        this.bullet(x, y, a, w.speed, damage, 'player', { shot, knock: w.knock, color: w.color, falloff: w.falloff, len: w.len });
+        this.bullet(x, y, a, w.speed, damage, 'player', { shot, knock: w.knock, color: w.color, falloff: w.falloff, len: w.len, kind: w.id });
       }
     }
   }
@@ -220,13 +287,11 @@ export class CombatSystem {
         else if (target === p) this.run.damage(b.damage, b.x, b.y);
         else if (target && ('type' in target || 'kind' in target)) {
           const damage = b.damage * (b.falloff ? Math.max(0.25, 1 - b.traveled / b.falloff * 0.75) : 1);
-          if (this.strike(target, damage, b.x, b.y, false, b.knock)) {
-            this.mark(b.shot);
-            if (b.shot) audio.play('hitmarker', { ui: true });
-          }
+          this.strike(target, damage, b.x, b.y, false, b.knock, { hx: x, hy: y, shot: b.shot, heavy: b.kind === 'b12' });
         } else if (wall < 1) {
           const back = b.angle + Math.PI;
-          effects.sparks(x, y, b.homing ? b.color : '#ffd27a', b.homing ? 8 : 4, 200, back, 1.1);
+          effects.impact(x, y, '#ffd27a', 0.65);
+          effects.sparks(x, y, b.homing ? b.color : '#ffd27a', b.homing ? 8 : 5, 220, back, 1.1);
           effects.dust(x - Math.cos(b.angle) * 3, y - Math.sin(b.angle) * 3, 2);
           effects.hole(x - Math.cos(b.angle) * 4, y - Math.sin(b.angle) * 4);
           if (b.homing) effects.light(x, y, 90, b.color, 0.2, 0.8);
@@ -244,10 +309,20 @@ export class CombatSystem {
   explode(x: number, y: number, radius: number, damage: number, team: Team): void {
     const p = this.run.player;
     if (team !== 'hostile') {
+      let hitAny = false;
+      let killedAny = false;
       for (const e of this.targets()) {
         const d = core.dist(x, y, e.x, e.y);
         if (d >= radius + e.r || siteMap.trace(x, y, e.x, e.y) < 1) continue;
-        this.strike(e, damage * (1 - 0.55 * Math.min(1, d / radius)), x, y, true, 235);
+        if (this.strike(e, damage * (1 - 0.55 * Math.min(1, d / radius)), x, y, true, 235, { heavy: true })) {
+          hitAny = true;
+          if ('dead' in e && e.dead) killedAny = true;
+        }
+      }
+      if (hitAny && team === 'player') {
+        this.run.hitMarkerKind = killedAny ? 'kill' : 'normal';
+        this.run.hitMarker = this.run.time + (killedAny ? 0.2 : 0.16);
+        audio.play('hitmarker', { ui: true, p: killedAny ? 3 : 0 });
       }
     }
     const d = core.dist(x, y, p.x, p.y);
