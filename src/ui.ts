@@ -192,7 +192,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
         activeWaveToken = res.waveToken;
         if (run) {
           run.runId = res.runId;
-          if (run.wave === 1) run.setReinforceArmed(res.reinforceArmed);
+          if (run.wave === 1) {
+            run.setReinforceArmed(res.reinforceArmed);
+            if (typeof res.airdropArmed === 'boolean') run.setAirdropArmed(res.airdropArmed);
+          }
         }
       });
     } else {
@@ -270,6 +273,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
           if (signal.aborted || myNonce !== runNonce || !res || 'error' in res) return;
           activeWaveToken = res.waveToken;
           run?.setReinforceArmed(res.reinforceArmed);
+          if (typeof res.airdropArmed === 'boolean') run?.setAirdropArmed(res.airdropArmed);
         });
       }
       return;
@@ -291,6 +295,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
         activeWaveToken = res.waveToken;
         saveCheckpointLocal(res.checkpoint);
         run?.setReinforceArmed(res.reinforceArmed);
+        if (typeof res.airdropArmed === 'boolean') run?.setAirdropArmed(res.airdropArmed);
       });
     }
   }
@@ -530,6 +535,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     $('banner').classList.toggle('end', !!(s.banner && s.banner.end));
     $('banner').classList.toggle('clear', !!(s.banner && s.banner.title === 'wave_clear'));
     $('banner').classList.toggle('reinforce', !!(s.banner && s.banner.title === 'reinforce_title'));
+    $('banner').classList.toggle('airdrop', !!(s.banner && s.banner.title === 'airdrop_title'));
     if (!$('banner').hidden && s.banner) {
       text('banner-title', t(s.banner.title, s.banner.vars));
       text('banner-sub', t(s.banner.subtitle, s.banner.vars));
@@ -853,6 +859,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
               waveHits: run.hits - run.waveHits,
               cells: run.cells.map(c => Math.floor(c.hp)),
               reinforced: run.waveReinforced,
+              airdropped: run.waveAirdropped,
               checkpoint: cp,
               tamperFlags: run.guard.listFlags,
             };
@@ -897,6 +904,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
               waveTime: Math.round(run.waveTime * 100) / 100,
               cells: run.cells.map(c => Math.floor(c.hp)),
               reinforced: run.waveReinforced,
+              airdropped: run.waveAirdropped,
               outcome: run.result ?? 'kia',
               tamperFlags: run.guard.listFlags,
             };

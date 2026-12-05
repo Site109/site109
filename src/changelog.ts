@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.3',
+    date: '2026-12-05',
+    title: {
+      en: 'Coalition Strategic Airdrop Protocol',
+      zh: '集体作战新增「联盟战略空投协议」',
+    },
+    items: {
+      en: [
+        'Added Coalition Strategic Airdrop Protocol in Collective Operations alongside remote reinforcements',
+        'Scans for the weakest Foundation defense sectors and drops large hostile squads with countdown beacons and impact shockwaves',
+      ],
+      zh: [
+        '在集体作战中新增联盟战略空投协议 可与远程增援协议在同一波次并存触发',
+        '智能识别我军兵力薄弱区域 经短暂预警后投下大量空降敌军并伴随空降定位圈与强冲击特效',
+      ],
+    },
+  },
+  {
     version: '0.4.2',
     date: '2026-12-05',
     title: {

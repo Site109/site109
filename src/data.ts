@@ -176,6 +176,26 @@ export function buildReinforcements(wave: number, countMul: number, collective =
   return units;
 }
 
+export function airdropChance(wave: number, diffId: DifficultyId): number {
+  const raw = 0.14 + Math.min(0.16, wave * 0.016) + (diffId === 'keter' ? 0.05 : diffId === 'safe' ? -0.04 : 0);
+  return Math.min(0.35, Math.max(0.1, raw));
+}
+
+export function airdropCount(wave: number, countMul: number): number {
+  return Math.max(16, Math.round((15 + Math.min(26, Math.floor(wave * 2.2))) * countMul));
+}
+
+export function buildStrategicAirdrop(wave: number, countMul: number): EnemyType[] {
+  const pool: EnemyType[] = wave <= 1 ? ['trooper', 'breacher', 'trooper']
+    : wave === 2 ? ['trooper', 'breacher', 'sapper', 'breacher']
+    : wave <= 4 ? ['trooper', 'breacher', 'sapper', 'marksman', 'shield', 'drone']
+    : ['trooper', 'breacher', 'sapper', 'marksman', 'shield', 'adept', 'drone'];
+  const total = airdropCount(wave, countMul);
+  const units: EnemyType[] = [];
+  for (let i = 0; i < total; i++) units.push(pool[Math.floor(Math.random() * pool.length)]);
+  return units;
+}
+
 export function initialAllySquad(): AllyUnitType[] {
   return ['rifleman', 'rifleman', 'vanguard', 'medic', 'marksman'];
 }

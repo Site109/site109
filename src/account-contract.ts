@@ -171,6 +171,7 @@ export interface RunStartResponse {
   runId: string;
   waveToken: string;
   reinforceArmed: boolean;
+  airdropArmed?: boolean;
 }
 
 export interface RunWaveRequest {
@@ -189,6 +190,7 @@ export interface RunWaveRequest {
   waveHits: number;
   cells: number[];
   reinforced: boolean;
+  airdropped?: boolean;
   checkpoint: RunCheckpoint | null;
   tamperFlags: string[];
 }
@@ -210,6 +212,7 @@ export interface RunNextResponse {
   ok: true;
   waveToken: string;
   reinforceArmed: boolean;
+  airdropArmed?: boolean;
   checkpoint: RunCheckpoint;
 }
 
@@ -252,6 +255,7 @@ export interface RunFinishRequest {
   waveTime: number;
   cells: number[];
   reinforced: boolean;
+  airdropped?: boolean;
   outcome: RunOutcome;
   tamperFlags: string[];
 }
@@ -272,6 +276,7 @@ export interface RunContinueResponse {
   ok: true;
   waveToken: string;
   reinforceArmed: boolean;
+  airdropArmed?: boolean;
 }
 
 export function normalizedUsername(value: string): string | null {

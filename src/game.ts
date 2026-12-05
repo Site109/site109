@@ -14,7 +14,7 @@ import { haptics } from './haptics';
 import * as translations from './i18n';
 import type { InputSnapshot } from './input';
 import { map as siteMap } from './map';
-import type { Ally, Anomaly, Arm, Banner, Contact, ContainmentCell, Device, Drop, Effect, EffectSpec, Enemy, GroundMark, Interaction, Locker, Note, Outcome, Phase, Player, Projectile, RadioLine, RallyBeacon, SquadOrder, Threat, TranslationVars } from './simulation';
+import type { AirdropZone, Ally, Anomaly, Arm, Banner, Contact, ContainmentCell, Device, Drop, Effect, EffectSpec, Enemy, GroundMark, Interaction, Locker, Note, Outcome, Phase, Player, Projectile, RadioLine, RallyBeacon, SquadOrder, Threat, TranslationVars } from './simulation';
 
 export class Operation {
   readonly combat = new CombatSystem(this);
@@ -70,16 +70,24 @@ export class Operation {
   waveStartScore = 0;
   waveStartCredits = 0;
   waveReinforced = false;
+  waveAirdropped = false;
   waveCellBBreached = false;
   runId?: string;
   def: Wave = data.WAVES[0];
   queue: EnemyType[] = [];
   reinforceQueue: EnemyType[] = [];
+  airdropQueue: { type: EnemyType; zone: Point }[] = [];
+  airdropZones: AirdropZone[] = [];
   spawnIn = 0;
   private reinforceIn = 0;
   private reinforceArmed = false;
   private reinforceDelay = 0;
   private reinforceThreshold = 0;
+  private airdropIn = 0;
+  private airdropArmed = false;
+  private airdropDelay = 0;
+  private airdropThreshold = 0;
+  private airdropTelegraph = 0;
   banner?: Banner;
   message?: RadioLine & { until: number };
   interaction: Interaction | null = null;
@@ -96,7 +104,14 @@ export class Operation {
   private aimHold = 0;
   private dryFireAt = 0;
 
-  constructor(public endless: boolean, difficulty: number, saved?: RunCheckpoint, initialReinforceArmed?: boolean, public collective = false) {
+  constructor(
+    public endless: boolean,
+    difficulty: number,
+    saved?: RunCheckpoint,
+    initialReinforceArmed?: boolean,
+    public collective = false,
+    initialAirdropArmed?: boolean,
+  ) {
     siteMap.reset();
     effects.reset();
     this.diff = data.DIFFS[difficulty] || data.DIFFS[1];
@@ -175,7 +190,7 @@ export class Operation {
       dash: 0, dashTime: 0, dashAngle: 0, invulnerable: 0, cola: 0, step: 0, flash: 0, hit: 0,
     };
     if (this.collective) this.alliesSystem.deployInitialSquad();
-    this.nextWave(initialReinforceArmed);
+    this.nextWave(initialReinforceArmed, initialAirdropArmed);
   }
 
   toCheckpoint(): RunCheckpoint {
@@ -240,7 +255,7 @@ export class Operation {
   get armorLimit() { return 50 + 25 * this.up.armor; }
   get intact() { return this.cells.filter(c => c.hp > 0).length; }
   get accuracy() { return this.shots ? Math.round(this.hits / this.shots * 100) : 0; }
-  get hostiles() { return this.queue.length + this.reinforceQueue.length + this.enemies.filter(e => !e.dead).length; }
+  get hostiles() { return this.queue.length + this.reinforceQueue.length + this.airdropQueue.length + this.enemies.filter(e => !e.dead).length; }
   get mult() { return 1 + Math.min(3, Math.floor(this.combo / 5) * 0.5); }
 
   reserveLimit(i: number) { return Math.round(data.WEAPONS[i].reserve * (1 + this.up.ammo * 0.25)); }
@@ -251,7 +266,7 @@ export class Operation {
     this.score = this.guard.addScore(scorePts);
   }
 
-  nextWave(serverReinforceArmed?: boolean) {
+  nextWave(serverReinforceArmed?: boolean, serverAirdropArmed?: boolean) {
     this.wave++;
     this.phase = 'combat';
     this.clearIn = 0;
@@ -264,6 +279,7 @@ export class Operation {
     this.waveStartScore = this.score;
     this.waveStartCredits = this.credits;
     this.waveReinforced = false;
+    this.waveAirdropped = false;
     this.waveCellBBreached = this.cells[1]?.hp === 0;
     this.player.invulnerable = 1;
     this.drops.length = 0;
@@ -285,6 +301,15 @@ export class Operation {
     this.reinforceArmed = typeof serverReinforceArmed === 'boolean' ? serverReinforceArmed : core.chance(chance);
     this.reinforceDelay = core.rand(6.5, 11);
     this.reinforceThreshold = Math.max(2, Math.ceil(this.queue.length * 0.35));
+    this.airdropQueue = [];
+    this.airdropZones = [];
+    this.airdropIn = 0;
+    this.airdropTelegraph = 0;
+    this.airdropArmed = this.collective
+      ? (typeof serverAirdropArmed === 'boolean' ? serverAirdropArmed : core.chance(data.airdropChance(this.wave, this.diff.id)))
+      : false;
+    this.airdropDelay = core.rand(5.0, 9.5);
+    this.airdropThreshold = Math.max(4, Math.ceil(this.queue.length * 0.5));
     this.spawnIn = 2.6;
     this.banner = { title: this.wave === data.FINAL_WAVE && !this.endless ? 'wave_final' : 'wave_title',
       subtitle: 'wave_sub_' + (this.wave <= 10 ? this.wave : 'x'), vars: { n: this.wave }, until: this.time + 3.1 };
@@ -359,6 +384,9 @@ export class Operation {
     this.projectiles.length = 0;
     this.reinforceQueue.length = 0;
     this.reinforceArmed = false;
+    this.airdropQueue.length = 0;
+    this.airdropZones.length = 0;
+    this.airdropArmed = false;
     this.devices = this.devices.filter(d => d.type !== 'frag');
     this.marks.length = 0;
     this.rallyBeacon = null;
@@ -474,6 +502,8 @@ export class Operation {
     this.effects = this.effects.filter(f => f.life > 0);
     for (const m of this.marks) m.life -= dt;
     this.marks = this.marks.filter(m => m.life > 0);
+    for (const z of this.airdropZones) z.life -= dt;
+    this.airdropZones = this.airdropZones.filter(z => z.life > 0);
     if (this.rallyBeacon && (this.rallyBeacon.life -= dt) <= 0) this.rallyBeacon = null;
     audio.listener.x = p.x;
     audio.listener.y = p.y;
@@ -526,6 +556,33 @@ export class Operation {
         ? Math.max(0.12, 0.25 - this.wave * 0.01)
         : Math.max(0.24, 0.52 - this.wave * 0.022);
     }
+    if (!this.result && this.collective && this.airdropArmed && !this.clearIn && this.waveTime >= this.airdropDelay &&
+      (this.queue.length <= this.airdropThreshold || this.hostiles <= 12)) {
+      this.triggerStrategicAirdrop();
+    }
+    if (this.airdropTelegraph > 0) this.airdropTelegraph = Math.max(0, this.airdropTelegraph - dt);
+    else {
+      this.airdropIn -= dt;
+      if (!this.result && this.airdropIn <= 0 && this.airdropQueue.length && this.enemies.length < 94) {
+        const dropCount = Math.min(2, this.airdropQueue.length);
+        for (let i = 0; i < dropCount; i++) {
+          const item = this.airdropQueue.shift()!;
+          const pt = siteMap.randomFloorNear(item.zone.x, item.zone.y, 18, 138, true) || item.zone;
+          this.threats.spawn(item.type, pt, {
+            elite: !data.ENEMY[item.type].boss && core.chance((this.def.elite || 0) + 0.16),
+            grace: 0.72,
+          });
+          this.fx(pt.x, pt.y, { type: 'ring', radius: 48, color: '#ff7048', duration: 0.42, bright: true });
+          this.fx(pt.x, pt.y, { type: 'ring', radius: 32, color: '#5cc6ff', duration: 0.34 });
+          effects.dust(pt.x, pt.y, 6, '#5c646d');
+          effects.sparks(pt.x, pt.y, '#ff9a5c', 12, 260);
+          effects.light(pt.x, pt.y, 135, '#ff6e48', 0.35, 0.9);
+          audio.play('clang', { x: pt.x, y: pt.y, vol: 0.38 });
+        }
+        this.shake = Math.max(this.shake, 0.22);
+        this.airdropIn = 0.095;
+      }
+    }
     this.tactics.updateEnemyIntelligence();
     if (this.collective) this.alliesSystem.update(dt);
     if (!this.result) this.updateInteract(dt, input);
@@ -577,6 +634,65 @@ export class Operation {
     if (!this.waveReinforced && this.waveTime < this.reinforceDelay) {
       this.reinforceArmed = armed;
     }
+  }
+
+  setAirdropArmed(armed: boolean) {
+    if (this.collective && !this.waveAirdropped && this.waveTime < this.airdropDelay) {
+      this.airdropArmed = armed;
+    }
+  }
+
+  private findWeakestDefenseZones(): Point[] {
+    const p = this.player;
+    const defenders: Point[] = [
+      ...(p.hp > 0 ? [p] : []),
+      ...this.allies.filter(a => !a.dead),
+    ];
+    const candidates: Point[] = [
+      ...siteMap.patrol,
+      ...this.cells.filter(c => c.hp > 0).map(c => ({ x: c.x, y: c.padY + 96 })),
+    ].filter(pt => siteMap.open(pt.x, pt.y, 24) && core.dist(pt.x, pt.y, p.x, p.y) >= 240);
+
+    const pool = candidates.length ? candidates : siteMap.patrol;
+    const scored = pool.map(pt => {
+      let defense = 0;
+      for (const u of defenders) {
+        const d = core.dist(u.x, u.y, pt.x, pt.y);
+        if (d < 540) {
+          defense += 540 - d;
+          if (siteMap.trace(u.x, u.y, pt.x, pt.y) === 1) defense += 180;
+        }
+      }
+      // Slightly prefer zones near intact containment cells that have thin coverage.
+      const nearCell = this.cells.some(c => c.hp > 0 && core.dist(c.x, c.padY, pt.x, pt.y) < 320);
+      if (nearCell) defense -= 90;
+      return { pt, defense: defense + core.rand(0, 40) };
+    }).sort((a, b) => a.defense - b.defense);
+
+    const chosen: Point[] = [];
+    for (const item of scored) {
+      if (chosen.every(c => core.dist(c.x, c.y, item.pt.x, item.pt.y) >= 260)) {
+        chosen.push(item.pt);
+        if (chosen.length >= 2) break;
+      }
+    }
+    return chosen.length ? chosen : [pool[0] || siteMap.patrol[0]];
+  }
+
+  triggerStrategicAirdrop() {
+    this.airdropArmed = false;
+    this.waveAirdropped = true;
+    const zones = this.findWeakestDefenseZones();
+    const units = data.buildStrategicAirdrop(this.wave, this.diff.count);
+    this.airdropQueue = units.map((type, idx) => ({ type, zone: zones[idx % zones.length] }));
+    this.airdropZones = zones.map(z => ({ x: z.x, y: z.y, radius: 135, life: 1.8, max: 1.8 }));
+    this.airdropTelegraph = 1.8;
+    this.airdropIn = 0.05;
+    this.banner = { title: 'airdrop_title', subtitle: 'airdrop_sub', vars: { n: units.length }, until: this.time + 2.8 };
+    this.notify('alert_airdrop', { n: units.length }, 'danger');
+    this.radio('c_goc', 'com_airdrop_goc');
+    this.radio('c_site', 'com_airdrop_site', {}, 3.2);
+    audio.play('horn', { ui: true, p: 0.92 });
   }
 
   triggerReinforcements() {

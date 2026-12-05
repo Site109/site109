@@ -1,0 +1,1 @@
+ALTER TABLE run_sessions ADD COLUMN airdrop_armed INTEGER NOT NULL DEFAULT 0;

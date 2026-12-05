@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.3] - 2026-12-05
+
+### Added
+- Coalition Strategic Airdrop Protocol in Collective Operations (`airdrop_armed` in `0005_airdrop.sql` and anti-cheat wave bounds), coexisting independently with Remote Reinforcement Delivery Protocol.
+- Weak-sector defense scoring (`findWeakestDefenseZones`) to locate under-defended corridors or blind spots and drop large Coalition pod squads after a `1.8s` countdown beacon with minimap rings, radial shockwaves, sparks, and audio cues.
+
 ## [0.4.2] - 2026-12-05
 
 ### Added

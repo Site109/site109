@@ -82,6 +82,7 @@ interface RunSessionRow {
   hits: number;
   game_time: number;
   reinforce_armed: number;
+  airdrop_armed: number;
   started_at: number;
   wave_started_at: number;
   updated_at: number;
@@ -165,10 +166,17 @@ async function verifyCheckpoint(secret: string, cp: RunCheckpoint): Promise<bool
   return timingEqualHex(cp.sig, expected);
 }
 
-function rollReinforceArmed(wave: number, diffId: DifficultyKey): boolean {
-  const chance = data.reinforceChance(wave, diffId);
+function rollChance(chance: number): boolean {
   const buf = crypto.getRandomValues(new Uint32Array(1));
   return buf[0] / 4294967296 < chance;
+}
+
+function rollReinforceArmed(wave: number, diffId: DifficultyKey): boolean {
+  return rollChance(data.reinforceChance(wave, diffId));
+}
+
+function rollAirdropArmed(wave: number, mode: GameMode, diffId: DifficultyKey): boolean {
+  return isCollectiveMode(mode) && rollChance(data.airdropChance(wave, diffId));
 }
 
 function sessionToken(request: Request): string | undefined {
@@ -494,6 +502,7 @@ async function runStart(request: Request, env: Env): Promise<Response> {
   const runId = crypto.randomUUID();
   const now = Date.now();
   const reinforceArmed = rollReinforceArmed(1, body.difficulty);
+  const airdropArmed = rollAirdropArmed(1, body.mode, body.difficulty);
   const chainHash = await hmacHex(env.PASSWORD_PEPPER, `start:${runId}:${user.id}:${now}`);
   const waveToken = await makeWaveToken(env.PASSWORD_PEPPER, runId, 0, chainHash);
 
@@ -501,12 +510,12 @@ async function runStart(request: Request, env: Env): Promise<Response> {
     db.prepare("UPDATE run_sessions SET status = 'abandoned', updated_at = ?1 WHERE user_id = ?2 AND status = 'active'").bind(now, user.id),
     db.prepare('UPDATE account_saves SET checkpoint_json = NULL, updated_at = ?1 WHERE user_id = ?2').bind(now, user.id),
     db.prepare(`
-      INSERT INTO run_sessions (id, user_id, mode, difficulty, status, wave, score, credits, kills, shots, hits, game_time, reinforce_armed, started_at, wave_started_at, updated_at, chain_hash)
-      VALUES (?1, ?2, ?3, ?4, 'active', 0, 0, 200, 0, 0, 0, 0, ?5, ?6, ?6, ?6, ?7)
-    `).bind(runId, user.id, body.mode, body.difficulty, reinforceArmed ? 1 : 0, now, chainHash),
+      INSERT INTO run_sessions (id, user_id, mode, difficulty, status, wave, score, credits, kills, shots, hits, game_time, reinforce_armed, airdrop_armed, started_at, wave_started_at, updated_at, chain_hash)
+      VALUES (?1, ?2, ?3, ?4, 'active', 0, 0, 200, 0, 0, 0, 0, ?5, ?6, ?7, ?7, ?7, ?8)
+    `).bind(runId, user.id, body.mode, body.difficulty, reinforceArmed ? 1 : 0, airdropArmed ? 1 : 0, now, chainHash),
   ]);
 
-  return reply<RunStartResponse>({ runId, waveToken, reinforceArmed });
+  return reply<RunStartResponse>({ runId, waveToken, reinforceArmed, airdropArmed });
 }
 
 function asNonNegInt(v: unknown, max = 100_000_000): number | null {
@@ -592,6 +601,9 @@ async function runWave(request: Request, env: Env): Promise<Response> {
   if (body.reinforced !== Boolean(session.reinforce_armed)) {
     return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, got: body.reinforced });
   }
+  if (typeof body.airdropped === 'boolean' && body.airdropped !== Boolean(session.airdrop_armed)) {
+    return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'airdrop' });
+  }
   if (cells.every(hp => hp === 0)) {
     return recordViolation(db, user.id, session.id, 'dead_cells_clear', 3, { wave, cells });
   }
@@ -601,7 +613,8 @@ async function runWave(request: Request, env: Env): Promise<Response> {
   const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
   const prevCellBBreached = prevCp ? prevCp.cells[1] === 0 : false;
   const bounds = computeWaveBounds(
-    wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || cells[1] === 0, isCollectiveMode(session.mode),
+    wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || cells[1] === 0,
+    isCollectiveMode(session.mode), Boolean(session.airdrop_armed),
   );
 
   const dScore = score - session.score;
@@ -771,14 +784,15 @@ async function runNext(request: Request, env: Env): Promise<Response> {
 
   const now = Date.now();
   const reinforceArmed = rollReinforceArmed(session.wave + 1, session.difficulty);
+  const airdropArmed = rollAirdropArmed(session.wave + 1, session.mode, session.difficulty);
   const nextChain = await hmacHex(env.PASSWORD_PEPPER, `n:${session.chain_hash}:${session.wave}:${now}`);
   const nextToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, nextChain);
 
   await db.batch([
     db.prepare(`
-      UPDATE run_sessions SET credits = ?1, reinforce_armed = ?2, wave_started_at = ?3, updated_at = ?3, chain_hash = ?4
-      WHERE id = ?5 AND user_id = ?6
-    `).bind(checked.checkpoint.credits, reinforceArmed ? 1 : 0, now, nextChain, session.id, user.id),
+      UPDATE run_sessions SET credits = ?1, reinforce_armed = ?2, airdrop_armed = ?3, wave_started_at = ?4, updated_at = ?4, chain_hash = ?5
+      WHERE id = ?6 AND user_id = ?7
+    `).bind(checked.checkpoint.credits, reinforceArmed ? 1 : 0, airdropArmed ? 1 : 0, now, nextChain, session.id, user.id),
     db.prepare(`
       INSERT INTO account_saves (user_id, records_json, settings_json, checkpoint_json, updated_at)
       VALUES (?1, ?2, ?3, ?4, ?5)
@@ -788,7 +802,7 @@ async function runNext(request: Request, env: Env): Promise<Response> {
     `).bind(user.id, checked.saveRow?.records_json ?? '{}', checked.saveRow?.settings_json ?? '{}', JSON.stringify(checked.checkpoint), now),
   ]);
 
-  return reply<RunNextResponse>({ ok: true, waveToken: nextToken, reinforceArmed, checkpoint: checked.checkpoint });
+  return reply<RunNextResponse>({ ok: true, waveToken: nextToken, reinforceArmed, airdropArmed, checkpoint: checked.checkpoint });
 }
 
 async function runResume(request: Request, env: Env): Promise<Response> {
@@ -864,6 +878,9 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
   if (body.reinforced !== Boolean(session.reinforce_armed)) {
     return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish' });
   }
+  if (typeof body.airdropped === 'boolean' && body.airdropped !== Boolean(session.airdrop_armed)) {
+    return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish_airdrop' });
+  }
   if (body.outcome === 'win' && (isEndlessMode(session.mode) || wave !== data.FINAL_WAVE || intact < 1)) {
     return recordViolation(db, user.id, session.id, 'impossible_win', 3, { mode: session.mode, wave, intact });
   }
@@ -876,7 +893,8 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
   const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
   const prevCellBBreached = prevCp ? prevCp.cells[1] === 0 : false;
   const bounds = computeWaveBounds(
-    wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || cells[1] === 0, isCollectiveMode(session.mode),
+    wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || cells[1] === 0,
+    isCollectiveMode(session.mode), Boolean(session.airdrop_armed),
   );
 
   const dScore = score - session.score;
@@ -994,15 +1012,16 @@ async function runContinue(request: Request, env: Env): Promise<Response> {
   const now = Date.now();
   const nextMode = toGameMode(true, isCollectiveMode(session.mode));
   const reinforceArmed = rollReinforceArmed(session.wave + 1, session.difficulty);
+  const airdropArmed = rollAirdropArmed(session.wave + 1, nextMode, session.difficulty);
   const nextChain = await hmacHex(env.PASSWORD_PEPPER, `c:${session.chain_hash}:${now}`);
   const nextToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, nextChain);
 
   await db.prepare(`
-    UPDATE run_sessions SET mode = ?1, status = 'active', reinforce_armed = ?2, wave_started_at = ?3, updated_at = ?3, chain_hash = ?4
-    WHERE id = ?5 AND user_id = ?6
-  `).bind(nextMode, reinforceArmed ? 1 : 0, now, nextChain, session.id, user.id).run();
+    UPDATE run_sessions SET mode = ?1, status = 'active', reinforce_armed = ?2, airdrop_armed = ?3, wave_started_at = ?4, updated_at = ?4, chain_hash = ?5
+    WHERE id = ?6 AND user_id = ?7
+  `).bind(nextMode, reinforceArmed ? 1 : 0, airdropArmed ? 1 : 0, now, nextChain, session.id, user.id).run();
 
-  return reply<RunContinueResponse>({ ok: true, waveToken: nextToken, reinforceArmed });
+  return reply<RunContinueResponse>({ ok: true, waveToken: nextToken, reinforceArmed, airdropArmed });
 }
 
 export default {
