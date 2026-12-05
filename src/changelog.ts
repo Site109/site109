@@ -7,6 +7,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.15',
+    date: '2026-12-05',
+    title: {
+      en: 'Disabled Browser Zoom',
+      zh: '禁用页面与手势缩放',
+    },
+    items: {
+      en: [
+        'Disabled viewport pinch zoom double-tap zoom trackpad Ctrl-wheel zoom and browser zoom shortcuts',
+      ],
+      zh: [
+        '禁用移动端双指捏合 双击放大 触控板滚轮缩放及浏览器缩放快捷键 防止误触打断操作',
+      ],
+    },
+  },
+  {
     version: '0.4.14',
     date: '2026-12-05',
     title: {

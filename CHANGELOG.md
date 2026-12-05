@@ -2,6 +2,11 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.15] - 2026-12-05
+
+### Changed
+- Disabled page/pinch/keyboard zoom across `index.html` (`user-scalable=no`, `maximum-scale=1.0`), `css/main.css` (`touch-action`, `overscroll-behavior: none`), and `src/input.ts` (Ctrl/Meta wheel/key zoom and multi-touch gesture interception while preserving touch controls and normal wheel weapon swap).
+
 ## [0.4.14] - 2026-12-05
 
 ### Changed

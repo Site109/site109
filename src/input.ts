@@ -42,6 +42,10 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
   const buttonTouch = new WeakMap<Element, number>();
 
   window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'Digit0', 'Numpad0'].includes(e.code)) {
+      e.preventDefault();
+      return;
+    }
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     if (!I.keys[e.code]) I.pressed[e.code] = true;
     I.keys[e.code] = true;
@@ -62,8 +66,12 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
     if (e.button === 2) I.mouse.rdown = false;
   }, { signal });
   window.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
-  // Trackpads send a stream of small deltas, so switching waits for a full notch and is rate limited.
+  // Block browser/trackpad pinch zoom while allowing normal wheel weapon cycling.
   window.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      return;
+    }
     const now = performance.now();
     if (now - wheel.at > 250) wheel.total = 0;
     wheel.at = now;
@@ -72,7 +80,15 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
     I.wheel += Math.sign(wheel.total);
     wheel.total = 0;
     wheel.stepAt = now;
-  }, { passive: true, signal });
+  }, { passive: false, signal });
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(type, (e) => e.preventDefault(), { passive: false, signal });
+  }
+  const blockPinch = (e: TouchEvent) => {
+    if (e.touches.length > 1 && !(e.target instanceof Element && e.target.closest('#touch'))) e.preventDefault();
+  };
+  document.addEventListener('touchstart', blockPinch, { passive: false, signal });
+  document.addEventListener('touchmove', blockPinch, { passive: false, signal });
 
   /* Touch: left half moves, right half aims and fires, buttons on the right */
   function setupTouch() {

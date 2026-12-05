@@ -56,8 +56,9 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
+html, body { overscroll-behavior: none; touch-action: pan-x pan-y; }
 body { margin: 0; height: 100dvh; overflow: hidden; background: #0b0e11; color: var(--paper); }
-button, input, select { font: inherit; }
+button, input, select { font: inherit; touch-action: manipulation; }
 button, select, label:has(+ select) { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; border: 0; background: none; cursor: pointer; }
 button:disabled { opacity: .47; cursor: default; }
@@ -68,7 +69,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 p, h1, h2, h3, figure { margin: 0; }
 canvas { display: block; }
-#arena { position: fixed; inset: 0; width: 100%; height: 100%; }
+#arena { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .playing #arena { cursor: none; touch-action: none; }
 .screen { position: fixed; inset: 0; z-index: 2; }
 .masthead, .menu-footer, .hero, .feed-label, .site-status { position: relative; z-index: 1; }
