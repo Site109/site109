@@ -1,0 +1,21 @@
+export const TILE = 32;
+
+/* Floor finishes */
+export const FL = {
+  concrete: 0, grate: 1, lobby: 2, lab: 3, cell: 4, rot: 5, server: 6, med: 7, depot: 8, office: 9, yard: 10,
+  utility: 11, decon: 12,
+} as const;
+
+/* Props block movement like walls but never sight */
+export const PR = {
+  crate: 1, barrier: 2, desk: 3, rack: 4, locker: 5, bench: 6, cubicle: 7, bed: 8, shelf: 9,
+  truck: 10, container: 11, planter: 12, generator: 13, bench2: 14, counter: 15, pallet: 16,
+  pump: 17, deconPod: 18,
+} as const;
+
+/* Stable per-tile noise, so any chunk can be painted alone and still match its neighbours */
+export function hash(x: number, y: number, k = 0) {
+  let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(k, 1442695041);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}

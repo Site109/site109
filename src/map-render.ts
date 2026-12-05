@@ -1,6 +1,6 @@
 import * as core from './core';
+import { FL, hash, PR, TILE } from './map-const';
 import type { MapCell, MapProp } from './map';
-import { FL, hash, PR, TILE } from './map';
 
 interface MapLabel {
   x: number;

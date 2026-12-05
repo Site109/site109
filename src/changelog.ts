@@ -7,6 +7,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.6',
+    date: '2026-12-05',
+    title: {
+      en: 'Boot crash after the map split',
+      zh: '地图拆分后的启动崩溃',
+    },
+    items: {
+      en: [
+        'Broke the map.ts / map-render.ts import cycle that threw before the menu could fill in, so the game boots again',
+      ],
+      zh: [
+        '拆开 map.ts 与 map-render.ts 的循环引用。该循环在菜单文案写入前就抛错，游戏无法进入',
+      ],
+    },
+  },
+  {
     version: '0.4.5',
     date: '2026-12-05',
     title: {

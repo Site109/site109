@@ -2,6 +2,11 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.6] - 2026-12-05
+
+### Fixed
+- Broke the `src/map.ts` / `src/map-render.ts` import cycle. Floor constants now live in `src/map-const.ts`, so the module graph no longer throws `Cannot access 'FL' before initialization` and the menu can boot.
+
 ## [0.4.5] - 2026-12-05
 
 ### Changed
