@@ -2,6 +2,11 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.12] - 2026-12-05
+
+### Changed
+- The service worker no longer calls `skipWaiting()` as soon as its cache is filled, and it no longer reloads every open window on activate. A new build waits until the player sends `APPLY_UPDATE`. The old repair remains: a cached redirect of the game page still skips waiting, because that page cannot reach the update button.
+
 ## [0.4.11] - 2026-12-05
 
 ### Changed

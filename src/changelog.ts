@@ -7,6 +7,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.12',
+    date: '2026-12-05',
+    title: {
+      en: 'Updates wait for you again',
+      zh: '更新改回手动确认',
+    },
+    items: {
+      en: [
+        'A downloaded build stays waiting until you press Update. Open pages are no longer reloaded on their own',
+      ],
+      zh: [
+        '新版本下载后会停在待更新，等你点更新才切换，不再自动刷新已打开的页面',
+      ],
+    },
+  },
+  {
     version: '0.4.11',
     date: '2026-12-05',
     title: {
