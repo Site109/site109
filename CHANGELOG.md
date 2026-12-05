@@ -2,6 +2,11 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.3.2] - 2026-12-05
+
+### Fixed
+- Prevented cached `v0.2.x` clients sending legacy `PUT /api/save` (`records`/`checkpoint`) or `POST /api/leaderboard` requests from triggering automatic anti-cheat violations/bans while continuing to reject unverified writes.
+
 ## [0.3.1] - 2026-12-05
 
 ### Changed

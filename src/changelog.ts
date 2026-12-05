@@ -7,6 +7,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.3.2',
+    date: '2026-12-05',
+    title: {
+      en: 'Anti-Cheat Compatibility Fix',
+      zh: '反作弊兼容性修复',
+    },
+    items: {
+      en: [
+        'Stopped auto-banning cached v0.2.x clients that still submit legacy save or leaderboard requests while keeping unverified writes blocked',
+      ],
+      zh: [
+        '修复旧版缓存客户端提交传统存档或榜单请求时触发反作弊误封的问题 同时维持拦截未校验写入',
+      ],
+    },
+  },
+  {
     version: '0.3.1',
     date: '2026-12-05',
     title: {

@@ -361,12 +361,9 @@ async function putSave(request: Request, db: D1Database): Promise<Response> {
   const body = await readBody(request, 8192);
   if (!body) return failure('invalid_request', 400);
 
-  // Strict anti-cheat: client PUT /api/save may only update settings or discard checkpoint (checkpoint: null).
-  if ('records' in body && body.records !== undefined) {
-    return recordViolation(db, user.id, null, 'direct_records_write', 2, { keys: Object.keys(body) });
-  }
-  if ('checkpoint' in body && body.checkpoint !== undefined && body.checkpoint !== null) {
-    return recordViolation(db, user.id, null, 'direct_checkpoint_write', 2, { keys: Object.keys(body) });
+  // Legacy v0.2.x cached clients still submit records/checkpoint via PUT /api/save; reject without auto-banning.
+  if (('records' in body && body.records !== undefined) || ('checkpoint' in body && body.checkpoint !== undefined && body.checkpoint !== null)) {
+    return failure('invalid_request', 400);
   }
 
   const hasSettings = 'settings' in body && body.settings !== undefined;
@@ -1019,7 +1016,7 @@ export default {
           if (!sameOrigin(request)) return failure('invalid_request', 403);
           const user = await sessionUser(request, env.ACCOUNTS_DB);
           if (!user) return failure('unauthorized', 401);
-          return await recordViolation(env.ACCOUNTS_DB, user.id, null, 'direct_leaderboard_forge', 2, {});
+          return failure('invalid_request', 403);
         }
         return failure('invalid_request', 405, { Allow: 'GET, POST' });
       }
