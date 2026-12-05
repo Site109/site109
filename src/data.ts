@@ -177,8 +177,8 @@ export function buildReinforcements(wave: number, countMul: number, collective =
 }
 
 export function airdropChance(wave: number, diffId: DifficultyId): number {
-  const raw = 0.14 + Math.min(0.16, wave * 0.016) + (diffId === 'keter' ? 0.05 : diffId === 'safe' ? -0.04 : 0);
-  return Math.min(0.35, Math.max(0.1, raw));
+  const raw = 0.11 + Math.min(0.13, wave * 0.013) + (diffId === 'keter' ? 0.04 : diffId === 'safe' ? -0.035 : 0);
+  return Math.min(0.28, Math.max(0.08, raw));
 }
 
 export function airdropCount(wave: number, countMul: number): number {

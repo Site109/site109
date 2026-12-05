@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.9] - 2026-12-05
+
+### Fixed
+- Strategic airdrop beacons no longer use the cell interior (`padY + 96` sat behind the blast door). Pods land in the corridor outside the door, skip tiles inside a containment rect, and only accept a spot that can path back to the beacon without standing on another unit.
+- `airdropChance` is slightly lower: about 0.12 on wave 1 Euclid (was 0.16) and a cap of 0.28 (was 0.35).
+
 ## [0.4.8] - 2026-12-05
 
 ### Changed

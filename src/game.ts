@@ -591,7 +591,7 @@ export class Operation {
         const dropCount = Math.min(2, this.airdropQueue.length);
         for (let i = 0; i < dropCount; i++) {
           const item = this.airdropQueue.shift()!;
-          const pt = siteMap.randomFloorNear(item.zone.x, item.zone.y, 18, 138, true) || item.zone;
+          const pt = this.airdropSpot(item.zone);
           this.threats.spawn(item.type, pt, {
             elite: !data.ENEMY[item.type].boss && core.chance((this.def.elite || 0) + 0.16),
             grace: 0.72,
@@ -668,10 +668,10 @@ export class Operation {
     ];
     const candidates: Point[] = [
       ...siteMap.patrol,
-      ...this.cells.filter(c => c.hp > 0).map(c => ({ x: c.x, y: c.padY + 96 })),
-    ].filter(pt => siteMap.open(pt.x, pt.y, 24) && core.dist(pt.x, pt.y, p.x, p.y) >= 240);
+      ...this.cells.filter(c => c.hp > 0).map(c => ({ x: c.x, y: c.padY - 40 })),
+    ].filter(pt => this.dropClear(pt) && core.dist(pt.x, pt.y, p.x, p.y) >= 240);
 
-    const pool = candidates.length ? candidates : siteMap.patrol;
+    const pool = candidates.length ? candidates : siteMap.patrol.filter(pt => !this.insideCell(pt.x, pt.y));
     const scored = pool.map(pt => {
       let defense = 0;
       for (const u of defenders) {
@@ -695,6 +695,39 @@ export class Operation {
       }
     }
     return chosen.length ? chosen : [pool[0] || siteMap.patrol[0]];
+  }
+
+  private insideCell(x: number, y: number): boolean {
+    const tx = x / siteMap.tile, ty = y / siteMap.tile;
+    return siteMap.cells.some(c => {
+      const [rx, ry, rw, rh] = c.rect;
+      return tx >= rx && ty >= ry && tx < rx + rw && ty < ry + rh;
+    });
+  }
+
+  private dropClear(pt: Point): boolean {
+    return siteMap.open(pt.x, pt.y, 16) && !this.insideCell(pt.x, pt.y);
+  }
+
+  private dropCrowded(x: number, y: number): boolean {
+    const gap = 20 ** 2;
+    if (this.player.hp > 0 && core.dist2(x, y, this.player.x, this.player.y) < gap) return true;
+    for (const e of this.enemies) if (!e.dead && core.dist2(x, y, e.x, e.y) < gap) return true;
+    for (const a of this.allies) if (!a.dead && core.dist2(x, y, a.x, a.y) < gap) return true;
+    return false;
+  }
+
+  /* A pod has to land in the open, outside every containment cell, and on a tile that can path back to the beacon. */
+  private airdropSpot(zone: Point): Point {
+    const body = { x: zone.x, y: zone.y, r: 13 };
+    for (let i = 0; i < 14; i++) {
+      const pt = siteMap.randomFloorNear(zone.x, zone.y, 28, 150, false);
+      if (!pt || !this.dropClear(pt) || this.dropCrowded(pt.x, pt.y)) continue;
+      body.x = pt.x;
+      body.y = pt.y;
+      if (siteMap.canWalk(body, zone.x, zone.y) || siteMap.routeCost(body, zone.x, zone.y) < 420) return pt;
+    }
+    return this.dropClear(zone) ? zone : siteMap.patrol.find(pt => this.dropClear(pt)) || siteMap.entries.N[1];
   }
 
   triggerStrategicAirdrop() {

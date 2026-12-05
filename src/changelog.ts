@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.9',
+    date: '2026-12-05',
+    title: {
+      en: 'Airdrops stay out of the cells',
+      zh: '空投不再落进收容间',
+    },
+    items: {
+      en: [
+        'Strategic airdrops now land in the open corridor outside containment, on tiles that can path back out, and not on top of a unit',
+        'Airdrop chance is a little lower on every difficulty',
+      ],
+      zh: [
+        '战略空投改落到收容间门外的开阔走廊，落点必须能走出去，也不会压在单位身上',
+        '各难度的空投触发概率略降',
+      ],
+    },
+  },
+  {
     version: '0.4.8',
     date: '2026-12-05',
     title: {
