@@ -23,6 +23,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   const LS = 0.5;
   const lc = document.createElement('canvas');
   const lctx = core.canvasContext(lc);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const view = { w: 0, h: 0, dpr: 1, zoom: 1, x: M.start.x, y: M.start.y, sx: 0, sy: 0, bx0: 0, by0: 0, bx1: 0, by1: 0 };
   const FONT = '"Chakra Petch", "IBM Plex Mono", ui-monospace, monospace';
   let vignette: CanvasGradient;
@@ -74,6 +75,25 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     F.decals.draw(ctx, x0, y0, x1, y1);
   }
 
+  function drawVapor(x: number, y: number, angle: number, phase: number, color: string) {
+    if (x + 75 < view.bx0 || x - 75 > view.bx1 || y + 75 < view.by0 || y - 75 > view.by1) return;
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    for (let i = 0; i < 3; i++) {
+      const age = (phase + i / 3) % 1;
+      const travel = 45 * age, sway = Math.sin(age * Math.PI * 2 + i) * 6 * age;
+      F.drawGlow(ctx, x + dx * travel - dy * sway, y + dy * travel + dx * sway,
+        9 + 17 * age, color, 0.21 * Math.sin(age * Math.PI));
+    }
+  }
+
+  function atmosphere(cells: ContainmentCell[], time: number) {
+    const phase = reducedMotion.matches ? 0.18 : time * 0.48;
+    for (const [i, vent] of M.vents.entries()) drawVapor(vent.x, vent.y, vent.angle, phase + i * 0.37, '#b6ccd0');
+    for (const c of cells) {
+      if (M.doorOpen[c.index]) drawVapor(c.x + 19, c.doorRow * T + 14, -2.2, phase + c.index * 0.51, '#96908a');
+    }
+  }
+
   function drawDoors(cells: ContainmentCell[], time: number) {
     for (const c of cells) {
       const x = c.door[0] * T, y = c.doorRow * T, w = 2 * T;
@@ -82,6 +102,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         ctx.fillStyle = '#1a1e24';
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 12, y); ctx.lineTo(x + 6, y + 10); ctx.lineTo(x + 10, y + T); ctx.lineTo(x, y + T); ctx.fill();
         ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(x + w - 9, y); ctx.lineTo(x + w - 4, y + 14); ctx.lineTo(x + w - 11, y + T); ctx.lineTo(x + w, y + T); ctx.fill();
+        ctx.strokeStyle = '#141719'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x + w - 7, y + 9); ctx.quadraticCurveTo(x + w - 2, y + 18, x + w - 14, y + 23); ctx.stroke();
+        ctx.strokeStyle = '#a58661'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(x + w - 14, y + 23); ctx.lineTo(x + w - 18, y + 25); ctx.stroke();
         ctx.strokeStyle = '#ff7a3d'; ctx.globalAlpha = 0.5 + Math.sin(time * 4) * 0.2; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(x + 12, y); ctx.lineTo(x + 6, y + 10); ctx.lineTo(x + 10, y + T); ctx.stroke();
         ctx.globalAlpha = 1;
@@ -599,6 +623,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     ctx.fillRect(0, 0, w, h);
     worldTransform(ctx, dpr);
     drawGround(view.bx0, view.by0, view.bx1, view.by1);
+    atmosphere(s.cells, time);
     groundLayer(s, time);
     actors(s, time);
     projectiles(s);
