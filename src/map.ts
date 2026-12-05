@@ -21,7 +21,6 @@ export interface SiteMap {
   tiles: Uint8Array; ftype: Uint8Array; props: MapProp[]; labels: MapLabel[];
   cells: MapCell[]; doorOpen: boolean[]; entries: Record<EntrySide, Point[]>;
   start: Point; lockers: Point[]; lamps: Lamp[]; beacons: Point[];
-  vents: readonly (Point & { angle: number })[];
   /* Coalition patrol ring, and the y below which units count as inside the facility */
   patrol: Point[]; surface: number;
   leds: (Point & { c: number; ph: number })[];
@@ -258,11 +257,6 @@ export const map: SiteMap = (() => {
     { x: 8.5 * T, y: 44.5 * T }, { x: 87.5 * T, y: 44.5 * T }, { x: 48 * T, y: 37.5 * T },
     { x: 34.5 * T, y: 23.5 * T }, { x: 61.5 * T, y: 23.5 * T }, { x: 10 * T, y: 15.5 * T }, { x: 86 * T, y: 15.5 * T },
     { x: 22.5 * T, y: 61.5 * T }, { x: 57.5 * T, y: 67.5 * T }, { x: 83.5 * T, y: 52.5 * T },
-  ];
-  const vents = [
-    { x: 86.8 * T, y: 24.5 * T, angle: Math.PI / 2 },
-    { x: 10.65 * T, y: 59.75 * T, angle: 0 },
-    { x: 45.4 * T, y: 67.6 * T, angle: -Math.PI / 2 },
   ];
 
   /* queries */
@@ -560,39 +554,6 @@ export const map: SiteMap = (() => {
     });
   }
 
-  function scatteredRecords(x: number, y: number, angle: number) {
-    add(x - 54, y - 54, x + 54, y + 54, g => {
-      g.save(); g.translate(x, y); g.rotate(angle);
-      g.fillStyle = '#1c1a17a0'; g.fillRect(-15, -14, 26, 34);
-      g.fillStyle = '#605749'; g.fillRect(-16, -16, 26, 34);
-      for (const [px, py, a] of [[-14, -13, 0], [13, -10, -0.43], [15, 10, 0.36]]) {
-        g.save(); g.translate(px, py); g.rotate(a);
-        g.fillStyle = '#2223218c'; g.fillRect(1, 2, 16, 22);
-        g.fillStyle = '#b5b2a2'; g.fillRect(0, 0, 16, 22);
-        g.fillStyle = '#6e443b'; g.fillRect(3, 4, 9, 2);
-        g.fillStyle = '#535b5988';
-        for (let k = 0; k < 3; k++) g.fillRect(3, 9 + k * 3, 10 - k * 2, 1);
-        g.restore();
-      }
-      g.fillStyle = '#879194'; g.fillRect(-10, -17, 13, 3);
-      g.restore();
-    });
-  }
-
-  function bootPrints(x: number, y: number, angle: number, color: string) {
-    add(x - 105, y - 105, x + 105, y + 105, g => {
-      g.save(); g.translate(x, y); g.rotate(angle);
-      for (let i = 0; i < 7; i++) {
-        const dx = i * 14, dy = i % 2 === 0 ? -6 : 6;
-        g.globalAlpha = 0.68 - i * 0.075;
-        g.fillStyle = color;
-        g.fillRect(dx - 5, dy - 2, 3, 4);
-        g.fillRect(dx, dy - 2.5, 5.5, 5);
-      }
-      g.restore();
-    });
-  }
-
   (() => {
     const rnd = core.seeded(109);
     // grime everywhere, heavier in service areas
@@ -731,57 +692,6 @@ export const map: SiteMap = (() => {
       for (let dy = 12; dy < h - 12; dy += 22) g.fillRect(82 * T, y + dy, 3 * T, 3);
       stripes(g, 82 * T, y + h - 8, 3 * T, 8, 0.7);
     });
-
-    // Abandoned shift records and evacuation tracks
-    scatteredRecords(49.85 * T, 33.55 * T, -0.32);
-    scatteredRecords(51.25 * T, 15.65 * T, 0.44);
-    scatteredRecords(78.4 * T, 63.4 * T, -0.7);
-    bootPrints(24.1 * T, 40.3 * T, Math.PI / 2 - 0.12, '#242c28');
-    bootPrints(13.35 * T, 58.9 * T, Math.PI / 2, '#161c1a');
-
-    // Broken sample in the research lab
-    const spill = { x: 69.7 * T, y: 26.1 * T };
-    stain(spill.x, spill.y, 34, 0.55, -0.3, '#175563ad');
-    add(spill.x - 32, spill.y - 25, spill.x + 31, spill.y + 27, g => {
-      g.save(); g.translate(spill.x, spill.y); g.rotate(-0.34);
-      g.fillStyle = '#101c24a0'; core.rr(g, -22, -4, 23, 11, 3); g.fill();
-      g.fillStyle = '#4d8191'; core.rr(g, -21, -6, 20, 10, 3); g.fill();
-      g.fillStyle = '#a4a69c'; g.fillRect(-21, -5, 7, 8);
-      g.fillStyle = '#b1e4e993'; g.fillRect(-12, -4.5, 8, 1.4);
-      g.fillStyle = '#a0ced293';
-      for (const [x, y] of [[3, 1], [12, 6], [18, -3], [21, 10], [5, -9]]) {
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + 5, y + 2); g.lineTo(x + 1, y + 4); g.closePath(); g.fill();
-      }
-      g.restore();
-    });
-
-    // Surface-mounted conduits between the pump and the power cabinet
-    add(17.65 * T, 58.4 * T, 20.45 * T, 62.65 * T, g => {
-      g.save(); g.lineJoin = 'round';
-      for (const [offset, color] of [[0, '#473429'], [4, '#84705a']] as const) {
-        g.strokeStyle = '#171917c9'; g.lineWidth = 5;
-        g.beginPath(); g.moveTo(20.15 * T + offset, 58.55 * T);
-        g.lineTo(20.15 * T + offset, 60.7 * T + offset);
-        g.lineTo(17.8 * T + offset, 60.7 * T + offset); g.lineTo(17.8 * T + offset, 62.5 * T);
-        g.stroke(); g.strokeStyle = color; g.lineWidth = 2; g.stroke();
-      }
-      g.fillStyle = '#8b8880';
-      for (const y of [59.4, 60.15]) g.fillRect(20.15 * T - 4, y * T, 12, 3);
-      for (const x of [18.55, 19.4]) g.fillRect(x * T, 60.7 * T - 4, 3, 12);
-      g.restore();
-    });
-
-    for (const { x, y, angle } of vents) {
-      stain(x, y, 29, 0.62, angle, '#10181eb0');
-      add(x - 16, y - 16, x + 16, y + 16, g => {
-        g.save(); g.translate(x, y); g.rotate(angle);
-        g.fillStyle = '#131a1e'; g.fillRect(-10, -12, 20, 24);
-        g.fillStyle = '#657075'; g.fillRect(-8, -10, 16, 20);
-        g.fillStyle = '#232d33';
-        for (let i = -6; i <= 6; i += 4) g.fillRect(i, -8, 2, 16);
-        g.restore();
-      });
-    }
   })();
 
   // Official SCP Wiki vector shared with the masthead and app icons
@@ -1382,7 +1292,7 @@ export const map: SiteMap = (() => {
 
   M = {
     W, H, T, pw: W * T, ph: H * T, width: W * T, height: H * T, tile: T,
-    tiles, ftype, props, labels, cells, doorOpen, entries, start, lockers, lamps, beacons, vents, patrol, surface: 19 * T,
+    tiles, ftype, props, labels, cells, doorOpen, entries, start, lockers, lamps, beacons, patrol, surface: 19 * T,
     dirty: false, leds, miniScale: 3, floor: null, miniCanvas: null, wallEdges: [],
     setDoor, reset, tileAt, solid, opaque, solidAt, opaqueAt, collide, raycast, los,
     visPoly, large, randomFloorNear, loadArtwork, renderFloor, drawFloor, warmFloor,
