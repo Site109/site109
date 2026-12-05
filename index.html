@@ -66,6 +66,7 @@
       <div class="launch-actions">
         <button type="button" class="primary" id="begin" data-i18n="menu_start"></button>
         <button type="button" class="secondary" id="endless" data-i18n="menu_endless"></button>
+        <button type="button" class="secondary" id="resume-run" hidden></button>
       </div>
       <div class="launch-guide">
         <div id="landscape-guide" class="guide-card landscape-hint">
@@ -120,6 +121,7 @@
     <footer class="menu-footer">
       <nav aria-label="Site terminal">
         <button type="button" class="flat" id="manual-open" data-i18n="menu_manual"></button>
+        <button type="button" class="flat" id="leaderboard-open" data-i18n="menu_leaderboard" hidden></button>
         <button type="button" class="flat" id="settings-open" data-i18n="menu_settings"></button>
         <button type="button" class="flat" id="credits-open" data-i18n="menu_credits"></button>
         <button type="button" class="flat" id="update-game" data-i18n="pwa_update" hidden></button>
@@ -231,7 +233,7 @@
   </section>
 
   <section id="account" class="screen overlay ui-layer" aria-labelledby="account-title" hidden>
-    <div class="sheet compact">
+    <div id="account-sheet" class="sheet compact">
       <header class="sheet-header">
         <h2 id="account-title" data-i18n="account_title"></h2>
         <button type="button" class="flat" data-close="account" data-i18n="close"></button>
@@ -253,11 +255,65 @@
         </div>
         <button type="submit" class="primary" id="account-submit" data-i18n="account_register"></button>
       </form>
-      <div id="account-profile" class="account-form" hidden>
-        <p class="prose"><span data-i18n="account_signed_in"></span> <strong id="account-name"></strong></p>
-        <button type="button" class="secondary" id="account-logout" data-i18n="account_logout"></button>
+      <div id="account-profile" class="account-profile" hidden>
+        <div class="cloud-head">
+          <p class="prose"><span data-i18n="account_signed_in"></span> <strong id="account-name"></strong></p>
+          <span id="cloud-sync-pill" class="status-pill" role="status"></span>
+        </div>
+        <div class="cloud-card">
+          <span class="eyebrow" data-i18n="cloud_save_title"></span>
+          <div id="cloud-save-summary" class="cloud-summary" hidden></div>
+          <p id="cloud-save-empty" class="cloud-empty" data-i18n="cloud_empty"></p>
+          <div id="cloud-save-actions" class="cloud-actions" hidden>
+            <button type="button" class="primary" id="cloud-resume" data-i18n="cloud_resume"></button>
+            <button type="button" class="flat" id="cloud-delete" data-i18n="cloud_delete"></button>
+          </div>
+        </div>
+        <div>
+          <span class="eyebrow" data-i18n="cloud_records"></span>
+          <div id="cloud-records" class="stats cloud-records"></div>
+        </div>
+        <div class="cloud-footer">
+          <button type="button" class="secondary" id="cloud-sync" data-i18n="cloud_sync"></button>
+          <button type="button" class="flat" id="account-logout" data-i18n="account_logout"></button>
+        </div>
       </div>
       <p class="account-status" id="account-status" role="status" hidden></p>
+    </div>
+  </section>
+
+  <section id="leaderboard" class="screen overlay ui-layer" aria-labelledby="leaderboard-title" hidden>
+    <div class="sheet wide">
+      <header class="sheet-header">
+        <h2 id="leaderboard-title" data-i18n="lb_title"></h2>
+        <div class="lb-head-actions">
+          <button type="button" class="flat" id="lb-refresh" data-i18n="lb_refresh"></button>
+          <button type="button" class="flat" data-close="leaderboard" data-i18n="close"></button>
+        </div>
+      </header>
+      <div class="lb-filters">
+        <div id="lb-mode-tabs" class="tab-strip" role="group" aria-labelledby="leaderboard-title"></div>
+        <div id="lb-diff-tabs" class="tab-strip" role="group" aria-labelledby="leaderboard-title"></div>
+      </div>
+      <div id="lb-me" class="lb-me" hidden></div>
+      <div id="lb-table-wrap" class="lb-table-wrap" hidden>
+        <table class="lb-table">
+          <thead>
+            <tr>
+              <th data-i18n="lb_col_rank"></th>
+              <th data-i18n="lb_col_player"></th>
+              <th class="lb-num" data-i18n="end_score"></th>
+              <th class="lb-num" data-i18n="end_wave"></th>
+              <th class="lb-num" data-i18n="end_kills"></th>
+              <th class="lb-num" data-i18n="end_acc"></th>
+              <th class="lb-num" data-i18n="end_cells"></th>
+              <th class="lb-num" data-i18n="end_time"></th>
+            </tr>
+          </thead>
+          <tbody id="lb-body"></tbody>
+        </table>
+      </div>
+      <p class="account-status" id="lb-status" role="status" hidden></p>
     </div>
   </section>
 
@@ -357,7 +413,10 @@
       <div id="arm-items" class="catalogue"></div>
       <footer class="sheet-footer">
         <div id="arm-loadout"></div>
-        <button type="button" id="next" class="primary" data-i18n="arm_next"></button>
+        <div class="arm-actions">
+          <button type="button" id="arm-menu" class="flat" data-i18n="arm_save_menu"></button>
+          <button type="button" id="next" class="primary" data-i18n="arm_next"></button>
+        </div>
       </footer>
     </div>
   </section>
@@ -365,9 +424,10 @@
   <section id="report" class="screen overlay ui-layer" aria-labelledby="result" hidden>
     <div class="sheet">
       <header class="sheet-header"><div><p class="eyebrow" data-i18n="end_class"></p><h2 id="result"></h2></div><span class="record-tag" id="new-record" data-i18n="end_best"></span></header>
-      <div class="prose"><p id="result-story"></p><p id="result-endless"></p><div id="result-stats" class="stats"></div></div>
+      <div class="prose"><p id="result-story"></p><p id="result-endless"></p><div id="result-stats" class="stats"></div><p id="report-rank" class="report-rank" hidden></p></div>
       <footer class="sheet-footer report-actions">
         <button type="button" id="report-menu" class="flat" data-i18n="end_menu"></button>
+        <button type="button" id="report-leaderboard" class="flat" data-i18n="menu_leaderboard" hidden></button>
         <button type="button" id="retry" class="secondary" data-i18n="end_retry"></button>
         <button type="button" id="continue" class="primary" data-i18n="end_continue"></button>
       </footer>

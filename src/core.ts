@@ -107,6 +107,11 @@ export const store = {
       localStorage.setItem('s109_' + k, JSON.stringify(v));
     } catch (e) { /* storage unavailable */ }
   },
+  remove(k: string) {
+    try {
+      localStorage.removeItem('s109_' + k);
+    } catch (e) { /* storage unavailable */ }
+  },
 };
 
 export interface Point { x: number; y: number }
@@ -125,12 +130,10 @@ export interface Settings {
 
 const defaults: Settings = { master: 0.8, music: 0.55, sfx: 0.85, shake: 1, dmgNums: true, lang: 'en', difficulty: 1, hints: true, rumble: true };
 
-function loadSettings(): Settings {
-  const lang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
-  const result: Settings = { ...defaults, lang };
-  const stored = store.get('settings', null);
-  if (!stored || typeof stored !== 'object') return result;
-  const saved = stored as Record<string, unknown>;
+function sanitizeSettingsObject(raw: unknown, fallback: Settings): Settings {
+  const result: Settings = { ...fallback };
+  if (!raw || typeof raw !== 'object') return result;
+  const saved = raw as Record<string, unknown>;
   for (const key of ['master', 'music', 'sfx', 'shake', 'difficulty'] as const) {
     const value = saved[key];
     if (typeof value === 'number' && Number.isFinite(value)) result[key] = value;
@@ -143,9 +146,19 @@ function loadSettings(): Settings {
   return result;
 }
 
+function loadSettings(): Settings {
+  const lang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  const fallback: Settings = { ...defaults, lang };
+  return sanitizeSettingsObject(store.get('settings', null), fallback);
+}
+
 export const settings = { ...defaults };
 export const restoreSettings = () => Object.assign(settings, loadSettings());
 export const saveSettings = () => store.set('settings', settings);
+export const applySettings = (partial: unknown) => {
+  Object.assign(settings, sanitizeSettingsObject(partial, settings));
+  saveSettings();
+};
 
 export const fmt = (n: number) => Math.floor(n).toLocaleString('en-US').replace(/,/g, ' ');
 export const pad = (n: number, l = 2) => String(Math.floor(n)).padStart(l, '0');

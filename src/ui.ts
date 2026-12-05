@@ -1,4 +1,6 @@
 import { mountAccount } from './account';
+import { sanitizeCheckpoint } from './account-contract';
+import type { RunCheckpoint } from './account-contract';
 import { audio } from './audio';
 import * as core from './core';
 import type { Language } from './core';
@@ -8,6 +10,7 @@ import { fx as effects } from './fx';
 import { Operation } from './game';
 import * as translations from './i18n';
 import type { InputSnapshot, InputState } from './input';
+import { mountLeaderboard } from './leaderboard';
 import { map as siteMap } from './map';
 import type { createRenderer } from './render';
 import type { RuntimeSession, Screen } from './session';
@@ -42,7 +45,9 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (el && el.style.getPropertyValue('--fill') !== level) el.style.setProperty('--fill', level);
   };
   let run: Operation | null = null;
-  let selectedEndless = false, settingsFrom: 'menu' | 'pause' = 'menu', manualTab: ManualTab = 'controls', category: ShopCategory = 'weapons';
+  let selectedEndless = false, settingsFrom: 'menu' | 'pause' = 'menu', leaderboardFrom: 'menu' | 'report' = 'menu';
+  let manualTab: ManualTab = 'controls', category: ShopCategory = 'weapons';
+  let checkpoint: RunCheckpoint | null = sanitizeCheckpoint(core.store.get('checkpoint', null));
   const record: Record<string, number> = {};
   const savedRecords = core.store.get('records', null);
   if (savedRecords && typeof savedRecords === 'object') {
@@ -53,6 +58,21 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   let newBest = false;
   let lastNotes = '', lastItems = '', lastHints = '', lastRadio = '', lastSlots = '';
   const selectRecord = (endless: boolean, difficulty: DifficultyId) => (endless ? 'endless_' : 'operation_') + difficulty;
+
+  function saveCheckpointLocal(cp: RunCheckpoint | null) {
+    checkpoint = cp;
+    if (cp) core.store.set('checkpoint', cp);
+    else core.store.remove('checkpoint');
+  }
+
+  function syncSettingInputs() {
+    document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(input => {
+      const key = input.dataset.setting;
+      if (key === 'dmgNums' || key === 'hints' || key === 'rumble') input.checked = core.settings[key];
+      else if (key === 'master' || key === 'music' || key === 'sfx' || key === 'shake') input.value = String(core.settings[key]);
+    });
+    audio.setVolumes();
+  }
 
   function node<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, value?: string | number | null, className?: string) {
     const el = document.createElement(tag);
@@ -65,7 +85,9 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const from = session.state;
     session.state = state;
     document.body.classList.toggle('playing', state === 'play');
-    const menuBackground = ['brief', 'manual', 'settings', 'credits', 'account'].includes(state) && !(state === 'settings' && settingsFrom === 'pause');
+    const menuBackground = ['brief', 'manual', 'settings', 'credits', 'account', 'leaderboard'].includes(state)
+      && !(state === 'settings' && settingsFrom === 'pause')
+      && !(state === 'leaderboard' && leaderboardFrom === 'report');
     const active = state === 'play' ? null : $(state);
     for (const screen of screens) {
       screen.hidden = screen !== active && !(screen.id === 'menu' && menuBackground);
@@ -104,6 +126,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('difficulty-description', t('diff_' + difficulty.id + '_d'));
     const best = Math.max(record[selectRecord(false, difficulty.id)] || 0, record[selectRecord(true, difficulty.id)] || 0);
     text('best', best ? core.fmt(best) : t('best_none'));
+    const resumeBtn = $('resume-run');
+    resumeBtn.hidden = !checkpoint;
+    if (checkpoint) {
+      const modeLabel = t(checkpoint.endless ? 'lb_endless' : 'lb_operation');
+      const diffLabel = t('diff_' + checkpoint.difficulty);
+      text('resume-run', `${t('menu_resume', { n: checkpoint.wave + 1 })} · ${modeLabel} · ${diffLabel}`);
+    }
     document.title = t('title_site') + ' ' + t('title_main');
     if (session.state === 'brief') {
       text('brief-mode', t(selectedEndless ? 'brief_p3e' : 'brief_p3'));
@@ -112,6 +141,8 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (session.state === 'manual') drawManual();
     if (session.state === 'armory') drawArmory();
     if (session.state === 'report') drawReport();
+    if (session.state === 'leaderboard') leaderboard.draw();
+    if (session.state === 'account') account.refreshProfile();
     if (run) updateHud();
   }
 
@@ -123,9 +154,22 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
 
   function deploy() {
     audio.init();
+    commitCheckpoint(null, true);
     run = new Operation(selectedEndless, core.settings.difficulty);
     renderer.snap(run.player);
     show('play');
+  }
+
+  function resumeSavedRun() {
+    if (!checkpoint) return;
+    audio.init();
+    const diffIndex = Math.max(0, data.DIFFS.findIndex(d => d.id === checkpoint!.difficulty));
+    run = new Operation(checkpoint.endless, diffIndex, checkpoint);
+    renderer.snap(run.player);
+    audio.siren(false);
+    audio.setMusic(1);
+    category = 'weapons';
+    show('armory', 'next');
   }
 
   function returnToMenu() {
@@ -152,6 +196,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function setLanguage(lang: Language) {
     core.settings.lang = lang;
     core.saveSettings();
+    syncSettingsToCloud();
     refresh();
   }
 
@@ -245,7 +290,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       buy.disabled = cost === null || current.credits < cost;
       buy.dataset.buy = entry.id;
       buy.setAttribute('aria-label', cost === null ? title + ' ' + availability : t('arm_purchase', { item: title }) + ' ' + availability);
-      buy.addEventListener('click', () => { if (current.buy(entry)) { drawArmory(); updateHud(); } });
+      buy.addEventListener('click', () => {
+        if (current.buy(entry)) {
+          commitCheckpoint(current.toCheckpoint(), false);
+          drawArmory();
+          updateHud();
+        }
+      });
       const footer = node('footer');
       if (entry.kind === 'upgrade') {
         const level = current.up[entry.up];
@@ -449,48 +500,120 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     }
   }
 
+  const account = mountAccount({
+    open: focus => show('account', focus),
+    getRecords: () => ({ ...record }),
+    applyCloudSave(data) {
+      for (const key of Object.keys(record)) delete record[key];
+      Object.assign(record, data.records);
+      core.store.set('records', record);
+      if (data.settings) {
+        core.applySettings(data.settings);
+        syncSettingInputs();
+      }
+      if (data.checkpoint !== undefined) saveCheckpointLocal(data.checkpoint);
+    },
+    getCheckpoint: () => checkpoint,
+    resumeCheckpoint: resumeSavedRun,
+    refreshUi: refresh,
+    onApiReady() {
+      $('leaderboard-open').hidden = false;
+      $('report-leaderboard').hidden = false;
+    },
+  }, signal);
+
+  const leaderboard = mountLeaderboard(() => account.username, signal);
+
+  function commitCheckpoint(cp: RunCheckpoint | null, immediate = false) {
+    saveCheckpointLocal(cp);
+    account.syncSave({ checkpoint: cp }, immediate);
+  }
+
+  function syncSettingsToCloud() {
+    core.store.set('settingsAt', Date.now());
+    account.syncSave({
+      settings: {
+        master: core.settings.master,
+        music: core.settings.music,
+        sfx: core.settings.sfx,
+        shake: core.settings.shake,
+        dmgNums: core.settings.dmgNums,
+        lang: core.settings.lang,
+        difficulty: core.settings.difficulty,
+        hints: core.settings.hints,
+        rumble: core.settings.rumble,
+      },
+    });
+  }
+
   on('begin', () => launch(false));
-  mountAccount(focus => show('account', focus), signal);
   on('endless', () => launch(true));
+  on('resume-run', resumeSavedRun);
   on('language', () => setLanguage(core.settings.lang === 'zh' ? 'en' : 'zh'));
   on('brief-back', returnToMenu);
   on('deploy', deploy);
   on('manual-open', () => show('manual'));
+  on('leaderboard-open', () => {
+    leaderboardFrom = 'menu';
+    const diff = data.DIFFS[core.settings.difficulty] || data.DIFFS[1];
+    leaderboard.setFilter('operation', diff.id);
+    show('leaderboard');
+    leaderboard.load();
+  });
   on('settings-open', () => { settingsFrom = 'menu'; show('settings', 'master'); });
   on('credits-open', () => show('credits'));
   on('pause-open', () => show('pause', 'resume'));
   on('resume', () => show('play'));
   on('abandon', returnToMenu);
   on('pause-settings', () => { settingsFrom = 'pause'; show('settings', 'master'); });
+  on('arm-menu', () => {
+    if (run) commitCheckpoint(run.toCheckpoint(), true);
+    returnToMenu();
+  });
   on('next', next);
   on('retry', () => { if (run) { selectedEndless = run.endless; deploy(); } });
   on('continue', next);
   on('report-menu', returnToMenu);
+  on('report-leaderboard', () => {
+    leaderboardFrom = 'report';
+    const mode = run?.endless ? 'endless' : 'operation';
+    const diff = run?.diff.id ?? (data.DIFFS[core.settings.difficulty] || data.DIFFS[1]).id;
+    leaderboard.setFilter(mode, diff);
+    show('leaderboard');
+    leaderboard.load();
+  });
   on('landscape-dismiss', () => { $('landscape-guide').hidden = true; });
   on('hud-rotate-dismiss', () => { $('hud-rotate').hidden = true; });
   function closeOverlay(id: Screen) {
     if (id === 'settings' && settingsFrom === 'pause') show('pause', 'pause-settings');
+    else if (id === 'leaderboard' && leaderboardFrom === 'report') show('report', 'report-leaderboard');
     else show('menu', id === 'brief' ? 'begin' : id + '-open');
   }
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.close;
-    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account') closeOverlay(id);
+    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard') closeOverlay(id);
   }, { signal }));
   document.querySelectorAll<HTMLInputElement>('input[name=difficulty]').forEach(input => input.addEventListener('change', () => {
     core.settings.difficulty = Number(input.value);
     core.saveSettings();
+    syncSettingsToCloud();
     refresh();
   }, { signal }));
   document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(input => {
     const key = input.dataset.setting;
     if (key === 'dmgNums' || key === 'hints' || key === 'rumble') {
       input.checked = core.settings[key];
-      input.addEventListener('input', () => { core.settings[key] = input.checked; core.saveSettings(); }, { signal });
+      input.addEventListener('input', () => {
+        core.settings[key] = input.checked;
+        core.saveSettings();
+        syncSettingsToCloud();
+      }, { signal });
     } else if (key === 'master' || key === 'music' || key === 'sfx' || key === 'shake') {
       input.value = String(core.settings[key]);
       input.addEventListener('input', () => {
         core.settings[key] = Number(input.value);
         core.saveSettings();
+        syncSettingsToCloud();
         audio.setVolumes();
       }, { signal });
     }
@@ -513,7 +636,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const state = session.state;
     if (state === 'play') show('pause', 'resume');
     else if (state === 'pause') show('play');
-    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual' || state === 'account') closeOverlay(state);
+    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard') closeOverlay(state);
   }
 
   // Inputs handle their own arrow keys and still allow Escape to close the current screen.
@@ -541,14 +664,41 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       if (session.state === 'play' && !input.pause) {
         run.update(dt, input);
         if (run.phase === 'armory') {
+          commitCheckpoint(run.toCheckpoint(), true);
           category = 'weapons';
           show('armory', 'next');
         } else if (run.phase === 'finished') {
+          commitCheckpoint(null, true);
           const key = selectRecord(run.endless, run.diff.id);
           newBest = run.score > (record[key] || 0);
           if (newBest) {
-            record[key] = run.score;
+            record[key] = Math.floor(run.score);
             core.store.set('records', record);
+            account.syncSave({ records: record }, true);
+          }
+          const rankEl = $('report-rank');
+          rankEl.hidden = true;
+          if (account.online) {
+            if (account.username !== null && run.score > 0) {
+              void leaderboard.submit({
+                mode: run.endless ? 'endless' : 'operation',
+                difficulty: run.diff.id,
+                score: Math.floor(run.score),
+                wave: run.wave,
+                kills: run.kills,
+                accuracy: run.accuracy,
+                intact: run.intact,
+                time: Math.floor(run.time),
+                outcome: run.result ?? 'kia',
+              }).then(res => {
+                if (signal.aborted || !res || 'error' in res) return;
+                rankEl.hidden = false;
+                text('report-rank', t(res.improved ? 'report_ranked_best' : 'report_ranked', { rank: res.entry.rank }));
+              });
+            } else if (account.username === null) {
+              rankEl.hidden = false;
+              text('report-rank', t('report_guest_rank'));
+            }
           }
           show('report', 'retry');
         } else updateHud();

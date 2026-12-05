@@ -1,6 +1,7 @@
 import { CombatSystem } from './combat';
 import { EnemyTactics } from './enemy-ai';
 import { ThreatSystem } from './threats';
+import type { RunCheckpoint } from './account-contract';
 import { audio } from './audio';
 import * as core from './core';
 import type { Point } from './core';
@@ -78,12 +79,68 @@ export class Operation {
   private aimHold = 0;
   private dryFireAt = 0;
 
-  constructor(public endless: boolean, difficulty: number) {
+  constructor(public endless: boolean, difficulty: number, saved?: RunCheckpoint) {
     siteMap.reset();
     effects.reset();
     this.diff = data.DIFFS[difficulty] || data.DIFFS[1];
-    this.cells = siteMap.cells.map(cell => ({ ...cell, hp: 100, charge: null }));
     this.lockers = siteMap.lockers.map(locker => ({ ...locker, cd: 0 }));
+    if (saved) {
+      this.endless = saved.endless;
+      this.wave = saved.wave;
+      this.score = saved.score;
+      this.credits = saved.credits;
+      this.time = saved.time;
+      this.kills = saved.kills;
+      this.shots = saved.shots;
+      this.hits = saved.hits;
+      this.best = saved.best;
+      this.bonus = saved.bonus;
+      this.restored = saved.restored;
+      this.waveKills = saved.waveKills;
+      this.waveShots = saved.waveShots;
+      this.waveHits = saved.waveHits;
+      this.up = { ...saved.up };
+      this.inventory = { ...saved.inventory };
+      this.cells = siteMap.cells.map((cell, i) => ({ ...cell, hp: saved.cells[i] ?? 100, charge: null }));
+      for (const c of this.cells) {
+        if (c.hp > 0) continue;
+        siteMap.setDoor(c.index, false);
+        const a = saved.anomalies.find(entry => entry.cell === c.index);
+        this.anomalies.push(a ? {
+          kind: c.anomaly, cell: c, x: a.x, y: a.y, r: 15, angle: a.angle,
+          health: a.health, dormant: a.dormant, cd: a.cd, step: 0, hop: 0,
+        } : {
+          kind: c.anomaly, cell: c, x: c.x, y: c.y, r: 15, angle: -Math.PI / 2,
+          health: 560, dormant: 0, cd: 1.2, step: 0, hop: 0,
+        });
+      }
+      this.devices = saved.devices.map(d => ({
+        type: 'sentry', x: d.x, y: d.y, angle: d.angle, life: d.life, duration: d.duration, cd: 0,
+      }));
+      this.def = data.buildWave(this.wave, this.endless);
+      this.player = {
+        x: saved.player.x, y: saved.player.y, r: 13, angle: saved.player.angle, aim: saved.player.angle,
+        hp: core.clamp(saved.player.hp, 1, this.healthLimit),
+        armor: core.clamp(saved.player.armor, 0, this.armorLimit),
+        weapon: saved.player.weapon, kick: 0, bloom: 0,
+        arms: data.WEAPONS.map((w, i) => {
+          const sa = saved.player.arms[i];
+          const limit = this.reserveLimit(i);
+          return {
+            owned: sa?.owned ?? (i < 2),
+            mag: sa ? core.clamp(sa.mag, 0, w.mag) : w.mag,
+            reserve: !Number.isFinite(w.reserve) ? Infinity : sa ? core.clamp(sa.reserve < 0 ? limit : sa.reserve, 0, limit) : w.reserve,
+            cd: 0,
+            reload: 0,
+          };
+        }),
+        dash: 0, dashTime: 0, dashAngle: 0, invulnerable: 0, cola: saved.player.cola,
+        step: 0, flash: 0, hit: 0, warned: saved.player.warned,
+      };
+      this.phase = 'armory';
+      return;
+    }
+    this.cells = siteMap.cells.map(cell => ({ ...cell, hp: 100, charge: null }));
     this.up = { dmg: 0, reload: 0, hp: 0, armor: 0, dash: 0, ammo: 0 };
     this.inventory = { frag: 3, scp500: 1, scp018: 0, scp207: 0, sentry: 0 };
     this.player = {
@@ -92,6 +149,62 @@ export class Operation {
       dash: 0, dashTime: 0, dashAngle: 0, invulnerable: 0, cola: 0, step: 0, flash: 0, hit: 0,
     };
     this.nextWave();
+  }
+
+  toCheckpoint(): RunCheckpoint {
+    return {
+      version: 1,
+      endless: this.endless,
+      difficulty: this.diff.id,
+      wave: this.wave,
+      score: Math.floor(this.score),
+      credits: Math.floor(this.credits),
+      time: Math.round(this.time * 100) / 100,
+      kills: this.kills,
+      shots: this.shots,
+      hits: this.hits,
+      best: this.best,
+      bonus: Math.floor(this.bonus),
+      restored: Math.round(this.restored * 100) / 100,
+      waveKills: this.waveKills,
+      waveShots: this.waveShots,
+      waveHits: this.waveHits,
+      up: { ...this.up },
+      inventory: { ...this.inventory },
+      player: {
+        x: Math.round(this.player.x * 10) / 10,
+        y: Math.round(this.player.y * 10) / 10,
+        angle: Math.round(this.player.angle * 1000) / 1000,
+        hp: Math.round(this.player.hp * 100) / 100,
+        armor: Math.round(this.player.armor * 100) / 100,
+        weapon: this.player.weapon,
+        cola: Math.round(this.player.cola * 100) / 100,
+        warned: !!this.player.warned,
+        arms: this.player.arms.map(arm => ({
+          owned: arm.owned,
+          mag: Math.round(arm.mag * 100) / 100,
+          reserve: Number.isFinite(arm.reserve) ? Math.floor(arm.reserve) : -1,
+        })),
+      },
+      cells: this.cells.map(c => Math.floor(c.hp)),
+      anomalies: this.anomalies.map(a => ({
+        cell: a.cell.index,
+        x: Math.round(a.x * 10) / 10,
+        y: Math.round(a.y * 10) / 10,
+        angle: Math.round(a.angle * 1000) / 1000,
+        health: Math.round(a.health * 10) / 10,
+        dormant: Math.round(a.dormant * 100) / 100,
+        cd: Math.round(a.cd * 100) / 100,
+      })),
+      devices: this.devices.filter((d): d is Extract<Device, { type: 'sentry' }> => d.type === 'sentry').map(d => ({
+        x: Math.round(d.x * 10) / 10,
+        y: Math.round(d.y * 10) / 10,
+        angle: Math.round(d.angle * 1000) / 1000,
+        life: Math.round(d.life * 100) / 100,
+        duration: d.duration,
+      })),
+      updatedAt: Date.now(),
+    };
   }
 
   get healthLimit() { return 100 + 20 * this.up.hp; }
