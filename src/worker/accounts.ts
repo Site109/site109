@@ -73,7 +73,7 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
       body.set(value, length);
       length += value.length;
     }
-    const input: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body.subarray(0, length)));
+    const input: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(body.subarray(0, length)));
     return input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : null;
   } catch {
     return null;
