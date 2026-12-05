@@ -69,6 +69,33 @@
         <button type="button" class="secondary" id="resume-run" hidden></button>
       </div>
       <div class="launch-guide">
+        <div id="update-guide" class="guide-card" hidden>
+          <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12a8 8 0 10-2.3 5.65M20 4v5h-5"/>
+          </svg>
+          <div class="guide-body">
+            <strong data-i18n="pwa_update_title"></strong>
+            <span id="update-guide-hint" data-i18n="pwa_update_hint"></span>
+          </div>
+          <button type="button" class="flat guide-note" id="update-guide-changelog" data-i18n="menu_changelog"></button>
+          <button type="button" class="secondary guide-action" id="update-guide-apply" data-i18n="pwa_update_now"></button>
+          <button type="button" class="guide-dismiss" id="update-dismiss" aria-label="Dismiss">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </div>
+        <div id="updated-guide" class="guide-card" hidden>
+          <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 13l4 4L19 7"/>
+          </svg>
+          <div class="guide-body">
+            <strong id="updated-title"></strong>
+            <span data-i18n="pwa_updated_sub"></span>
+          </div>
+          <button type="button" class="secondary guide-action" id="updated-changelog" data-i18n="pwa_view_notes"></button>
+          <button type="button" class="guide-dismiss" id="updated-dismiss" aria-label="Dismiss">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </div>
         <div id="account-guide" class="guide-card" hidden>
           <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="9.5" cy="7.5" r="3.5"/>
@@ -137,6 +164,7 @@
         <button type="button" class="flat" id="manual-open" data-i18n="menu_manual"></button>
         <button type="button" class="flat" id="leaderboard-open" data-i18n="menu_leaderboard" hidden></button>
         <button type="button" class="flat" id="settings-open" data-i18n="menu_settings"></button>
+        <button type="button" class="flat" id="changelog-open" data-i18n="menu_changelog"></button>
         <button type="button" class="flat" id="credits-open" data-i18n="menu_credits"></button>
         <button type="button" class="flat" id="update-game" data-i18n="pwa_update" hidden></button>
       </nav>
@@ -359,7 +387,9 @@
             <span class="pwa-title" data-i18n="pwa_section"></span>
             <span id="offline-status" class="status-pill" role="status" data-i18n="pwa_preparing"></span>
           </div>
+          <p id="pwa-version" class="pwa-version"></p>
           <p id="settings-pwa-note" class="pwa-note" hidden></p>
+          <p id="settings-pwa-feedback" class="pwa-subnote" role="status" hidden></p>
           <div id="ios-install" class="pwa-ios-box" hidden>
             <div class="install-steps">
               <span class="step-chip">
@@ -376,10 +406,22 @@
           </div>
           <div id="settings-pwa-actions" class="pwa-actions" hidden>
             <button type="button" class="secondary" id="settings-install" data-i18n="pwa_install_btn" hidden></button>
-            <button type="button" class="secondary" id="settings-update" data-i18n="pwa_update" hidden></button>
+            <button type="button" class="secondary" id="settings-update" data-i18n="pwa_update_now" hidden></button>
+            <button type="button" class="secondary" id="settings-check-update" data-i18n="pwa_check_update"></button>
+            <button type="button" class="flat" id="settings-changelog" data-i18n="menu_changelog"></button>
           </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section id="changelog" class="screen overlay ui-layer" aria-labelledby="changelog-title" hidden>
+    <div class="sheet">
+      <header class="sheet-header">
+        <div><p class="eyebrow" id="changelog-current"></p><h2 id="changelog-title" data-i18n="menu_changelog"></h2></div>
+        <button type="button" class="flat" data-close="changelog" data-i18n="close"></button>
+      </header>
+      <div id="changelog-list" class="changelog-list"></div>
     </div>
   </section>
 

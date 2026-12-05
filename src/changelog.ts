@@ -1,0 +1,59 @@
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  title: { en: string; zh: string };
+  items: { en: readonly string[]; zh: readonly string[] };
+}
+
+export const CHANGELOG: readonly ChangelogEntry[] = [
+  {
+    version: '0.2.0',
+    date: '2026-12-05',
+    title: {
+      en: 'Accounts, Cloud Saves, Southern Loop & Resource Updates',
+      zh: '账户云存档、排行榜、南线重构与资源更新体系',
+    },
+    items: {
+      en: [
+        'Upgraded asset update flow with active checks, download status, update guide card, and build metadata',
+        'Added in-game release notes viewer and active build version readout',
+        'Added accounts with wave checkpoint cloud saves, cross-device settings sync, and global leaderboards',
+        'Added dismissible launch registration reminder for unauthenticated players',
+        'Expanded the southern service loop with inner containment airlocks and pinch-free tactical cover',
+        'Doubled Site-109 map scale with reworked floor finishes, wall occlusion, props, and lighting',
+        'Improved Coalition squad coordination AI, combat hit feedback, and menu surveillance camera tour',
+        'Added PWA offline caching, dark tactical app icons, and mobile install and rotation guides',
+      ],
+      zh: [
+        '完善游戏资源更新流程 支持主动检查更新 下载状态提示 主页更新提醒卡片与版本校验',
+        '新增游戏内更新日志面板与当前版本及构建修订号展示',
+        '新增账户体系 支持波次断点云存档 跨设备设置同步与分模式难度排行榜',
+        '新增未登录用户启动注册引导卡片 支持手动关闭',
+        '重构南线服务环路 打通收容间内侧维修气闸通道并消除全南线 1 格窄道卡位',
+        '地图规模翻倍并重制地面材质 墙体遮蔽 设施道具与动态照明系统',
+        '升级 GOC 小队协同战术 AI 命中与击杀准星反馈及主菜单巡航镜头',
+        '新增 PWA 离线安装缓存 深色战术图标与移动端横屏及安装引导',
+      ],
+    },
+  },
+  {
+    version: '0.1.0',
+    date: '2026-11-28',
+    title: {
+      en: 'Initial Vite & Strict TypeScript Release',
+      zh: '初始版本发布',
+    },
+    items: {
+      en: [
+        'Rebuilt game runtime in strict TypeScript with 10-wave Operation and Endless protocol',
+        'Procedural Canvas 2D art and Web Audio sound synthesis for desktop, gamepad, and touch',
+        'Added offline static archive release workflow',
+      ],
+      zh: [
+        '基于严格 TypeScript 重构游戏运行时 支持十波标准行动与无尽协议模式',
+        '内置程序化 Canvas 2D 美术与 Web Audio 音效 适配键鼠 手柄与触屏双摇杆',
+        '支持打包离线静态资源包与本地 HTTP/HTTPS 运行',
+      ],
+    },
+  },
+];

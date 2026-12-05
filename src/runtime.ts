@@ -25,7 +25,7 @@ export function startGame(canvas: HTMLCanvasElement, radar: HTMLCanvasElement) {
     map.loadArtwork(signal);
     const renderer = createRenderer(canvas, radar, session, controls, signal);
     const ui = mountUi(session, controls, renderer, signal);
-    startPwa(session, signal);
+    startPwa(session, signal, ui.openChangelog);
 
     let previous = 0;
     const frame = (now: number) => {

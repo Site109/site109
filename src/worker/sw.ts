@@ -1,4 +1,5 @@
 // Filled from the production build so each release preloads its own complete asset set.
+declare const __SITE109_VERSION__: string;
 declare const __SITE109_REVISION__: string;
 declare const __SITE109_ASSETS__: readonly string[];
 // The browser registers this script as a service worker. TypeScript's self covers all worker kinds.
@@ -32,7 +33,11 @@ worker.addEventListener('activate', event => {
 });
 
 worker.addEventListener('message', event => {
-  if (event.data === 'APPLY_UPDATE') event.waitUntil(worker.skipWaiting());
+  if (event.data === 'APPLY_UPDATE') {
+    event.waitUntil(worker.skipWaiting());
+  } else if (event.data === 'GET_META') {
+    event.ports[0]?.postMessage({ version: __SITE109_VERSION__, revision: __SITE109_REVISION__ });
+  }
 });
 
 async function serve(url: string, request: Request): Promise<Response> {

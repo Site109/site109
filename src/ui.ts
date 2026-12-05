@@ -2,6 +2,7 @@ import { mountAccount } from './account';
 import { sanitizeCheckpoint } from './account-contract';
 import type { RunCheckpoint } from './account-contract';
 import { audio } from './audio';
+import { CHANGELOG } from './changelog';
 import * as core from './core';
 import type { Language } from './core';
 import * as data from './data';
@@ -46,6 +47,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   };
   let run: Operation | null = null;
   let selectedEndless = false, settingsFrom: 'menu' | 'pause' = 'menu', leaderboardFrom: 'menu' | 'report' = 'menu';
+  let changelogFrom: 'menu' | 'settings' = 'menu';
   let manualTab: ManualTab = 'controls', category: ShopCategory = 'weapons';
   let checkpoint: RunCheckpoint | null = sanitizeCheckpoint(core.store.get('checkpoint', null));
   const record: Record<string, number> = {};
@@ -85,9 +87,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const from = session.state;
     session.state = state;
     document.body.classList.toggle('playing', state === 'play');
-    const menuBackground = ['brief', 'manual', 'settings', 'credits', 'account', 'leaderboard'].includes(state)
+    const menuBackground = ['brief', 'manual', 'settings', 'credits', 'account', 'leaderboard', 'changelog'].includes(state)
       && !(state === 'settings' && settingsFrom === 'pause')
-      && !(state === 'leaderboard' && leaderboardFrom === 'report');
+      && !(state === 'leaderboard' && leaderboardFrom === 'report')
+      && !(state === 'changelog' && changelogFrom === 'settings' && settingsFrom === 'pause');
     const active = state === 'play' ? null : $(state);
     for (const screen of screens) {
       screen.hidden = screen !== active && !(screen.id === 'menu' && menuBackground);
@@ -116,7 +119,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function refresh() {
     translations.applyI18n();
     const dismissLabel = t('dismiss');
-    for (const id of ['account-guide-dismiss', 'landscape-dismiss', 'install-dismiss', 'hud-rotate-dismiss']) {
+    for (const id of ['account-guide-dismiss', 'update-dismiss', 'updated-dismiss', 'landscape-dismiss', 'install-dismiss', 'hud-rotate-dismiss']) {
       $(id).setAttribute('aria-label', dismissLabel);
     }
     text('language', core.settings.lang === 'zh' ? 'English' : '简体中文');
@@ -139,6 +142,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       text('brief-objective', t(selectedEndless ? 'brief_o1e' : 'brief_o1'));
     }
     if (session.state === 'manual') drawManual();
+    if (session.state === 'changelog') drawChangelog();
     if (session.state === 'armory') drawArmory();
     if (session.state === 'report') drawReport();
     if (session.state === 'leaderboard') leaderboard.draw();
@@ -241,6 +245,25 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       cards.append(article);
     }
     content.append(cards);
+  }
+
+  function drawChangelog() {
+    const lang = core.settings.lang === 'zh' ? 'zh' : 'en';
+    const currentVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.2.0';
+    text('changelog-current', t('cl_current', { v: currentVersion }));
+    $('changelog-list').replaceChildren(...CHANGELOG.map((entry, idx) => {
+      const card = node('article', null, 'changelog-entry');
+      if (idx === 0) card.dataset.latest = 'true';
+      const head = node('div', null, 'changelog-head');
+      const ver = node('strong', 'v' + entry.version);
+      if (idx === 0) ver.append(node('span', t('cl_latest'), 'changelog-tag'));
+      head.append(ver, node('span', entry.date));
+      const title = node('p', entry.title[lang], 'changelog-title');
+      const list = node('ul');
+      for (const item of entry.items[lang]) list.append(node('li', item));
+      card.append(head, title, list);
+      return card;
+    }));
   }
 
   function stats(id: string, values: readonly (readonly [string, number | string])[]) {
@@ -561,6 +584,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     leaderboard.load();
   });
   on('settings-open', () => { settingsFrom = 'menu'; show('settings', 'master'); });
+  on('changelog-open', () => { changelogFrom = 'menu'; show('changelog'); });
   on('credits-open', () => show('credits'));
   on('pause-open', () => show('pause', 'resume'));
   on('resume', () => show('play'));
@@ -587,11 +611,12 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function closeOverlay(id: Screen) {
     if (id === 'settings' && settingsFrom === 'pause') show('pause', 'pause-settings');
     else if (id === 'leaderboard' && leaderboardFrom === 'report') show('report', 'report-leaderboard');
+    else if (id === 'changelog' && changelogFrom === 'settings') show('settings', 'settings-changelog');
     else show('menu', id === 'brief' ? 'begin' : id + '-open');
   }
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.close;
-    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard') closeOverlay(id);
+    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog') closeOverlay(id);
   }, { signal }));
   document.querySelectorAll<HTMLInputElement>('input[name=difficulty]').forEach(input => input.addEventListener('change', () => {
     core.settings.difficulty = Number(input.value);
@@ -636,7 +661,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const state = session.state;
     if (state === 'play') show('pause', 'resume');
     else if (state === 'pause') show('play');
-    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard') closeOverlay(state);
+    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog') closeOverlay(state);
   }
 
   // Inputs handle their own arrow keys and still allow Escape to close the current screen.
@@ -707,5 +732,12 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
 
   show('menu');
-  return { update, get run() { return run; } };
+  return {
+    update,
+    openChangelog: () => {
+      changelogFrom = session.state === 'settings' ? 'settings' : 'menu';
+      show('changelog');
+    },
+    get run() { return run; },
+  };
 }

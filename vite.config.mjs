@@ -13,41 +13,49 @@ async function listFiles(root, directory = '') {
   return files.flat();
 }
 
-function offlineBuild() {
+function offlineBuild(version) {
   return {
     name: 'site109-offline',
     apply: 'build',
     async writeBundle({ dir }) {
       if (this.environment.name !== 'client') return;
       const source = await readFile(new URL('./src/worker/sw.ts', import.meta.url), 'utf8');
-      const paths = (await listFiles(dir)).filter(path => path !== 'sw.js').sort();
+      const paths = (await listFiles(dir)).filter(path => path !== 'sw.js' && path !== 'version.json').sort();
       const revision = createHash('sha256').update(source);
       for (const path of paths) {
         const bytes = await readFile(resolve(dir, path));
         revision.update(JSON.stringify(path)).update(createHash('sha256').update(bytes).digest());
       }
+      const rev = revision.digest('hex').slice(0, 16);
 
       const worker = ts.transpileModule(source, {
         compilerOptions: {
           target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None, alwaysStrict: true,
         },
       }).outputText
-        .replace('__SITE109_REVISION__', JSON.stringify(revision.digest('hex').slice(0, 16)))
+        .replace('__SITE109_VERSION__', JSON.stringify(version))
+        .replace('__SITE109_REVISION__', JSON.stringify(rev))
         .replace('__SITE109_ASSETS__', JSON.stringify(paths));
-      await writeFile(resolve(dir, 'sw.js'), worker);
+      await Promise.all([
+        writeFile(resolve(dir, 'sw.js'), worker),
+        writeFile(resolve(dir, 'version.json'), JSON.stringify({ version, revision: rev })),
+      ]);
     },
   };
 }
 
 export default defineConfig(async () => {
+  const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'));
+  const version = typeof pkg.version === 'string' ? pkg.version : '0.0.0';
   const hosted = process.env.SITE109_CLOUDFLARE === '1';
-  const plugins = [offlineBuild()];
+  const plugins = [offlineBuild(version)];
   if (hosted) {
     const { cloudflare } = await import('@cloudflare/vite-plugin');
     plugins.push(cloudflare());
   }
   return {
     base: './',
+    define: { __APP_VERSION__: JSON.stringify(version) },
     build: { target: 'es2020', modulePreload: false },
     plugins,
   };

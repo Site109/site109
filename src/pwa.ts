@@ -2,7 +2,12 @@ import * as core from './core';
 import * as translations from './i18n';
 import type { RuntimeSession } from './session';
 
-export function startPwa(session: RuntimeSession, signal: AbortSignal) {
+interface SwMeta {
+  version: string;
+  revision: string;
+}
+
+export function startPwa(session: RuntimeSession, signal: AbortSignal, openChangelog?: () => void) {
   if (import.meta.env.DEV || !window.isSecureContext || !/^https?:$/.test(location.protocol) || !('serviceWorker' in navigator)) return;
 
   const install = document.querySelector<HTMLButtonElement>('#install-game');
@@ -12,30 +17,69 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal) {
   const installSteps = document.getElementById('install-steps');
   const installDismiss = document.getElementById('install-dismiss');
   const update = document.querySelector<HTMLButtonElement>('#update-game');
+  const updateGuide = document.getElementById('update-guide');
+  const updateGuideApply = document.querySelector<HTMLButtonElement>('#update-guide-apply');
+  const updateGuideChangelog = document.querySelector<HTMLButtonElement>('#update-guide-changelog');
+  const updateDismiss = document.getElementById('update-dismiss');
+  const updatedGuide = document.getElementById('updated-guide');
+  const updatedTitle = document.getElementById('updated-title');
+  const updatedChangelog = document.querySelector<HTMLButtonElement>('#updated-changelog');
+  const updatedDismiss = document.getElementById('updated-dismiss');
   const iosHint = document.getElementById('ios-install');
   const status = document.getElementById('offline-status');
   const settings = document.querySelector<HTMLElement>('.pwa-settings');
+  const pwaVersion = document.getElementById('pwa-version');
   const settingsNote = document.getElementById('settings-pwa-note');
+  const settingsFeedback = document.getElementById('settings-pwa-feedback');
   const settingsActions = document.getElementById('settings-pwa-actions');
   const settingsInstall = document.querySelector<HTMLButtonElement>('#settings-install');
   const settingsUpdate = document.querySelector<HTMLButtonElement>('#settings-update');
-  if (!install || !installGuide || !installTitle || !installHint || !installSteps || !installDismiss ||
-    !update || !iosHint || !status || !settings || !settingsNote || !settingsActions || !settingsInstall || !settingsUpdate) return;
+  const settingsCheckUpdate = document.querySelector<HTMLButtonElement>('#settings-check-update');
+  const settingsChangelog = document.querySelector<HTMLButtonElement>('#settings-changelog');
+  if (
+    !install || !installGuide || !installTitle || !installHint || !installSteps || !installDismiss ||
+    !update || !updateGuide || !updateGuideApply || !updateGuideChangelog || !updateDismiss ||
+    !updatedGuide || !updatedTitle || !updatedChangelog || !updatedDismiss ||
+    !iosHint || !status || !settings || !pwaVersion || !settingsNote || !settingsFeedback ||
+    !settingsActions || !settingsInstall || !settingsUpdate || !settingsCheckUpdate || !settingsChangelog
+  ) return;
+
   const standalone = window.matchMedia('(display-mode: standalone)');
   const coarse = window.matchMedia('(any-pointer: coarse)');
+  const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
   let installPrompt: BeforeInstallPromptEvent | null = null;
   let installed = false;
   let menuDismissed = core.store.get('installDismissed', false) === true;
+  let updateDismissed = false;
   let registration: ServiceWorkerRegistration | undefined;
+  let watchedInstalling: ServiceWorker | null = null;
   let applyingUpdate = false;
+  let checkingUpdate = false;
+  let lastCheckAt = 0;
+  let activeMeta: SwMeta | null = null;
+  let feedbackKey: string | null = null;
 
   const setText = (el: HTMLElement, key: string) => {
     el.dataset.i18n = key;
     el.textContent = translations.t(key);
   };
 
+  const setFeedback = (key?: string) => {
+    feedbackKey = key ?? null;
+    settingsFeedback.hidden = !key;
+    if (key) setText(settingsFeedback, key);
+    else { delete settingsFeedback.dataset.i18n; settingsFeedback.textContent = ''; }
+  };
+
+  const renderVersion = () => {
+    const ver = activeMeta?.version || appVersion;
+    const rev = activeMeta?.revision ? ' · #' + activeMeta.revision.slice(0, 7) : '';
+    pwaVersion.textContent = `${translations.t('pwa_version_label')} v${ver}${rev}`;
+    if (!updatedGuide.hidden) updatedTitle.textContent = translations.t('pwa_updated_title', { v: ver });
+  };
+
   const syncSettingsActions = () => {
-    settingsActions.hidden = settingsInstall.hidden && settingsUpdate.hidden;
+    settingsActions.hidden = settingsInstall.hidden && settingsUpdate.hidden && settingsCheckUpdate.hidden && settingsChangelog.hidden;
   };
 
   const showInstallOptions = () => {
@@ -88,25 +132,123 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal) {
     showInstallOptions();
   }, { signal });
 
-  const showOfflineStatus = (key: 'pwa_ready' | 'pwa_preparing' | 'pwa_unavailable') => {
+  const showOfflineStatus = (key: 'pwa_ready' | 'pwa_preparing' | 'pwa_updating' | 'pwa_update_ready' | 'pwa_unavailable', state: 'ready' | 'preparing' | 'unavailable') => {
     setText(status, key);
-    status.dataset.state = key === 'pwa_ready' ? 'ready' : key === 'pwa_preparing' ? 'preparing' : 'unavailable';
+    status.dataset.state = state;
+  };
+
+  const queryMeta = (worker: ServiceWorker): Promise<SwMeta | null> => new Promise(resolve => {
+    const channel = new MessageChannel();
+    const timer = window.setTimeout(() => resolve(null), 1000);
+    channel.port1.onmessage = event => {
+      window.clearTimeout(timer);
+      const data = event.data as Partial<SwMeta> | null;
+      resolve(data && typeof data.version === 'string' && typeof data.revision === 'string'
+        ? { version: data.version, revision: data.revision }
+        : null);
+    };
+    try {
+      worker.postMessage('GET_META', [channel.port2]);
+    } catch {
+      window.clearTimeout(timer);
+      resolve(null);
+    }
+  });
+
+  const refreshActiveMeta = async () => {
+    const worker = registration?.active;
+    if (!worker) return;
+    const meta = await queryMeta(worker);
+    if (signal.aborted || !meta) return;
+    activeMeta = meta;
+    const prevRev = core.store.get('swRevision', '');
+    let justUpdated = false;
+    try {
+      justUpdated = sessionStorage.getItem('s109_updated') === '1';
+      if (justUpdated) sessionStorage.removeItem('s109_updated');
+    } catch { /* sessionStorage unavailable */ }
+    if (justUpdated || (typeof prevRev === 'string' && prevRev !== '' && prevRev !== meta.revision)) {
+      updatedTitle.textContent = translations.t('pwa_updated_title', { v: meta.version || appVersion });
+      updatedGuide.hidden = false;
+    }
+    core.store.set('swRevision', meta.revision);
+    renderVersion();
   };
 
   const syncRegistration = () => {
     if (!registration) return;
     const updateReady = !!(registration.waiting && registration.active);
+    const downloading = !!(registration.installing && registration.active);
     update.hidden = !updateReady;
+    updateGuide.hidden = !updateReady || updateDismissed;
+    if (updateReady) updatedGuide.hidden = true;
     settingsUpdate.hidden = !updateReady;
+    settingsCheckUpdate.hidden = updateReady;
+    settingsCheckUpdate.disabled = checkingUpdate || downloading;
+    setText(settingsCheckUpdate, checkingUpdate ? 'pwa_checking' : 'pwa_check_update');
     syncSettingsActions();
-    if (registration.active) showOfflineStatus('pwa_ready');
-    else if (registration.installing || registration.waiting) showOfflineStatus('pwa_preparing');
-    else showOfflineStatus('pwa_unavailable');
+
+    if (updateReady) {
+      setFeedback();
+      showOfflineStatus('pwa_update_ready', 'preparing');
+    } else if (downloading) {
+      setFeedback();
+      showOfflineStatus('pwa_updating', 'preparing');
+    } else if (registration.active) {
+      showOfflineStatus('pwa_ready', 'ready');
+    } else if (registration.installing || registration.waiting) {
+      showOfflineStatus('pwa_preparing', 'preparing');
+    } else {
+      showOfflineStatus('pwa_unavailable', 'unavailable');
+    }
   };
 
   const watchWorker = () => {
-    registration?.installing?.addEventListener('statechange', syncRegistration, { signal });
+    const installing = registration?.installing ?? null;
+    if (installing && installing !== watchedInstalling) {
+      watchedInstalling = installing;
+      installing.addEventListener('statechange', () => {
+        if (signal.aborted) return;
+        if (installing.state === 'redundant' && registration?.active) setFeedback('pwa_update_failed');
+        syncRegistration();
+      }, { signal });
+    }
     syncRegistration();
+    void refreshActiveMeta();
+  };
+
+  const checkForUpdates = async (manual: boolean) => {
+    if (!registration || checkingUpdate) return;
+    const now = Date.now();
+    if (!manual && now - lastCheckAt < 180_000) return;
+    if (!navigator.onLine) {
+      if (manual) setFeedback('pwa_check_offline');
+      return;
+    }
+    checkingUpdate = true;
+    lastCheckAt = now;
+    if (manual) setFeedback();
+    syncRegistration();
+    try {
+      await registration.update();
+      if (!signal.aborted && !registration.installing && !registration.waiting && activeMeta) {
+        const res = await fetch(new URL('./version.json', document.baseURI), { signal, cache: 'no-store' }).catch(() => null);
+        if (res?.ok) {
+          const remote = await res.json().catch(() => null) as Partial<SwMeta> | null;
+          if (remote?.revision && remote.revision !== activeMeta.revision && !registration.installing && !registration.waiting) {
+            await registration.update();
+          }
+        }
+      }
+      if (!signal.aborted && manual && !registration.installing && !registration.waiting) {
+        setFeedback('pwa_up_to_date');
+      }
+    } catch {
+      if (!signal.aborted && manual) setFeedback('pwa_update_failed');
+    } finally {
+      checkingUpdate = false;
+      if (!signal.aborted) syncRegistration();
+    }
   };
 
   const safeToReload = () => session.state === 'menu' || (session.state === 'settings' && document.getElementById('hud')?.hidden !== false);
@@ -115,25 +257,64 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal) {
     applyingUpdate = true;
     update.disabled = true;
     settingsUpdate.disabled = true;
+    updateGuideApply.disabled = true;
+    try { sessionStorage.setItem('s109_updated', '1'); } catch { /* sessionStorage unavailable */ }
     registration.waiting.postMessage('APPLY_UPDATE');
   };
 
   update.addEventListener('click', triggerUpdate, { signal });
   settingsUpdate.addEventListener('click', triggerUpdate, { signal });
+  updateGuideApply.addEventListener('click', triggerUpdate, { signal });
+  updateDismiss.addEventListener('click', () => {
+    updateDismissed = true;
+    syncRegistration();
+  }, { signal });
+  updatedDismiss.addEventListener('click', () => {
+    updatedGuide.hidden = true;
+  }, { signal });
+  updateGuideChangelog.addEventListener('click', () => { openChangelog?.(); }, { signal });
+  updatedChangelog.addEventListener('click', () => {
+    updatedGuide.hidden = true;
+    openChangelog?.();
+  }, { signal });
+  settingsCheckUpdate.addEventListener('click', () => { void checkForUpdates(true); }, { signal });
+  settingsChangelog.addEventListener('click', () => { openChangelog?.(); }, { signal });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && session.state === 'menu') void checkForUpdates(false);
+  }, { signal });
+  window.addEventListener('online', () => { void checkForUpdates(false); }, { signal });
+
+  const onLangChange = () => {
+    renderVersion();
+    if (feedbackKey) setFeedback(feedbackKey);
+  };
+  document.getElementById('language')?.addEventListener('click', onLangChange, { signal });
+  document.getElementById('set-language')?.addEventListener('change', onLangChange, { signal });
+
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (applyingUpdate && safeToReload()) location.reload();
+    if (applyingUpdate && safeToReload()) { location.reload(); return; }
     applyingUpdate = false;
     update.disabled = false;
     settingsUpdate.disabled = false;
-    if (registration) syncRegistration();
+    updateGuideApply.disabled = false;
+    if (registration) watchWorker();
   }, { signal });
 
   settings.hidden = false;
+  renderVersion();
   showInstallOptions();
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
     if (signal.aborted) return;
     registration = reg;
+    lastCheckAt = Date.now();
     registration.addEventListener('updatefound', watchWorker, { signal });
     watchWorker();
-  }).catch(() => { if (!signal.aborted) showOfflineStatus('pwa_unavailable'); });
+  }).catch(() => {
+    if (!signal.aborted) {
+      settingsCheckUpdate.hidden = true;
+      syncSettingsActions();
+      showOfflineStatus('pwa_unavailable', 'unavailable');
+    }
+  });
 }

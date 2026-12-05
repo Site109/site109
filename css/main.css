@@ -353,6 +353,18 @@ h1 strong { color: var(--hot); font-weight: 900; margin-top: .12em; }
 .lb-table tr[data-self="true"] td:first-child { box-shadow: inset 3px 0 var(--accent); }
 .report-rank { margin-top: .25rem; font: .8rem var(--mono); color: var(--accent); }
 #resume-run { box-shadow: inset 3px 0 var(--accent); }
+.guide-note { min-height: 2.15rem; padding: .36rem .6rem; font-size: .78rem; color: var(--soft); }
+.pwa-version { color: var(--muted); font: .74rem var(--mono); }
+.changelog-list { display: grid; gap: .75rem; margin-top: .4rem; }
+.changelog-entry { padding: .85rem .95rem; background: var(--subtle); border-radius: 3px; }
+.changelog-entry[data-latest="true"] { box-shadow: inset 3px 0 var(--accent); }
+.changelog-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.changelog-head strong { color: var(--paper); font: 700 .98rem var(--mono); }
+.changelog-head span { color: var(--muted); font: .74rem var(--mono); }
+.changelog-tag { padding: .12rem .42rem; border-radius: 2px; background: #e9a23b24; color: var(--accent); font: 700 .68rem var(--mono); margin-left: .4rem; }
+.changelog-title { margin: .35rem 0 .45rem; color: var(--paper); font-size: .92rem; font-weight: 600; }
+.changelog-entry ul { margin: 0; padding-left: 1.15rem; color: var(--soft); font-size: .86rem; line-height: 1.5; }
+.changelog-entry li + li { margin-top: .22rem; }
 .feed-label {
   position: absolute;
   right: var(--gutter);

@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Site-109 Lockdown are documented in this file.
+
+## [0.2.0] - 2026-12-05
+
+### Added
+- **Resource Update Flow & Release Notes**:
+  - Active Service Worker update checks on visibility/online resume and manual check button in Settings.
+  - Download/installing/ready/failure states, main menu update guide card, and uncached `version.json` build metadata.
+  - In-game Release Notes (`#changelog`) viewer accessible from the main menu, Settings, and update prompts.
+- **Accounts, Cloud Saves & Leaderboards**:
+  - Username and password authentication backed by Cloudflare Workers + D1 (`account_users`, `account_sessions`).
+  - Cloud sync for personal bests, settings, and between-wave Armory checkpoints (`account_saves`) with main menu resume support.
+  - Mode and difficulty filtered global leaderboards (`leaderboard_entries`) with post-run rank submission.
+  - Dismissible launch registration guide card for unauthenticated visitors.
+- **Map & AI**:
+  - Doubled Site-109 map scale with reworked floor finishes, wall occlusion, procedural props, and baked lighting.
+  - Added southern service loop (Pump Station, Decontamination Hall, Transfer Dock), inner containment airlocks between Cells A/B and B/C, and pinch-free tactical cover.
+  - Improved Coalition squad coordination AI, hit/kill markers, and menu surveillance tour.
+- **PWA & Platform**:
+  - Offline precaching Service Worker, dark tactical app icons, mobile landscape and install guides, and `site109.click` deployment.
+
+## [0.1.0] - 2026-11-28
+
+### Added
+- Strict TypeScript runtime and Vite bundling with 10-wave Operation and Endless protocol modes.
+- Procedural Canvas 2D visuals and Web Audio synthesis with keyboard/mouse, gamepad, and dual-stick touch controls.
+- Automated static game ZIP GitHub Release workflow.
