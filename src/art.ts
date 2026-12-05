@@ -8,7 +8,7 @@ import type { Ally, Enemy, Player, Turret } from './simulation';
 interface GunSprite { len: number; w: number; mag?: number; glow?: string }
 interface HumanSprite extends CollisionBody { angle: number; step: number; hit?: number; kick?: number; ward?: number; elite?: boolean; flash?: number; flinchX?: number; flinchY?: number }
 export interface AnomalySprite extends CollisionBody {
-  kind: AnomalyId; cell: MapCell; angle: number; step?: number; dormant?: number; watched?: boolean; health?: number; recontain?: number;
+  kind: AnomalyId; cell: MapCell; angle: number; step?: number; dormant?: number; watched?: boolean; health?: number; maxHealth?: number; recontain?: number;
 }
 
 export const art = (() => {

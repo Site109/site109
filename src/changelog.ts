@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.5.2',
+    date: '2026-12-05',
+    title: {
+      en: 'Anomaly Buffs and Breach ROE Fix',
+      zh: '大幅强化收容异常并修正突破后友军交火目标',
+    },
+    items: {
+      en: [
+        'Substantially increased breached anomaly health pools with Collective Ops scaling SCP-173 stone armor and full health restoration on wake',
+        'Upgraded SCP-173 leap velocity and snap cooldown SCP-049 speed plus periodic Pestilence Surge infection and SCP-106 corrosion teleport ambush',
+        'Fixed MTF allies continuing to engage GOC units during active containment breaches so allies cease firing on GOC until breached anomalies are recontained',
+      ],
+      zh: [
+        '大幅提升三类收容异常基础生命与集体作战倍率 强化 SCP-173 花岗岩抗性并修复苏醒后满血恢复',
+        '强化 SCP-173 高速闪扑与处决频率 SCP-049 移速与定期疫病爆发感染 以及 SCP-106 跨墙腐蚀潜行突袭能力',
+        '修复异常突破后友军仍与 GOC 交火的问题 现突破期间友军将停止攻击 GOC 专注压制与现场重新收容异常',
+      ],
+    },
+  },
+  {
     version: '0.5.1',
     date: '2026-12-05',
     title: {

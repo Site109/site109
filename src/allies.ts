@@ -254,8 +254,9 @@ export class AllySystem {
   }
 
   private collectTargets(): (Enemy | Anomaly)[] {
+    const breached = this.run.anomalies.length > 0;
     return [
-      ...this.run.enemies.filter(e => !e.dead && e.grace <= 0),
+      ...this.run.enemies.filter(e => !e.dead && e.grace <= 0 && (!breached || e.type === 'zombie')),
       ...this.run.anomalies.filter(a => !(a.dormant > 0)),
     ];
   }
@@ -296,7 +297,8 @@ export class AllySystem {
   private stepMarksmanLock(a: Ally, dt: number): boolean {
     if (a.lock <= 0) return false;
     const t = a.lockTarget;
-    const valid = t && !('dead' in t && t.dead) && !('dormant' in t && t.dormant > 0) && clear(a, t);
+    const blockedGoc = this.run.anomalies.length > 0 && t && 'type' in t && t.type !== 'zombie';
+    const valid = t && !blockedGoc && !('dead' in t && t.dead) && !('dormant' in t && t.dormant > 0) && clear(a, t);
     if (!valid) {
       a.lock = 0;
       a.lockTarget = null;
@@ -466,7 +468,7 @@ export class AllySystem {
     } else if (combat) {
       const advancePoint = this.pickAdvanceTarget(a, targets, visibleContacts);
       if (advancePoint) a.ai.contact = { x: advancePoint.x, y: advancePoint.y, at: now };
-      else if (a.ai.contact && now - a.ai.contact.at > 4) a.ai.contact = null;
+      else if (a.ai.contact && (this.run.anomalies.length > 0 || now - a.ai.contact.at > 4)) a.ai.contact = null;
     } else {
       a.ai.contact = null;
     }
@@ -578,7 +580,7 @@ export class AllySystem {
         else if (t.type === 'marksman') score += 110;
         score += (1 - t.hp / t.max) * 170;
       } else {
-        score += 180;
+        score += 340;
       }
       const near = core.dist(t.x, t.y, player.x, player.y);
       if (near < 200) score += 200 - near;
@@ -605,7 +607,7 @@ export class AllySystem {
         else if (t.boss) priority += 100;
         if (a.type === 'vanguard' && this.run.squadOrder !== 'assault' && core.dist(t.x, t.y, player.x, player.y) < 190) priority += 160;
       } else {
-        priority += 140;
+        priority += 320;
       }
       if (priority > bestScore) { bestScore = priority; best = t; }
     }
@@ -618,7 +620,7 @@ export class AllySystem {
     let best: Point | null = null;
     let bestDist = Infinity;
     for (const t of targets) {
-      let d = core.dist(a.x, a.y, t.x, t.y) - ('type' in t && t.type === 'sapper' ? 180 : 0);
+      let d = core.dist(a.x, a.y, t.x, t.y) - (!('type' in t) ? 300 : t.type === 'sapper' ? 180 : 0);
       if (beacon) {
         const db = core.dist(beacon.x, beacon.y, t.x, t.y);
         if (db < 360) d -= 260;

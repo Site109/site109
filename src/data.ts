@@ -67,6 +67,16 @@ export type ShopEntry = { id: string; cat: ShopCategory } & (
 export type AnomalyId = 'scp173' | 'scp049' | 'scp106';
 export interface CellDefinition { scp: string; anomaly: AnomalyId }
 
+const ANOMALY_BASE_HP: Record<AnomalyId, number> = {
+  scp173: 2600,
+  scp049: 2200,
+  scp106: 2400,
+};
+
+export function anomalyMaxHealth(kind: AnomalyId, collective: boolean): number {
+  return Math.round(ANOMALY_BASE_HP[kind] * (collective ? 1.85 : 1));
+}
+
 export const DIFFS: Difficulty[] = [
   { id: 'safe', hp: 0.8, dmg: 0.6, count: 0.85, reward: 1.2, charge: 40, score: 0.75, fuse: 18, fireRecovery: 1.08 },
   { id: 'euclid', hp: 1, dmg: 1, count: 1, reward: 1, charge: 50, score: 1, fuse: 15, fireRecovery: 1 },

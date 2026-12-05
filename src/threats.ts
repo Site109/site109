@@ -345,10 +345,13 @@ export class ThreatSystem {
   updateAnomaly(a: Anomaly, dt: number): void {
     const p = this.run.player;
     a.cd -= dt;
+    a.powerCd = Math.max(0, (a.powerCd ?? 0) - dt);
     if (a.dormant > 0) {
       a.dormant -= dt;
       if (a.dormant <= 0) {
+        a.health = a.maxHealth;
         a.recontain = 0;
+        a.powerCd = 1.6;
         if (a.kind === 'scp106') {
           // resurface near the operative from a corrosion pool
           const spot = siteMap.randomFloorNear(p.x, p.y, 160, 260) || { x: a.x, y: a.y };
@@ -365,41 +368,93 @@ export class ThreatSystem {
     if (this.run.phase !== 'combat') return;
     const alive = p.hp > 0;
     const preyList: (Enemy | Player | Ally)[] = [
-      ...this.run.enemies.filter(e => !e.dead && !e.boss && e.type !== 'pylon' && e.type !== 'zombie' && e.type !== 'drone'),
+      ...this.run.enemies.filter(e => !e.dead && e.type !== 'pylon' && e.type !== 'zombie' && e.type !== 'drone'),
       ...this.run.allies.filter(u => !u.dead),
     ];
     const prey = preyList
       .reduce<Enemy | Player | Ally | null>((nearest, e) => !nearest || core.dist2(a.x, a.y, e.x, e.y) < core.dist2(a.x, a.y, nearest.x, nearest.y) ? e : nearest, alive ? p : null);
     if (!prey) return;
+
+    const raiseZombie = (zx: number, zy: number) => {
+      const activeZombies = this.run.enemies.filter(e => !e.dead && e.type === 'zombie' && e.from === a.cell.index).length;
+      if (activeZombies < 12) {
+        this.spawn('zombie', { x: zx, y: zy }, { from: a.cell.index, grace: 0.65, elite: this.run.collective || core.chance(0.45) });
+      }
+    };
+
+    if (a.kind === 'scp049' && a.powerCd <= 0 && core.dist2(a.x, a.y, prey.x, prey.y) <= 220 ** 2) {
+      a.powerCd = 5.2;
+      this.run.fx(a.x, a.y, { type: 'ring', radius: 220, color: '#6effb3', duration: 0.65, bright: true });
+      effects.light(a.x, a.y, 210, '#6effb3', 0.45, 0.9);
+      audio.play('zombie', a);
+      for (const e of this.run.enemies) {
+        if (e.dead || e.type === 'zombie' || e.type === 'pylon' || core.dist2(a.x, a.y, e.x, e.y) > 220 ** 2) continue;
+        this.run.combat.strike(e, e.boss ? 110 : 65, a.x, a.y, true);
+        if (e.dead && !e.boss) raiseZombie(e.x, e.y);
+      }
+      for (const u of this.run.allies) {
+        if (u.dead || core.dist2(a.x, a.y, u.x, u.y) > 195 ** 2) continue;
+        this.run.alliesSystem.strikeAlly(u, 24, a.x, a.y, true);
+        if (u.dead) raiseZombie(u.x, u.y);
+      }
+      if (alive && core.dist2(a.x, a.y, p.x, p.y) <= 195 ** 2) {
+        this.run.damage(24, a.x, a.y);
+      }
+    }
+
     let watched = alive && core.dist(a.x, a.y, p.x, p.y) < 620 &&
       Math.abs(core.angDiff(p.angle, Math.atan2(a.y - p.y, a.x - p.x))) < 0.55 && siteMap.trace(p.x, p.y, a.x, a.y) === 1;
     if (!watched && a.kind === 'scp173') {
       watched = this.run.allies.some(u =>
         !u.dead &&
-        core.dist(a.x, a.y, u.x, u.y) < 560 &&
-        Math.abs(core.angDiff(u.angle, Math.atan2(a.y - u.y, a.x - u.x))) < 0.62 &&
+        core.dist(a.x, a.y, u.x, u.y) < 360 &&
+        Math.abs(core.angDiff(u.angle, Math.atan2(a.y - u.y, a.x - u.x))) < 0.38 &&
         siteMap.trace(u.x, u.y, a.x, a.y) === 1,
       );
     }
     a.watched = watched;
     if (a.kind === 'scp173' && watched) { a.hop = 0; return; }
-    const reach = core.dist(a.x, a.y, prey.x, prey.y) <= a.r + prey.r + 7 && siteMap.trace(a.x, a.y, prey.x, prey.y) === 1;
+    const distToPrey = core.dist(a.x, a.y, prey.x, prey.y);
+    const extraReach = a.kind === 'scp173' ? 8 : a.kind === 'scp049' ? 12 : 10;
+    const reach = distToPrey <= a.r + prey.r + extraReach && siteMap.trace(a.x, a.y, prey.x, prey.y) === 1;
     if (!reach) {
       if (a.kind === 'scp173' && (a.hop -= dt) > 0) return;
+      if (a.kind === 'scp106' && distToPrey > 260 && a.powerCd <= 0) {
+        a.powerCd = 5.5;
+        effects.corrosion(a.x, a.y, 44);
+        this.run.fx(a.x, a.y, { type: 'ring', radius: 68, color: '#6b4d38', duration: 0.45 });
+        const exit = siteMap.randomFloorNear(prey.x, prey.y, 55, 115) || { x: prey.x, y: prey.y };
+        a.x = exit.x; a.y = exit.y;
+        effects.corrosion(a.x, a.y, 52);
+        this.run.fx(a.x, a.y, { type: 'ring', radius: 95, color: '#c38bff', duration: 0.55, bright: true });
+        audio.play('growl', a);
+        for (const e of this.run.enemies) {
+          if (!e.dead && e.type !== 'pylon' && e.type !== 'zombie' && core.dist2(a.x, a.y, e.x, e.y) <= 95 ** 2) {
+            this.run.combat.strike(e, 68, a.x, a.y, true);
+          }
+        }
+        for (const u of this.run.allies) {
+          if (!u.dead && core.dist2(a.x, a.y, u.x, u.y) <= 95 ** 2) {
+            this.run.alliesSystem.strikeAlly(u, 28, a.x, a.y, true);
+          }
+        }
+        if (alive && core.dist2(a.x, a.y, p.x, p.y) <= 95 ** 2) this.run.damage(22, a.x, a.y);
+        return;
+      }
       const phase = a.kind === 'scp106';
       const waypoint = phase ? prey : siteMap.waypoint(a, prey.x, prey.y);
       if (!waypoint) return;
       a.angle = Math.atan2(waypoint.y - a.y, waypoint.x - a.x);
       const remaining = core.dist(a.x, a.y, waypoint.x, waypoint.y);
       if (a.kind === 'scp173') {
-        a.hop = 0.12;
-        const step = Math.min(remaining, 46);
+        a.hop = 0.075;
+        const step = Math.min(remaining, 74);
         siteMap.move(a, Math.cos(a.angle) * step, Math.sin(a.angle) * step);
         effects.dust(a.x, a.y, 1, '#8f8676');
         audio.play('scrape', { x: a.x, y: a.y, vol: 0.7 });
         return;
       }
-      const speed = { scp049: 99, scp106: 80 }[a.kind];
+      const speed = a.kind === 'scp049' ? (distToPrey < 240 ? 172 : 142) : 122;
       const step = Math.min(remaining, speed * dt);
       siteMap.move(a, Math.cos(a.angle) * step, Math.sin(a.angle) * step, phase);
       a.step += dt * 5;
@@ -409,25 +464,31 @@ export class ThreatSystem {
     if (a.cd > 0) return;
     a.angle = Math.atan2(prey.y - a.y, prey.x - a.x);
     if (a.kind === 'scp106') {
-      a.cd = 0.86;
-      if (prey === p) this.run.damage(40, a.x, a.y);
-      else if ('maxArmor' in prey) this.run.alliesSystem.strikeAlly(prey, 45, a.x, a.y, true);
-      else if ('type' in prey) this.run.combat.strike(prey, 88, a.x, a.y, true);
-      effects.corrosion(prey.x, prey.y, 26);
+      a.cd = 0.56;
+      if (prey === p) this.run.damage(46, a.x, a.y);
+      else if ('maxArmor' in prey) this.run.alliesSystem.strikeAlly(prey, 65, a.x, a.y, true);
+      else if ('type' in prey) this.run.combat.strike(prey, this.run.collective ? 210 : 165, a.x, a.y, true);
+      effects.corrosion(prey.x, prey.y, 32);
       audio.play('growl', a);
     } else {
-      a.cd = a.kind === 'scp173' ? 1.6 : 1.1;
+      a.cd = a.kind === 'scp173' ? 0.58 : 0.48;
       if (prey === p) {
-        this.run.damage(a.kind === 'scp173' ? 72 : 45, a.x, a.y);
+        this.run.damage(a.kind === 'scp173' ? 76 : 52, a.x, a.y);
         const k = Math.atan2(p.y - a.y, p.x - a.x);
         siteMap.move(p, Math.cos(k) * 30, Math.sin(k) * 30);
       } else if ('maxArmor' in prey) {
-        this.run.alliesSystem.killAlly(prey, Math.atan2(prey.y - a.y, prey.x - a.x));
-        if (a.kind === 'scp049') this.spawn('zombie', { x: prey.x, y: prey.y }, { from: a.cell.index, grace: 1.6 });
+        this.run.alliesSystem.strikeAlly(prey, a.kind === 'scp173' ? 155 : 125, a.x, a.y, true);
+        if (a.kind === 'scp049' && prey.dead) raiseZombie(prey.x, prey.y);
       } else if ('type' in prey) {
-        this.run.combat.kill(prey, Math.atan2(prey.y - a.y, prey.x - a.x));
-        if (a.kind === 'scp049') this.spawn('zombie', { x: prey.x, y: prey.y }, { from: a.cell.index, grace: 1.6 });
+        const hitAngle = Math.atan2(prey.y - a.y, prey.x - a.x);
+        if (prey.boss) {
+          this.run.combat.strike(prey, a.kind === 'scp173' ? 280 : 240, a.x, a.y, true);
+        } else {
+          this.run.combat.kill(prey, hitAngle);
+          if (a.kind === 'scp049') raiseZombie(prey.x, prey.y);
+        }
       }
+      if (a.kind === 'scp173') this.run.fx(a.x, a.y, { type: 'ring', radius: 90, color: '#d4c9b2', duration: 0.28 });
       audio.play(a.kind === 'scp173' ? 'snap' : 'zombie', a);
     }
   }

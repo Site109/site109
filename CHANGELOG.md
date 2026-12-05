@@ -2,6 +2,17 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.5.2] - 2026-12-05
+
+### Changed & Fixed
+- **Substantial Anomaly Buffs (`src/data.ts`, `src/combat.ts`, `src/threats.ts`)**:
+  - Scaled anomaly health to `2600` (SCP-173) / `2200` (SCP-049) / `2400` (SCP-106) in Solo and `1.85x` (`4070–4810` HP) in Collective Ops via `anomalyMaxHealth`, restoring full scaled health on wake and upgrading `src/render.ts` anomaly HP bars to use dynamic `maxHealth`.
+  - **SCP-173**: Strengthened non-piercing stone armor (`0.42x`), tightened ally gaze lock (`360 px`, `0.38 rad`), faster leaps (`74 px` every `0.075s`), and faster lethal snaps (`0.58s` CD, kinetic shockwave, can strike Boss units).
+  - **SCP-049**: Boosted pursuit speed (`142–172`), touch rate (`0.48s`), elite zombie conversion (`up to 12` active per cell), and added periodic `5.2s` Pestilence Surge (`220 px` necrotic blast infecting felled GOC/allies).
+  - **SCP-106**: Boosted wall-phasing speed (`122`), heavy piercing corrosion damage (`165–210` vs GOC), and added `5.5s` Corrosion Phase Ambush teleporting beside distant targets with a `95 px` splash.
+- **Breach Rules of Engagement Fix (`src/allies.ts`)**: When any breached anomaly is present on site (`anomalies.length > 0`), MTF Nu-7 allies immediately cease targeting/locking onto GOC forces (allowing GOC to clash with anomalies uninterrupted) and focus exclusively on suppressing/recontaining breached anomalies (and handling `049` zombies) until every anomaly is sealed.
+- **Anti-Cheat Headroom (`src/anticheat.ts`)**: Expanded `maxZombies` to accommodate SCP-049 Pestilence infections on fallen allies cleanly.
+
 ## [0.5.1] - 2026-12-05
 
 ### Changed

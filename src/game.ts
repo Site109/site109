@@ -186,12 +186,13 @@ export class Operation {
       if (c.hp > 0) continue;
       siteMap.setDoor(c.index, false);
       const a = saved.anomalies.find(entry => entry.cell === c.index);
+      const maxHealth = data.anomalyMaxHealth(c.anomaly, this.collective);
       this.anomalies.push(a ? {
         kind: c.anomaly, cell: c, x: a.x, y: a.y, r: 15, angle: a.angle,
-        health: a.health, dormant: a.dormant, cd: a.cd, step: 0, hop: 0,
+        health: Math.max(1, a.health), maxHealth, dormant: a.dormant, cd: a.cd, step: 0, hop: 0, powerCd: 2.2,
       } : {
         kind: c.anomaly, cell: c, x: c.x, y: c.y, r: 15, angle: -Math.PI / 2,
-        health: 560, dormant: 0, cd: 1.2, step: 0, hop: 0,
+        health: maxHealth, maxHealth, dormant: 0, cd: 0.7, step: 0, hop: 0, powerCd: 2.2,
       });
     }
     this.devices = saved.devices.map(d => ({
@@ -1036,8 +1037,9 @@ export class Operation {
     this.radio('c_site', 'com_' + cell.scp);
     if (this.intact === 1) this.radio('c_o5', 'com_lost2');
     siteMap.setDoor(cell.index, false);
+    const maxHealth = data.anomalyMaxHealth(cell.anomaly, this.collective);
     this.anomalies.push({ kind: cell.anomaly, cell, x: cell.x, y: cell.y, r: 15, angle: -Math.PI / 2,
-      health: 560, dormant: 0, cd: 1.2, step: 0, hop: 0, recontain: 0 });
+      health: maxHealth, maxHealth, dormant: 0, cd: 0.7, step: 0, hop: 0, powerCd: 2.2, recontain: 0 });
     const dy = cell.doorRow * siteMap.tile + 16;
     effects.debris(cell.x, dy, 26, '#3d4550', 420);
     effects.dust(cell.x, dy, 14, '#6d7278');

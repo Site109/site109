@@ -447,10 +447,11 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         }
         continue;
       }
-      if (a.health !== undefined && a.health < 560) {
-        const w = 34;
+      const maxHp = a.maxHealth || 560;
+      if (a.health !== undefined && a.health < maxHp) {
+        const w = 36;
         ctx.fillStyle = 'rgba(8,10,12,0.78)'; ctx.fillRect(a.x - w / 2, a.y - a.r - 14, w, 4);
-        ctx.fillStyle = '#c38bff'; ctx.fillRect(a.x - w / 2, a.y - a.r - 14, w * Math.max(0, a.health / 560), 4);
+        ctx.fillStyle = '#c38bff'; ctx.fillRect(a.x - w / 2, a.y - a.r - 14, w * Math.max(0, a.health / maxHp), 4);
       }
       if (a.kind !== 'scp173' || !s.player) continue;
       ctx.strokeStyle = a.watched ? 'rgba(242,239,228,0.55)' : `rgba(255,70,50,${0.4 + Math.sin(time * 14) * 0.25})`;

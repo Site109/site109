@@ -110,7 +110,7 @@ export function computeWaveBounds(
     reinforceReward += hunterCount * 40;
   }
 
-  const maxZombies = allowZombies ? nonBossCount + reinforceCount + airdropUnitCount + hunterCount : 0;
+  const maxZombies = allowZombies ? nonBossCount + reinforceCount + airdropUnitCount + hunterCount + (collective ? 20 : 6) : 0;
   const maxWaveKills = baseUnitCount + reinforceCount + airdropUnitCount + hunterCount + maxZombies;
   const maxWaveScore =
     Math.ceil((baseScore + reinforceScore + maxZombies * data.ENEMY.zombie.score) * diff.score * 1.4 * 4.0) +

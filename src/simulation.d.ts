@@ -62,9 +62,9 @@ export interface Charge extends Point { fuse: number; max: number; progress: num
 export interface ContainmentCell extends MapCell { hp: number; charge: Charge | null }
 export interface Locker extends Point { cd: number }
 export interface Anomaly extends CollisionBody {
-  kind: AnomalyId; cell: ContainmentCell; angle: number; health: number; dormant: number;
+  kind: AnomalyId; cell: ContainmentCell; angle: number; health: number; maxHealth: number; dormant: number;
   cd: number; step: number; hop: number; watched?: boolean;
-  recontain?: number; allyRecontaining?: boolean;
+  powerCd?: number; recontain?: number; allyRecontaining?: boolean;
 }
 export interface Enemy extends CollisionBody {
   type: EnemyType; angle: number; hp: number; max: number; speed: number; cd: number; grace: number;

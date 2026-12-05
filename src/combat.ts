@@ -53,7 +53,7 @@ export class CombatSystem {
     const hy = opts?.hy ?? (e.y + Math.sin(angle + Math.PI) * e.r * 0.85);
     if ('kind' in e) {
       if (e.dormant > 0) return false;
-      const armorMul = e.kind === 'scp173' && !piercing ? 0.65 : 1;
+      const armorMul = e.kind === 'scp173' && !piercing ? 0.42 : 1;
       const dealt = damage * armorMul;
       e.health -= dealt;
       const impactCol = e.kind === 'scp173' ? '#d4c9b2' : e.kind === 'scp049' ? '#708468' : '#88677b';
@@ -68,9 +68,9 @@ export class CombatSystem {
         audio.play('hitmarker', { ui: true, p: 0 });
       }
       if (e.health <= 0) {
-        const hunterBonus = opts?.byEnemy ? 20 : 15;
-        e.dormant = e.kind === 'scp173' ? hunterBonus + 2 : e.kind === 'scp049' ? hunterBonus : 14;
-        e.health = e.kind === 'scp173' ? 600 : 560;
+        const hunterBonus = opts?.byEnemy ? 20 : 16;
+        e.dormant = e.kind === 'scp173' ? hunterBonus + 2 : e.kind === 'scp049' ? hunterBonus : 15;
+        e.health = e.maxHealth;
         e.recontain = 0;
         if (e.kind === 'scp106') effects.corrosion(e.x, e.y, 40);
         else effects.debris(e.x, e.y, 12, impactCol, 240);
