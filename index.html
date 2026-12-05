@@ -69,6 +69,20 @@
         <button type="button" class="secondary" id="resume-run" hidden></button>
       </div>
       <div class="launch-guide">
+        <div id="account-guide" class="guide-card" hidden>
+          <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="9.5" cy="7.5" r="3.5"/>
+            <path d="M3.5 19.5a6 6 0 0112 0M18.5 8v5M16 10.5h5"/>
+          </svg>
+          <div class="guide-body">
+            <strong data-i18n="account_guide_title"></strong>
+            <span data-i18n="account_guide_sub"></span>
+          </div>
+          <button type="button" class="secondary guide-action" id="account-guide-open" data-i18n="account_guide_btn"></button>
+          <button type="button" class="guide-dismiss" id="account-guide-dismiss" aria-label="Dismiss">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </div>
         <div id="landscape-guide" class="guide-card landscape-hint">
           <svg class="guide-icon rotate-svg" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="7" y="3" width="10" height="18" rx="2"/>

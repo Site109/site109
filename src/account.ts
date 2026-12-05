@@ -67,12 +67,16 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
   const saveEmpty = element('cloud-save-empty');
   const saveActions = element('cloud-save-actions');
   const recordsGrid = element('cloud-records');
+  const guide = element('account-guide');
+  const guideOpen = element<HTMLButtonElement>('account-guide-open');
+  const guideDismiss = element<HTMLButtonElement>('account-guide-dismiss');
 
   const accountEndpoint = new URL('./api/account', document.baseURI);
   const saveEndpoint = new URL('./api/save', document.baseURI);
 
   let name: string | null = null;
   let apiOnline = false;
+  let guideDismissed = false;
   let mode: 'register' | 'login' = 'register';
   let pending = false;
   let syncState: SyncState = 'idle';
@@ -153,6 +157,7 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
   function render(): void {
     form.hidden = name !== null;
     profile.hidden = !form.hidden;
+    guide.hidden = !apiOnline || name !== null || guideDismissed;
     sheet.classList.toggle('compact', name === null);
     element('account-name').textContent = name ?? '';
     if (name !== null) {
@@ -365,6 +370,19 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     message();
     renderProfile();
     host.open(name ? 'account-logout' : 'account-username');
+  }, { signal });
+
+  guideOpen.addEventListener('click', () => {
+    mode = 'register';
+    password.value = confirm.value = '';
+    message();
+    render();
+    host.open('account-username');
+  }, { signal });
+
+  guideDismiss.addEventListener('click', () => {
+    guideDismissed = true;
+    render();
   }, { signal });
 
   for (const button of [register, login]) {

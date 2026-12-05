@@ -116,7 +116,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function refresh() {
     translations.applyI18n();
     const dismissLabel = t('dismiss');
-    for (const id of ['landscape-dismiss', 'install-dismiss', 'hud-rotate-dismiss']) {
+    for (const id of ['account-guide-dismiss', 'landscape-dismiss', 'install-dismiss', 'hud-rotate-dismiss']) {
       $(id).setAttribute('aria-label', dismissLabel);
     }
     text('language', core.settings.lang === 'zh' ? 'English' : '简体中文');
