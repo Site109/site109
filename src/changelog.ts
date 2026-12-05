@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.2.1',
+    date: '2026-12-05',
+    title: {
+      en: 'Coalition Reinforcements & Versioning Workflow',
+      zh: '联盟远程增援协议与版本迭代规范',
+    },
+    items: {
+      en: [
+        'Added per-wave Coalition Remote Reinforcement Delivery Protocol with multi-lane drops and alerts',
+        'Established mandatory per-change SemVer bumping and synchronized changelog updates',
+      ],
+      zh: [
+        '新增波次随机触发的联盟远程增援投送协议 支持多入口敌军增援与战地广播预警',
+        '确立每次代码改动同步递增版本号与更新日志的开发规范',
+      ],
+    },
+  },
+  {
     version: '0.2.0',
     date: '2026-12-05',
     title: {
@@ -16,7 +34,6 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     items: {
       en: [
         'Upgraded asset update flow with active checks, download status, update guide card, and build metadata',
-        'Added per-wave Coalition Remote Reinforcement Delivery Protocol with multi-lane drops and alerts',
         'Added in-game release notes viewer and active build version readout',
         'Added accounts with wave checkpoint cloud saves, cross-device settings sync, and global leaderboards',
         'Added dismissible launch registration reminder for unauthenticated players',
@@ -27,7 +44,6 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       ],
       zh: [
         '完善游戏资源更新流程 支持主动检查更新 下载状态提示 主页更新提醒卡片与版本校验',
-        '新增波次随机触发的联盟远程增援投送协议 支持多入口敌军增援与战地广播预警',
         '新增游戏内更新日志面板与当前版本及构建修订号展示',
         '新增账户体系 支持波次断点云存档 跨设备设置同步与分模式难度排行榜',
         '新增未登录用户启动注册引导卡片 支持手动关闭',

@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.2.1] - 2026-12-05
+
+### Added
+- Per-wave Coalition Remote Reinforcement Delivery Protocol with multi-lane drops and alerts.
+- Mandatory per-change SemVer version bumping and synchronized changelog workflow in `CLAUDE.md`.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
@@ -18,7 +24,6 @@ All notable changes to Site-109 Lockdown are documented in this file.
   - Doubled Site-109 map scale with reworked floor finishes, wall occlusion, procedural props, and baked lighting.
   - Added southern service loop (Pump Station, Decontamination Hall, Transfer Dock), inner containment airlocks between Cells A/B and B/C, and pinch-free tactical cover.
   - Improved Coalition squad coordination AI, hit/kill markers, and menu surveillance tour.
-  - Added per-wave Coalition Remote Reinforcement Delivery Protocol for surprise mid-wave drops.
 - **PWA & Platform**:
   - Offline precaching Service Worker, dark tactical app icons, mobile landscape and install guides, and `site109.click` deployment.
 

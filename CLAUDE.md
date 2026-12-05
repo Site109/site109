@@ -9,15 +9,16 @@ Site-109 Lockdown: a browser top-down shooter (SCP Foundation vs Global Occult C
 Node 20.19+ or 22.12+. `npm ci` installs Vite and TypeScript.
 
 - `npm run dev`: Vite dev server with live reload. The service worker is disabled here (`import.meta.env.DEV` check in `src/pwa.ts`)
-- `npm run typecheck`: runs two passes, `tsconfig.json` (game, DOM lib, `src/*.ts`) and `tsconfig.worker.json` (`src/worker/sw.ts` only, WebWorker lib)
+- `npm run typecheck`: runs three passes, `tsconfig.json` (game, DOM lib, `src/*.ts`), `tsconfig.worker.json` (`src/worker/sw.ts`, WebWorker lib), and `tsconfig.accounts.json` (`src/worker/accounts.ts`, Workers types)
 - `npm run build`: typecheck, then `vite build` into `dist/`
 - `npm run preview`: serves `dist/` with PWA features, which is the only way to exercise offline and update flows
 
 `src/main.ts` only boots on `http:`/`https:`, so opening `index.html` from disk does nothing.
 
-## Release
+## Versioning & Release
 
-Pushing a tag `v<version>` runs `.github/workflows/release.yml`. The tag must equal `package.json` `version` or the job fails. It builds, zips `dist/` as `site109-<tag>.zip`, and creates a GitHub Release with `public/PLAY.md` as the notes. Every push to `main` runs `.github/workflows/cloudflare.yml`, which builds the Worker and game assets with `SITE109_CLOUDFLARE=1` and deploys the result with `cf deploy --prebuilt --mode production` at https://site109.click/. The `cloudflare-worker` GitHub Actions environment supplies the Cloudflare credentials and the password hashing secret. Apply account schema changes from `migrations/` to the D1 database before deploying code that uses them. The manual `.github/workflows/pages.yml` workflow publishes only `pages-redirect/` to the legacy GitHub Pages address, including a replacement Service Worker that retires cached copies of the old site. Deploying to Pages is always approved. Commits use the repo-local git identity (`lemonhub-io` noreply). There are no git hooks.
+- **Always bump version on code changes.** Every code modification (gameplay, UI, worker, assets, or build config) MUST increment `version` in `package.json` (and the matching top-level/root `version` fields in `package-lock.json`) before committing, and record the changes in both `src/changelog.ts` (bilingual `en` and `zh`, newest first) and `CHANGELOG.md`. Use SemVer (`PATCH` for fixes, balancing, and small additions; `MINOR` for major features or systems; `MAJOR` for milestone overhauls). Vite injects `package.json` `version` into `__APP_VERSION__`, `dist/version.json`, and `dist/sw.js`, so keeping it incremented ensures the in-game updater and release notes stay accurate.
+- Pushing a tag `v<version>` runs `.github/workflows/release.yml`. The tag must equal `package.json` `version` or the job fails. It builds, zips `dist/` as `site109-<tag>.zip`, and creates a GitHub Release with `public/PLAY.md` as the notes. Every push to `main` runs `.github/workflows/cloudflare.yml`, which builds the Worker and game assets with `SITE109_CLOUDFLARE=1` and deploys the result with `cf deploy --prebuilt --mode production` at https://site109.click/. The `cloudflare-worker` GitHub Actions environment supplies the Cloudflare credentials and the password hashing secret. Apply account schema changes from `migrations/` to the D1 database before deploying code that uses them. The manual `.github/workflows/pages.yml` workflow publishes only `pages-redirect/` to the legacy GitHub Pages address, including a replacement Service Worker that retires cached copies of the old site. Deploying to Pages is always approved. Commits use the repo-local git identity (`lemonhub-io` noreply). There are no git hooks.
 
 ## Architecture
 
@@ -33,7 +34,7 @@ Pushing a tag `v<version>` runs `.github/workflows/release.yml`. The tag must eq
 
 **i18n.** `src/i18n.ts` holds `STR.en` and `STR.zh`. `t(key, vars)` falls back to English, then to the raw key, and substitutes `{name}` placeholders. Static markup in `index.html` uses `data-i18n="key"` attributes, filled by `applyI18n()`. Newer keys are appended through `Object.assign` blocks at the bottom of the file. Every user-facing string needs both an `en` and a `zh` entry.
 
-**Service worker.** `src/worker/sw.ts` is not part of the Vite module graph. The `site109-offline` plugin in `vite.config.mjs` runs after the bundle is written. It hashes the worker source plus every file in `dist/`, transpiles the worker with `ts.transpileModule`, substitutes `__SITE109_REVISION__` (the hash) and `__SITE109_ASSETS__` (the full `dist/` file list), and writes `dist/sw.js`. The worker precaches exactly that list into a revision-named cache and deletes older caches on activate. `pwa.ts` handles registration, the install prompt and the `APPLY_UPDATE` message. `base: './'` keeps all URLs relative so the build works from a subdirectory.
+**Service worker.** `src/worker/sw.ts` is not part of the Vite module graph. The `site109-offline` plugin in `vite.config.mjs` runs after the bundle is written. It hashes the worker source plus every file in `dist/`, transpiles the worker with `ts.transpileModule`, substitutes `__SITE109_VERSION__`, `__SITE109_REVISION__` (the hash) and `__SITE109_ASSETS__` (the full `dist/` file list), writes `dist/sw.js` and an uncached `dist/version.json`. The worker precaches exactly that list into a revision-named cache and deletes older caches on activate. `pwa.ts` handles registration, update checks, the install prompt and the `APPLY_UPDATE`/`GET_META` messages. `base: './'` keeps all URLs relative so the build works from a subdirectory.
 
 ## License constraints
 
