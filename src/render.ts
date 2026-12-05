@@ -13,7 +13,7 @@ import { buildTour } from './tour';
 
 /* Layered renderer: floor, decals, actors, light buffer, additive glow, walls, overlays */
 type Scene = Pick<Operation, 'time' | 'alarm' | 'enemies' | 'projectiles' | 'effects' | 'devices' | 'drops' | 'lockers' | 'cells' | 'marks' | 'shake'>
-  & Partial<Pick<Operation, 'healthLimit' | 'hitMarker' | 'hitMarkerKind' | 'killMarker' | 'up'>>
+  & Partial<Pick<Operation, 'healthLimit' | 'hitMarker' | 'hitMarkerKind' | 'killMarker' | 'up' | 'allies'>>
   & { player: Player | null; anomalies: AnomalySprite[] };
 export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasElement, session: RuntimeSession, controls: InputState, signal: AbortSignal) {
   const ctx = core.canvasContext(canvas, { alpha: false });
@@ -159,6 +159,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const a of s.anomalies) A.anomaly(ctx, a, time);
     for (const d of s.devices || []) if (d.type === 'sentry') A.sentry(ctx, d, time);
     for (const e of s.enemies) if (e.type !== 'drone') A.enemy(ctx, e, time);
+    for (const a of s.allies || []) A.ally(ctx, a, time);
     const p = s.player;
     if (p && p.hp > 0) A.player(ctx, p, time);
     for (const d of s.devices || []) {
@@ -181,8 +182,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       const tail = b.kind === 'b12' ? 11 : b.kind === 'lmg' ? 22 : b.kind === 'k17' ? 19 : (b.len || 16);
       const back = Math.min(tail, b.traveled + 4);
       const bx = b.x - Math.cos(b.angle) * back, by = b.y - Math.sin(b.angle) * back;
-      const w = b.team === 'hostile' ? 2.4 : b.kind === 'lmg' ? 2.1 : b.kind === 'b12' ? 1.9 : 1.6;
-      line(ctx, bx, by, b.x, b.y, b.team === 'hostile' ? '#ffd2c2' : '#fff8e3', w);
+      const w = b.team === 'hostile' ? 2.4 : b.team === 'ally' ? 2.0 : b.kind === 'lmg' ? 2.1 : b.kind === 'b12' ? 1.9 : 1.6;
+      const col = b.team === 'hostile' ? '#ffd2c2' : b.team === 'ally' ? '#e8fff6' : '#fff8e3';
+      line(ctx, bx, by, b.x, b.y, col, w);
     }
   }
 
@@ -198,12 +200,28 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         const mult = b.kind === 'lmg' ? 1.9 : b.kind === 'k17' ? 1.75 : b.kind === 'b12' ? 1.25 : 1.5;
         const back = Math.min((b.len || 16) * mult, b.traveled + 4);
         ctx.globalAlpha = b.kind === 'lmg' ? 0.68 : 0.55;
-        const glowW = b.team === 'hostile' ? 5 : b.kind === 'lmg' ? 4.4 : b.kind === 'b12' ? 4.0 : 3.4;
+        const glowW = b.team === 'hostile' ? 5 : b.team === 'ally' ? 4.2 : b.kind === 'lmg' ? 4.4 : b.kind === 'b12' ? 4.0 : 3.4;
         line(ctx, b.x - Math.cos(b.angle) * back, b.y - Math.sin(b.angle) * back, b.x, b.y, b.color, glowW);
         ctx.globalAlpha = 1;
         if (b.team === 'hostile') F.drawGlow(ctx, b.x, b.y, 12, '#ff5a3c', 0.6);
+        else if (b.team === 'ally') F.drawGlow(ctx, b.x, b.y, 10, b.color, 0.48);
         else if (b.kind === 'lmg' || b.kind === 'b12') F.drawGlow(ctx, b.x, b.y, 8, b.color, 0.35);
       }
+    }
+    for (const a of s.allies || []) {
+      if (a.lock > 0) {
+        const len = 920;
+        const x2 = a.x + Math.cos(a.lockAngle) * len, y2 = a.y + Math.sin(a.lockAngle) * len;
+        const t = M.trace(a.x, a.y, x2, y2);
+        const ex = core.lerp(a.x, x2, t), ey = core.lerp(a.y, y2, t);
+        const hot = a.lock <= 0.1;
+        ctx.globalAlpha = hot ? 0.95 : 0.55;
+        line(ctx, a.x, a.y, ex, ey, '#ffd27a', hot ? 2.1 : 1.2);
+        ctx.globalAlpha = 1;
+        F.drawGlow(ctx, ex, ey, hot ? 14 : 9, '#ffd27a', 0.85);
+      }
+      if (a.type === 'medic') F.drawGlow(ctx, a.x, a.y, 26, '#5effa8', 0.35);
+      else if (a.type === 'vanguard') F.drawGlow(ctx, a.x + Math.cos(a.angle) * 14, a.y + Math.sin(a.angle) * 14, 24, '#7ee8ff', 0.3);
     }
     for (const e of s.enemies) {
       if (e.lock > 0) {
@@ -337,6 +355,22 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       if (p.cola > 0) F.drawGlow(lctx, p.x, p.y, 60, '#ff4a57', 0.3);
     }
     F.drawLights(lctx, bx0, by0, bx1, by1);
+    let allyCones = 0;
+    for (const a of s.allies || []) {
+      const inView = a.x >= bx0 - 220 && a.x <= bx1 + 220 && a.y >= by0 - 220 && a.y <= by1 + 220;
+      if (inView && allyCones < 8) {
+        allyCones++;
+        const fx = a.x + Math.cos(a.angle) * 10, fy = a.y + Math.sin(a.angle) * 10;
+        const R = 360;
+        const cone = M.visPoly(fx, fy, R, a.angle - 0.34, a.angle + 0.34, 24, true);
+        const g = lctx.createRadialGradient(fx, fy, 0, fx, fy, R);
+        g.addColorStop(0, 'rgba(180,255,236,0.72)'); g.addColorStop(0.5, 'rgba(150,238,220,0.34)'); g.addColorStop(1, 'rgba(150,238,220,0)');
+        lctx.globalAlpha = 0.42;
+        fillPoly(lctx, cone, g);
+        lctx.globalAlpha = 1;
+      }
+      F.drawGlow(lctx, a.x, a.y, 56, a.type === 'medic' ? '#5effa8' : a.type === 'vanguard' ? '#7ee8ff' : '#ffd27a', 0.42);
+    }
     for (const e of s.enemies) {
       if (e.type === 'drone') F.drawGlow(lctx, e.x, e.y, 46, e.armed > 0 ? '#ff3b2a' : '#5cc6ff', 0.5);
       else if (e.type === 'adept' || e.type === 'archon' || e.type === 'pylon') F.drawGlow(lctx, e.x, e.y, e.type === 'archon' ? 170 : 90, '#5ab8ff', 0.7);
@@ -346,6 +380,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const b of s.projectiles) {
       if (b.homing) F.drawGlow(lctx, b.x, b.y, b.blast ? 70 : 80, b.color, 0.75);
       else if (b.team === 'hostile') F.drawGlow(lctx, b.x, b.y, 40, '#ff6a4a', 0.5);
+      else if (b.team === 'ally') F.drawGlow(lctx, b.x, b.y, 34, b.color, 0.45);
     }
     for (const c of s.cells) {
       if (c.charge && Math.sin(time * 12) > 0) F.drawGlow(lctx, c.charge.x, c.charge.y, 110, '#ff3b2a', 0.8);
@@ -386,6 +421,21 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.setLineDash(a.watched ? [3, 5] : []);
       ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 9, 0, core.TAU); ctx.stroke();
       ctx.setLineDash([]);
+    }
+    for (const a of s.allies || []) {
+      const w = a.r * 2.1;
+      if (a.hp < a.max || a.armor < a.maxArmor) {
+        ctx.fillStyle = 'rgba(8,10,12,0.75)'; ctx.fillRect(a.x - w / 2, a.y - a.r - 12, w, 3.5);
+        ctx.fillStyle = '#5effa8'; ctx.fillRect(a.x - w / 2, a.y - a.r - 12, w * Math.max(0, a.hp / a.max), 3.5);
+        if (a.maxArmor > 0 && a.armor > 0) {
+          ctx.fillStyle = '#7ee8ff'; ctx.fillRect(a.x - w / 2, a.y - a.r - 15.5, w * Math.max(0, a.armor / a.maxArmor), 2);
+        }
+      }
+      if (a.ai.mode === 'defuse') {
+        ctx.strokeStyle = `rgba(126,224,160,${0.55 + Math.sin(time * 12) * 0.25})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 7, 0, core.TAU); ctx.stroke();
+      }
     }
     for (const e of s.enemies) {
       if (e.type === 'drone') { A.drone(ctx, e, time); }
@@ -557,6 +607,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const e of s.enemies) {
       mini.fillStyle = e.type === 'pylon' ? '#8ae6ff' : e.type === 'sapper' ? '#ffb070' : '#ff5a4a';
       mini.beginPath(); mini.arc(e.x, e.y, e.boss ? 46 : 26, 0, core.TAU); mini.fill();
+    }
+    for (const a of s.allies || []) {
+      mini.fillStyle = a.type === 'medic' ? '#5effa8' : a.type === 'vanguard' ? '#7ee8ff' : '#4ee4c2';
+      mini.save(); mini.translate(a.x, a.y); mini.rotate(a.angle);
+      mini.beginPath(); mini.moveTo(34, 0); mini.lineTo(-20, -22); mini.lineTo(-12, 0); mini.lineTo(-20, 22); mini.closePath(); mini.fill();
+      mini.restore();
     }
     for (const a of s.anomalies) { mini.fillStyle = '#c38bff'; mini.beginPath(); mini.arc(a.x, a.y, 34, 0, core.TAU); mini.fill(); }
     const p = s.player;

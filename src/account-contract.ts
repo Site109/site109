@@ -4,16 +4,31 @@ export type AccountError = 'invalid_request' | 'invalid_username' | 'invalid_pas
   'cheat_detected' | 'account_suspended' | 'run_expired';
 export type AccountResponse = { username: string | null; suspended?: boolean; flags?: number } | { error: AccountError };
 
-export type GameMode = 'operation' | 'endless';
+export type GameMode = 'operation' | 'endless' | 'collective' | 'collective_endless';
 export type DifficultyKey = 'safe' | 'euclid' | 'keter';
 export type RunOutcome = 'win' | 'kia' | 'lost';
 
-export const GAME_MODES: readonly GameMode[] = ['operation', 'endless'];
+export const GAME_MODES: readonly GameMode[] = ['operation', 'endless', 'collective', 'collective_endless'];
 export const DIFFICULTY_KEYS: readonly DifficultyKey[] = ['safe', 'euclid', 'keter'];
 export const RECORD_KEYS: readonly string[] = [
   'operation_safe', 'operation_euclid', 'operation_keter',
   'endless_safe', 'endless_euclid', 'endless_keter',
+  'collective_safe', 'collective_euclid', 'collective_keter',
+  'collective_endless_safe', 'collective_endless_euclid', 'collective_endless_keter',
 ];
+
+export function isCollectiveMode(mode: GameMode): boolean {
+  return mode === 'collective' || mode === 'collective_endless';
+}
+
+export function isEndlessMode(mode: GameMode): boolean {
+  return mode === 'endless' || mode === 'collective_endless';
+}
+
+export function toGameMode(endless: boolean, collective: boolean): GameMode {
+  if (collective) return endless ? 'collective_endless' : 'collective';
+  return endless ? 'endless' : 'operation';
+}
 
 export type CloudRecords = Record<string, number>;
 
@@ -58,6 +73,7 @@ export interface RunCheckpoint {
   runId?: string;
   sig?: string;
   endless: boolean;
+  collective?: boolean;
   difficulty: DifficultyKey;
   wave: number;
   score: number;
@@ -263,7 +279,7 @@ export function validPassword(value: string): boolean {
 }
 
 export function isGameMode(value: unknown): value is GameMode {
-  return value === 'operation' || value === 'endless';
+  return value === 'operation' || value === 'endless' || value === 'collective' || value === 'collective_endless';
 }
 
 export function isDifficultyKey(value: unknown): value is DifficultyKey {
@@ -436,6 +452,7 @@ export function sanitizeCheckpoint(raw: unknown): RunCheckpoint | null {
     runId: typeof input.runId === 'string' && /^[a-zA-Z0-9_-]{8,64}$/.test(input.runId) ? input.runId : undefined,
     sig: typeof input.sig === 'string' && /^[a-f0-9]{64}$/.test(input.sig) ? input.sig : undefined,
     endless: input.endless,
+    collective: Boolean(input.collective),
     difficulty: input.difficulty,
     wave,
     score,
@@ -463,7 +480,7 @@ export function sanitizeCheckpoint(raw: unknown): RunCheckpoint | null {
 export function sanitizeLeaderboardSubmission(raw: unknown): LeaderboardSubmission | null {
   const input = asRecord(raw);
   if (!input || !isGameMode(input.mode) || !isDifficultyKey(input.difficulty) || !isRunOutcome(input.outcome)) return null;
-  const maxWave = input.mode === 'operation' ? 10 : 9999;
+  const maxWave = input.mode === 'operation' || input.mode === 'collective' ? 10 : 9999;
   const wave = asInt(input.wave, 1, maxWave);
   const score = asInt(input.score, 0, 100_000_000);
   const kills = asInt(input.kills, 0, 1_000_000);

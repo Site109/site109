@@ -40,6 +40,7 @@ export function computeWaveBounds(
   diffId: DifficultyKey,
   reinforced: boolean,
   allowZombies: boolean,
+  collective = false,
 ): WaveBounds {
   const diff = data.DIFFS.find(d => d.id === diffId) ?? data.DIFFS[1];
   let baseUnitCount = 0;
@@ -51,7 +52,7 @@ export function computeWaveBounds(
   if (wave <= data.WAVES.length) {
     const def = data.WAVES[wave - 1];
     for (const [type, rawCount] of Object.entries(def.units) as [EnemyType, number][]) {
-      const count = Math.max(1, Math.round(rawCount * diff.count));
+      const count = data.waveUnitCount(rawCount, diff.count, collective);
       const enemy = data.ENEMY[type];
       baseUnitCount += count;
       nonBossCount += count;
@@ -67,7 +68,7 @@ export function computeWaveBounds(
     }
   } else {
     const k = wave - data.WAVES.length;
-    const budget = 40 + k * 6;
+    const budget = (40 + k * 6) * (collective ? data.COLLECTIVE_ENEMY_MUL : 1);
     const bossType = wave % 5 === 0 ? ((wave / 5) % 2 === 1 ? 'exo' : 'archon') : null;
     const bossDef = bossType ? data.ENEMY[bossType] : null;
     nonBossCount = Math.ceil(budget / 0.6) + 1;
@@ -82,7 +83,7 @@ export function computeWaveBounds(
   let reinforceScore = 0;
   let reinforceReward = 0;
   if (reinforced) {
-    reinforceCount = data.reinforcementCount(wave, diff.count);
+    reinforceCount = data.reinforcementCount(wave, diff.count, collective);
     const maxUnitScore = wave <= 1 ? 150 : wave === 2 ? 220 : 320;
     const maxUnitReward = wave <= 1 ? 18 : wave === 2 ? 26 : 40;
     reinforceScore = reinforceCount * maxUnitScore;
@@ -105,9 +106,11 @@ export function computeWaveBounds(
 
   const minClearUnits = wave <= data.WAVES.length
     ? baseUnitCount
-    : Math.max(1, Math.floor((40 + (wave - data.WAVES.length) * 6) / 2.0));
-  const spawnInterval = Math.max(0.35, 1.04 - wave * 0.052);
-  const minWaveTime = 2.2 + Math.max(0, minClearUnits - 1) * spawnInterval * 0.85;
+    : Math.max(1, Math.floor(((40 + (wave - data.WAVES.length) * 6) * (collective ? data.COLLECTIVE_ENEMY_MUL : 1)) / 2.0));
+  const spawnInterval = collective
+    ? Math.max(0.16, 0.42 - wave * 0.02)
+    : Math.max(0.35, 1.04 - wave * 0.052);
+  const minWaveTime = (2.2 + Math.max(0, minClearUnits - 1) * spawnInterval * 0.85) * (collective ? 0.55 : 1);
 
   return { baseUnitCount, maxWaveKills, maxWaveScore, maxWaveCredits, minWaveTime };
 }
@@ -125,7 +128,7 @@ export function auditArmoryTransition(
   if (next.kills !== expectedKills) return 'armory_kills_tamper';
   if (next.credits > expectedCredits || next.credits < 0) return 'armory_credits_tamper';
   if (!prev) return null;
-  if (next.endless !== prev.endless || next.difficulty !== prev.difficulty) return 'armory_mode_tamper';
+  if (next.endless !== prev.endless || Boolean(next.collective) !== Boolean(prev.collective) || next.difficulty !== prev.difficulty) return 'armory_mode_tamper';
 
   let minSpend = 0;
   for (let i = 0; i < data.WEAPONS.length; i++) {

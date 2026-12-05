@@ -1,3 +1,4 @@
+import { AllySystem } from './allies';
 import { CombatSystem } from './combat';
 import { EnemyTactics } from './enemy-ai';
 import { ThreatSystem } from './threats';
@@ -13,12 +14,13 @@ import { haptics } from './haptics';
 import * as translations from './i18n';
 import type { InputSnapshot } from './input';
 import { map as siteMap } from './map';
-import type { Anomaly, Arm, Banner, Contact, ContainmentCell, Device, Drop, Effect, EffectSpec, Enemy, GroundMark, Interaction, Locker, Note, Outcome, Phase, Player, Projectile, RadioLine, Threat, TranslationVars } from './simulation';
+import type { Ally, Anomaly, Arm, Banner, Contact, ContainmentCell, Device, Drop, Effect, EffectSpec, Enemy, GroundMark, Interaction, Locker, Note, Outcome, Phase, Player, Projectile, RadioLine, Threat, TranslationVars } from './simulation';
 
 export class Operation {
   readonly combat = new CombatSystem(this);
   readonly tactics = new EnemyTactics(this);
   readonly threats = new ThreatSystem(this);
+  readonly alliesSystem = new AllySystem(this);
   readonly diff: Difficulty;
   readonly cells: ContainmentCell[];
   readonly lockers: Locker[];
@@ -26,6 +28,7 @@ export class Operation {
   readonly inventory: Record<ItemId, number>;
   readonly player: Player;
   readonly guard: RunGuard;
+  allies: Ally[] = [];
   enemies: Enemy[] = [];
   anomalies: Anomaly[] = [];
   projectiles: Projectile[] = [];
@@ -91,7 +94,7 @@ export class Operation {
   private aimHold = 0;
   private dryFireAt = 0;
 
-  constructor(public endless: boolean, difficulty: number, saved?: RunCheckpoint, initialReinforceArmed?: boolean) {
+  constructor(public endless: boolean, difficulty: number, saved?: RunCheckpoint, initialReinforceArmed?: boolean, public collective = false) {
     siteMap.reset();
     effects.reset();
     this.diff = data.DIFFS[difficulty] || data.DIFFS[1];
@@ -99,6 +102,7 @@ export class Operation {
     if (saved) {
       this.runId = saved.runId;
       this.endless = saved.endless;
+      this.collective = Boolean(saved.collective);
       this.wave = saved.wave;
       this.score = saved.score;
       this.credits = saved.credits;
@@ -131,7 +135,7 @@ export class Operation {
       this.devices = saved.devices.map(d => ({
         type: 'sentry', x: d.x, y: d.y, angle: d.angle, life: d.life, duration: d.duration, cd: 0,
       }));
-      this.def = data.buildWave(this.wave, this.endless);
+      this.def = data.buildWave(this.wave, this.endless, this.collective);
       this.player = {
         x: saved.player.x, y: saved.player.y, r: 13, angle: saved.player.angle, aim: saved.player.angle,
         hp: core.clamp(saved.player.hp, 1, this.healthLimit),
@@ -151,6 +155,11 @@ export class Operation {
         dash: 0, dashTime: 0, dashAngle: 0, invulnerable: 0, cola: saved.player.cola,
         step: 0, flash: 0, hit: 0, warned: saved.player.warned,
       };
+      if (this.collective) {
+        this.alliesSystem.deployInitialSquad();
+        const extraWaves = Math.min(3, Math.floor(this.wave / 2));
+        for (let w = 0; w < extraWaves; w++) this.alliesSystem.reinforceAfterWave(w + 1);
+      }
       this.phase = 'armory';
       return;
     }
@@ -163,6 +172,7 @@ export class Operation {
       arms: data.WEAPONS.map((w, i) => ({ owned: i < 2, mag: w.mag, reserve: w.reserve, cd: 0, reload: 0 })),
       dash: 0, dashTime: 0, dashAngle: 0, invulnerable: 0, cola: 0, step: 0, flash: 0, hit: 0,
     };
+    if (this.collective) this.alliesSystem.deployInitialSquad();
     this.nextWave(initialReinforceArmed);
   }
 
@@ -171,6 +181,7 @@ export class Operation {
       version: 1,
       runId: this.runId,
       endless: this.endless,
+      collective: this.collective,
       difficulty: this.diff.id,
       wave: this.wave,
       score: Math.floor(this.score),
@@ -255,16 +266,17 @@ export class Operation {
     this.player.invulnerable = 1;
     this.drops.length = 0;
     this.lockers.forEach(l => { l.cd = 0; });
-    this.def = data.buildWave(this.wave, this.endless);
+    this.def = data.buildWave(this.wave, this.endless, this.collective);
     this.queue = [];
     for (const [type, count] of Object.entries(this.def.units) as [EnemyType, number][]) {
-      for (let n = 0; n < Math.max(1, Math.round(count * this.diff.count)); n++) this.queue.push(type);
+      for (let n = 0; n < data.waveUnitCount(count, this.diff.count, this.collective); n++) this.queue.push(type);
     }
     for (let i = this.queue.length - 1; i > 0; i--) {
       const n = core.randi(0, i);
       [this.queue[i], this.queue[n]] = [this.queue[n], this.queue[i]];
     }
     if (this.def.boss) this.queue.splice(2, 0, this.def.boss);
+    if (this.collective && this.wave > 1) this.alliesSystem.pulseArrivalGlow();
     this.reinforceQueue = [];
     this.reinforceIn = 0;
     const chance = data.reinforceChance(this.wave, this.diff.id);
@@ -359,6 +371,7 @@ export class Operation {
     this.player.hp += this.restored;
     this.player.armor = Math.min(this.armorLimit, this.player.armor + 18);
     this.resupply(0.35);
+    if (this.collective) this.alliesSystem.reinforceAfterWave(this.wave);
     this.phase = 'armory';
     audio.siren(false);
     audio.setMusic(1);
@@ -476,28 +489,35 @@ export class Operation {
     if (this.phase !== 'combat') return;
 
     this.spawnIn -= dt;
-    if (!this.result && this.spawnIn <= 0 && this.queue.length && this.enemies.length < 32) {
+    const activeCap = this.collective ? 68 : 32;
+    if (!this.result && this.spawnIn <= 0 && this.queue.length && this.enemies.length < activeCap) {
       const type = this.queue.shift()!;
       this.threats.spawn(type, core.pick(siteMap.entries[core.pick(this.def.spawns)]), {
         elite: !data.ENEMY[type].boss && core.chance(this.def.elite || 0),
       });
-      this.spawnIn = Math.max(0.35, 1.04 - this.wave * 0.052);
+      this.spawnIn = this.collective
+        ? Math.max(0.16, 0.42 - this.wave * 0.02)
+        : Math.max(0.35, 1.04 - this.wave * 0.052);
     }
     if (!this.result && this.reinforceArmed && !this.clearIn && this.waveTime >= this.reinforceDelay &&
       (this.queue.length <= this.reinforceThreshold || this.hostiles <= 4)) {
       this.triggerReinforcements();
     }
     this.reinforceIn -= dt;
-    if (!this.result && this.reinforceIn <= 0 && this.reinforceQueue.length && this.enemies.length < 38) {
+    const reinforceCap = this.collective ? 80 : 38;
+    if (!this.result && this.reinforceIn <= 0 && this.reinforceQueue.length && this.enemies.length < reinforceCap) {
       const type = this.reinforceQueue.shift()!;
       const point = core.pick(siteMap.entries[core.pick(['N', 'W', 'E'] as const)]);
       this.threats.spawn(type, point, {
         elite: !data.ENEMY[type].boss && core.chance((this.def.elite || 0) + 0.12),
       });
       effects.sparks(point.x, point.y, '#5cc6ff', 10, 220);
-      this.reinforceIn = Math.max(0.24, 0.52 - this.wave * 0.022);
+      this.reinforceIn = this.collective
+        ? Math.max(0.12, 0.25 - this.wave * 0.01)
+        : Math.max(0.24, 0.52 - this.wave * 0.022);
     }
     this.tactics.updateEnemyIntelligence();
+    if (this.collective) this.alliesSystem.update(dt);
     for (const e of this.enemies) if (!e.dead) this.threats.updateEnemy(e, dt);
     for (const a of this.anomalies) this.threats.updateAnomaly(a, dt);
     this.combat.updateProjectiles(dt);
@@ -525,7 +545,7 @@ export class Operation {
   triggerReinforcements() {
     this.reinforceArmed = false;
     this.waveReinforced = true;
-    const extra = data.buildReinforcements(this.wave, this.diff.count);
+    const extra = data.buildReinforcements(this.wave, this.diff.count, this.collective);
     this.reinforceQueue.push(...extra);
     this.reinforceIn = 0.5;
     this.banner = { title: 'reinforce_title', subtitle: 'reinforce_sub', vars: { n: extra.length }, until: this.time + 2.6 };

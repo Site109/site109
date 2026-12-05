@@ -5,6 +5,7 @@ import {
   sanitizeCheckpoint,
   sanitizeRecords,
   sanitizeSettings,
+  toGameMode,
   validPassword,
 } from './account-contract';
 import type {
@@ -161,7 +162,7 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     saveActions.hidden = !cp;
     saveEmpty.hidden = !!cp;
     if (cp) {
-      const modeLabel = t(cp.endless ? 'lb_endless' : 'lb_operation');
+      const modeLabel = t('lb_' + toGameMode(cp.endless, Boolean(cp.collective)));
       const diffLabel = t('diff_' + cp.difficulty);
       saveSummary.replaceChildren();
       const head = document.createElement('strong');
@@ -173,10 +174,12 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
 
     const records = host.getRecords();
     recordsGrid.replaceChildren(...RECORD_KEYS.map(key => {
-      const [m, d] = key.split('_');
+      const splitAt = key.lastIndexOf('_');
+      const m = key.slice(0, splitAt);
+      const d = key.slice(splitAt + 1);
       const block = document.createElement('div');
       const title = document.createElement('span');
-      title.textContent = `${t(m === 'endless' ? 'lb_endless' : 'lb_operation')} · ${t('diff_' + d)}`;
+      title.textContent = `${t('lb_' + m)} · ${t('diff_' + d)}`;
       const val = document.createElement('strong');
       val.textContent = records[key] ? core.fmt(records[key]) : '—';
       block.append(title, val);

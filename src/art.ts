@@ -1,8 +1,8 @@
 import * as core from './core';
 import * as data from './data';
-import type { AnomalyId, EnemyType } from './data';
+import type { AllyType, AnomalyId, EnemyType } from './data';
 import type { CollisionBody, MapCell } from './map';
-import type { Enemy, Player, Turret } from './simulation';
+import type { Ally, Enemy, Player, Turret } from './simulation';
 
 /* Procedural top-down sprites. Every draw call is centred on the entity */
 interface GunSprite { len: number; w: number; mag?: number; glow?: string }
@@ -23,18 +23,22 @@ export const art = (() => {
     shield: { armor: '#b2bdc7', vest: '#8996a2', dark: '#323b45', helmet: '#d8dfe5', visor: '#5cc6ff', accent: '#2f7fd0', glove: '#323b45', gun: '#1d2228', gunHi: '#6e7883' },
     adept: { armor: '#2b3a5c', vest: '#1d2844', dark: '#141b2e', helmet: '#e3e9f1', visor: '#8ae6ff', accent: '#8ae6ff', glove: '#1d2844', gun: '#1d2228', gunHi: '#6e7883' },
     zombie: { armor: '#7f8a78', vest: '#5d6858', dark: '#2c3329', helmet: '#9ba591', visor: '#d7e06a', accent: '#6d7a52', glove: '#4a5244', gun: '#1d2228', gunHi: '#6e7883' },
+    rifleman: { armor: '#2b393e', vest: '#3e5259', dark: '#13191c', helmet: '#435861', visor: '#5effc8', accent: '#ffb547', glove: '#1e262b', gun: '#13171a', gunHi: '#667882' },
+    vanguard: { armor: '#26343c', vest: '#384e5a', dark: '#11181c', helmet: '#3f5765', visor: '#7ee8ff', accent: '#e9a23b', glove: '#1a2328', gun: '#14171a', gunHi: '#687b86' },
+    medic: { armor: '#283933', vest: '#3a544a', dark: '#121b18', helmet: '#dde8e3', visor: '#5effa8', accent: '#5effa8', glove: '#1b2622', gun: '#14181a', gunHi: '#60786f' },
+    marksman_ally: { armor: '#242c35', vest: '#374554', dark: '#11151b', helmet: '#3a4857', visor: '#ffd27a', accent: '#7ee8ff', glove: '#1a2028', gun: '#121519', gunHi: '#6a798a' },
   };
   const HIT = { armor: '#fff1ea', vest: '#ffe1d6', dark: '#ffd2c4', helmet: '#ffffff', visor: '#ffffff', accent: '#ffffff', glove: '#ffe1d6', gun: '#ffd2c4', gunHi: '#ffffff' };
   const DEAD = { armor: '#4a4f55', vest: '#3c4146', dark: '#202326', helmet: '#5a5f64', visor: '#2a2e33', accent: '#3a3f44', glove: '#2a2e33', gun: '#1a1c1f', gunHi: '#2a2e33' };
   type PaletteKind = keyof typeof PAL;
-  const hasPalette = (kind: EnemyType | 'player'): kind is PaletteKind => kind in PAL;
+  const hasPalette = (kind: string): kind is PaletteKind => kind in PAL;
 
   const dot = (c: CanvasRenderingContext2D, x: number, y: number, r: number, col: string) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
   const line = (c: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, col: string, w: number) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
   const shadow = (c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, a = 0.38) => { c.fillStyle = `rgba(0,0,0,${a})`; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fill(); };
 
   /* Humanoid soldier. kind picks palette and gear */
-  const human = function (c: CanvasRenderingContext2D, e: HumanSprite, kind: EnemyType | 'player', time: number, opts: { dead?: boolean; twist?: number; gun?: GunSprite } = {}) {
+  const human = function (c: CanvasRenderingContext2D, e: HumanSprite, kind: EnemyType | AllyType | 'player' | 'marksman_ally', time: number, opts: { dead?: boolean; twist?: number; gun?: GunSprite; ally?: boolean } = {}) {
     const base = opts.dead ? DEAD : (hasPalette(kind) ? PAL[kind] : PAL.trooper);
     const p = !opts.dead && (e.hit ?? 0) > 0.05 ? HIT : base;
     const s = e.r / 13;
@@ -42,7 +46,9 @@ export const art = (() => {
     c.translate(e.x + (e.flinchX || 0), e.y + (e.flinchY || 0));
     if (!opts.dead) shadow(c, 2.5 * s, 4 * s, e.r * 1.12, e.r * 0.9);
     if (!opts.dead && (e.elite || (e.ward ?? 0) > 0)) {
-      c.strokeStyle = (e.ward ?? 0) > 0 ? `rgba(130,215,255,${0.45 + Math.sin(time * 9) * 0.2})` : 'rgba(242,179,61,0.55)';
+      c.strokeStyle = (e.ward ?? 0) > 0
+        ? `rgba(130,215,255,${0.45 + Math.sin(time * 9) * 0.2})`
+        : opts.ally ? 'rgba(94,255,200,0.65)' : 'rgba(242,179,61,0.55)';
       c.lineWidth = (e.ward ?? 0) > 0 ? 2 : 1.3;
       c.beginPath();
       for (let i = 0; i <= 6; i++) {
@@ -65,6 +71,11 @@ export const art = (() => {
       c.fillStyle = '#5d4a32'; core.rr(c, -16, -8, 9, 16, 2); c.fill();
       c.fillStyle = p.accent; core.rr(c, -15, -6, 7, 12, 1.5); c.fill();
       if (!opts.dead && Math.sin(time * 10) > 0) dot(c, -11.5, 0, 1.4, '#ff3b2a');
+    } else if (kind === 'medic') {
+      c.fillStyle = '#d8e3de'; core.rr(c, -15, -7, 8, 14, 2); c.fill();
+      c.fillStyle = '#38c77a';
+      c.fillRect(-12, -4, 2, 8);
+      c.fillRect(-14, -1, 6, 2);
     } else if (kind === 'adept') {
       c.fillStyle = p.vest;
       c.beginPath(); c.moveTo(-6, -11); c.lineTo(-17, -6); c.lineTo(-18, 6); c.lineTo(-6, 11); c.closePath(); c.fill();
@@ -97,6 +108,11 @@ export const art = (() => {
       line(c, 0, -9, 13 + st * 0.4, -5, p.armor, 4.2);
       line(c, 0, 9, 13 - st * 0.4, 5, p.armor, 4.2);
       dot(c, 14 + st * 0.4, -5, 2.4, p.glove); dot(c, 14 - st * 0.4, 5, 2.4, p.glove);
+    } else if (kind === 'medic') {
+      c.fillStyle = '#d8e3de'; core.rr(c, -15, -7, 8, 14, 2); c.fill();
+      c.fillStyle = '#38c77a';
+      c.fillRect(-12, -4, 2, 8);
+      c.fillRect(-14, -1, 6, 2);
     } else if (kind === 'adept') {
       const glow = 0.6 + Math.sin(time * 6) * 0.25;
       line(c, 0, -9, 9, -7, p.armor, 4);
@@ -110,14 +126,17 @@ export const art = (() => {
     } else if (!opts.dead) {
       const gun = opts.gun || { len: 18, w: 3.4 };
       const gx = 3 - kick;
-      if (kind === 'shield') {
+      if (kind === 'shield' || kind === 'vanguard') {
         line(c, 0, 9, 7, 6, p.armor, 4);
         c.fillStyle = p.gun; core.rr(c, 5 - kick, 4.5, 10, 3, 1); c.fill();
         line(c, 0, -9, 9, -9, p.armor, 4);
         // ballistic shield
-        c.fillStyle = '#262d35'; core.rr(c, 10, -15, 6, 30, 2.5); c.fill();
-        c.fillStyle = '#3b4652'; core.rr(c, 11, -13, 3.5, 26, 1.5); c.fill();
-        c.fillStyle = 'rgba(92,198,255,0.55)'; c.fillRect(14, -4, 1.6, 8);
+        c.fillStyle = kind === 'vanguard' ? '#1c242b' : '#262d35';
+        core.rr(c, 10, -15, 6, 30, 2.5); c.fill();
+        c.fillStyle = kind === 'vanguard' ? '#32424d' : '#3b4652';
+        core.rr(c, 11, -13, 3.5, 26, 1.5); c.fill();
+        c.fillStyle = kind === 'vanguard' ? 'rgba(233,162,59,0.85)' : 'rgba(92,198,255,0.55)';
+        c.fillRect(14, -5, 1.8, 10);
       } else {
         // rear arm to grip, lead arm to foregrip
         line(c, 0, 9, gx + 3, 4.5, p.armor, 4);
@@ -420,6 +439,16 @@ export const art = (() => {
     c.globalAlpha = 1;
   };
 
-  const A = { PAL, human, player, sentry, corpse, enemy, drone, exo, archon, pylon, scp173, scp049, scp106, anomaly };
+  const ALLY_GUNS: Partial<Record<AllyType, GunSprite>> = {
+    rifleman: { len: 18, w: 3.4, mag: 3 },
+    medic: { len: 13, w: 3.1, glow: '#5effa8' },
+    marksman: { len: 29, w: 3.2, glow: '#ffd27a' },
+  };
+  const ally = function (c: CanvasRenderingContext2D, a: Ally, time: number) {
+    const kind = a.type === 'marksman' ? 'marksman_ally' : a.type;
+    A.human(c, a, kind, time, { gun: ALLY_GUNS[a.type], ally: true });
+  };
+
+  const A = { PAL, human, player, ally, sentry, corpse, enemy, drone, exo, archon, pylon, scp173, scp049, scp106, anomaly };
   return A;
 })();

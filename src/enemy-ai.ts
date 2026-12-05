@@ -4,7 +4,9 @@ import type { Point } from './core';
 import type { Operation } from './game';
 import { map as siteMap } from './map';
 import type { CollisionBody } from './map';
-import type { Contact, ContainmentCell, Enemy, EnemyMind, EnemyMode, Player, Threat } from './simulation';
+import type { Ally, Contact, ContainmentCell, Enemy, EnemyMind, EnemyMode, Player, Threat } from './simulation';
+
+type HostileTarget = Player | Ally;
 
 /* Coalition decisions use sightings, sound and recent reports. Movement and weapons update every frame. */
 type EnemyWithMind = Enemy & { ai: EnemyMind };
@@ -24,7 +26,7 @@ function clear(a: Point, b: Point, padding = 0): boolean {
   return M.trace(a.x, a.y, b.x, b.y, padding) === 1;
 }
 
-function canNotice(e: EnemyWithMind, p: Player, distance: number): boolean {
+function canNotice(e: EnemyWithMind, p: Point, distance: number): boolean {
   if (distance < 128 || e.ai.visible) return true;
   return Math.abs(core.angDiff(e.angle, Math.atan2(p.y - e.y, p.x - e.x))) < 1.95;
 }
@@ -206,13 +208,13 @@ export class EnemyTactics {
     }
   }
 
-  thinkEnemy(e: Enemy, distance: number, sight: boolean, range: number): void {
+  thinkEnemy(e: Enemy, distance: number, sight: boolean, range: number, target: HostileTarget = this.run.player): void {
     if (!hasMind(e)) return;
     const ai = e.ai, now = this.run.time, tuning = tactics[this.run.diff.id];
     if (now < ai.nextThink) return;
     ai.nextThink = now + tuning.think * core.rand(0.8, 1.2);
     const p = this.run.player;
-    const visible = sight && canNotice(e, p, distance);
+    const visible = sight && canNotice(e, target, distance);
     if (visible) {
       const reacquired = !ai.contact || now - (ai.lastSight ?? -Infinity) > 0.65;
       if (reacquired) {
@@ -222,12 +224,14 @@ export class EnemyTactics {
           const partner = nearbyAlly(this.run, e, (o, d) => o.ai.visible && o.ai.flank ? 350 - d : 0);
           ai.flankSide = partner ? -partner.ai.flankSide : e.swing;
           const front = other || e;
-          ai.flankAngle = Math.atan2(front.y - p.y, front.x - p.x) + ai.flankSide * 1.08;
+          ai.flankAngle = Math.atan2(front.y - target.y, front.x - target.x) + ai.flankSide * 1.08;
         }
       }
       ai.lastSight = now;
-      ai.contact = ai.report = { x: p.x, y: p.y, vx: p.vx || 0, vy: p.vy || 0, at: now };
-      if (p.flash > 0 && distance < 520 &&
+      const vx = 'vx' in target ? target.vx || 0 : 0;
+      const vy = 'vy' in target ? target.vy || 0 : 0;
+      ai.contact = ai.report = { x: target.x, y: target.y, vx, vy, at: now };
+      if (target === p && p.flash > 0 && distance < 520 &&
         Math.abs(core.angDiff(p.angle, Math.atan2(e.y - p.y, e.x - p.x))) < 0.21) ai.pressureUntil = now + 0.65;
     } else {
       if (ai.contact && now - ai.contact.at > tuning.memory) ai.contact = null;
@@ -334,7 +338,7 @@ export class EnemyTactics {
     ai.wardAt = this.run.time + 4.8;
   }
 
-  enemyAim(e: Enemy, p: Player, speed: number, distance: number): number {
+  enemyAim(e: Enemy, p: Point & { vx?: number; vy?: number }, speed: number, distance: number): number {
     const tuning = tactics[this.run.diff.id];
     const lead = Math.min(0.4, distance / speed) * tuning.lead;
     const x = p.x + core.clamp((p.vx || 0) * lead, -68, 68);
@@ -343,7 +347,7 @@ export class EnemyTactics {
     return Math.atan2(p.y - e.y, p.x - e.x);
   }
 
-  enemySight(e: Enemy, p: Player, distance: number): boolean {
+  enemySight(e: Enemy, p: Point & { hp: number }, distance: number): boolean {
     return p.hp > 0 && distance <= 1350 && !M.solidAt(e.x, e.y) && clear(e, p);
   }
 }

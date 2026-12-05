@@ -5,7 +5,46 @@ import type { CollisionBody, MapCell } from './map';
 export type TranslationVars = Record<string, string | number>;
 export type Phase = 'combat' | 'armory' | 'finished';
 export type Outcome = 'win' | 'kia' | 'lost';
-export type Team = 'hostile' | 'player' | 'sentry';
+export type Team = 'hostile' | 'player' | 'sentry' | 'ally';
+export type AllyType = 'rifleman' | 'vanguard' | 'medic' | 'marksman';
+export type AllyMode = 'defuse' | 'escort' | 'heal' | 'engage' | 'rally' | 'evade';
+export interface AllyMind {
+  nextThink: number;
+  mode: AllyMode;
+  goal?: Point | null;
+  lastContactAt?: number;
+  contact?: Contact | null;
+  healTarget?: Ally | Player | null;
+  defuseCell?: ContainmentCell | null;
+  escortUnit?: Ally | null;
+  holdUntil?: number;
+}
+export interface Ally extends CollisionBody {
+  type: AllyType;
+  angle: number;
+  hp: number;
+  max: number;
+  armor: number;
+  maxArmor: number;
+  speed: number;
+  cd: number;
+  grace: number;
+  hit: number;
+  step: number;
+  swing: number;
+  kick?: number;
+  flash?: number;
+  flinchX?: number;
+  flinchY?: number;
+  dead?: boolean;
+  elite?: boolean;
+  burst?: number;
+  lock: number;
+  lockAngle: number;
+  lockTarget?: Enemy | Anomaly | null;
+  healCd: number;
+  ai: AllyMind;
+}
 export interface Arm { owned: boolean; mag: number; reserve: number; cd: number; reload: number }
 export interface Player extends CollisionBody {
   angle: number; aim: number; hp: number; armor: number; weapon: number; kick: number; bloom: number;

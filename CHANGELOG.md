@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.0] - 2026-12-05
+
+### Added
+- Collective Operations formation mode (`collective` / `collective_endless`) selectable from the main menu alongside Solo Operation (`operation` / `endless`), with D1 migration `0004_collective.sql`, dedicated leaderboard brackets, and anti-cheat wave bounds.
+- Autonomous MTF Nu-7 allied squad (`src/allies.ts`, `src/art.ts`, `src/render.ts`) with four cooperative unit roles (`rifleman`, `vanguard`, `medic`, `marksman`): active charge defusal with shield escorting, nanite healing arcs, piercing sniper beams, tactical flashlights, grenade evasion, wave-end allied reinforcements, and veteran promotions.
+- Greatly scaled Coalition wave counts, spawn cadence, and reinforcement volume in Collective Operations, with bidirectional hostile/ally targeting and high-contrast tracer lighting.
+
 ## [0.3.4] - 2026-12-05
 
 ### Changed

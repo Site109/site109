@@ -1,6 +1,6 @@
 import { mountAccount } from './account';
-import { sanitizeCheckpoint } from './account-contract';
-import type { RunCheckpoint } from './account-contract';
+import { sanitizeCheckpoint, toGameMode } from './account-contract';
+import type { GameMode, RunCheckpoint } from './account-contract';
 import { audio } from './audio';
 import { CHANGELOG } from './changelog';
 import * as core from './core';
@@ -20,6 +20,7 @@ type ManualTab = 'controls' | 'hostiles' | 'anomalies';
 interface SpecialElements {
   'set-language': HTMLSelectElement;
   safe: HTMLInputElement; euclid: HTMLInputElement; keter: HTMLInputElement;
+  'mode-solo': HTMLInputElement; 'mode-collective': HTMLInputElement;
 }
 
 
@@ -46,7 +47,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (el && el.style.getPropertyValue('--fill') !== level) el.style.setProperty('--fill', level);
   };
   let run: Operation | null = null;
-  let selectedEndless = false, settingsFrom: 'menu' | 'pause' = 'menu', leaderboardFrom: 'menu' | 'report' = 'menu';
+  let selectedEndless = false, selectedCollective = false, settingsFrom: 'menu' | 'pause' = 'menu', leaderboardFrom: 'menu' | 'report' = 'menu';
   let changelogFrom: 'menu' | 'settings' = 'menu';
   let activeRunId: string | null = null;
   let activeWaveToken: string | null = null;
@@ -64,7 +65,8 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
   let newBest = false;
   let lastNotes = '', lastItems = '', lastHints = '', lastRadio = '', lastSlots = '';
-  const selectRecord = (endless: boolean, difficulty: DifficultyId) => (endless ? 'endless_' : 'operation_') + difficulty;
+  const selectRecord = (endless: boolean, collective: boolean, difficulty: DifficultyId) =>
+    `${toGameMode(endless, collective)}_${difficulty}`;
 
   function saveCheckpointLocal(cp: RunCheckpoint | null) {
     checkpoint = cp;
@@ -132,18 +134,26 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const difficulty = data.DIFFS[core.settings.difficulty] || data.DIFFS[1];
     $(difficulty.id).checked = true;
     text('difficulty-description', t('diff_' + difficulty.id + '_d'));
-    const best = Math.max(record[selectRecord(false, difficulty.id)] || 0, record[selectRecord(true, difficulty.id)] || 0);
+    $(selectedCollective ? 'mode-collective' : 'mode-solo').checked = true;
+    text('mode-description', t(selectedCollective ? 'mode_collective_d' : 'mode_solo_d'));
+    const best = Math.max(
+      record[selectRecord(false, selectedCollective, difficulty.id)] || 0,
+      record[selectRecord(true, selectedCollective, difficulty.id)] || 0,
+    );
     text('best', best ? core.fmt(best) : t('best_none'));
     const resumeBtn = $('resume-run');
     resumeBtn.hidden = !checkpoint;
     if (checkpoint) {
-      const modeLabel = t(checkpoint.endless ? 'lb_endless' : 'lb_operation');
+      const modeLabel = t('lb_' + toGameMode(checkpoint.endless, Boolean(checkpoint.collective)));
       const diffLabel = t('diff_' + checkpoint.difficulty);
       text('resume-run', `${t('menu_resume', { n: checkpoint.wave + 1 })} · ${modeLabel} · ${diffLabel}`);
     }
     document.title = t('title_site') + ' ' + t('title_main');
     if (session.state === 'brief') {
-      text('brief-mode', t(selectedEndless ? 'brief_p3e' : 'brief_p3'));
+      const briefBodyKey = selectedCollective
+        ? (selectedEndless ? 'brief_p3ce' : 'brief_p3c')
+        : (selectedEndless ? 'brief_p3e' : 'brief_p3');
+      text('brief-mode', t(briefBodyKey));
       text('brief-objective', t(selectedEndless ? 'brief_o1e' : 'brief_o1'));
     }
     if (session.state === 'manual') drawManual();
@@ -168,11 +178,11 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const myNonce = ++runNonce;
     activeRunId = null;
     activeWaveToken = null;
-    run = new Operation(selectedEndless, core.settings.difficulty);
+    run = new Operation(selectedEndless, core.settings.difficulty, undefined, undefined, selectedCollective);
     renderer.snap(run.player);
     show('play');
     if (account.username !== null && !account.suspended) {
-      const mode = selectedEndless ? 'endless' : 'operation';
+      const mode = toGameMode(selectedEndless, selectedCollective);
       const diff = (data.DIFFS[core.settings.difficulty] || data.DIFFS[1]).id;
       runChain = runChain.then(async () => {
         if (signal.aborted || myNonce !== runNonce) return;
@@ -193,7 +203,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function openRestoredArmory(cp: RunCheckpoint) {
     audio.init();
     const diffIndex = Math.max(0, data.DIFFS.findIndex(d => d.id === cp.difficulty));
-    run = new Operation(cp.endless, diffIndex, cp);
+    run = new Operation(cp.endless, diffIndex, cp, undefined, Boolean(cp.collective));
     renderer.snap(run.player);
     audio.siren(false);
     audio.setMusic(1);
@@ -475,6 +485,8 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (!s) return;
     const p = s.player, weapon = data.WEAPONS[p.weapon], arm = p.arms[p.weapon];
     text('hud-wave', s.endless ? core.pad(s.wave) : core.pad(s.wave) + ' / ' + data.FINAL_WAVE);
+    $('hud-allies-wrap').hidden = !s.collective;
+    if (s.collective) text('hud-allies', core.pad(s.allies.filter(a => !a.dead).length));
     text('hud-hostiles', core.pad(s.hostiles));
     text('hud-credits', core.fmt(s.credits));
     text('hud-score', core.fmt(s.score));
@@ -675,7 +687,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   on('leaderboard-open', () => {
     leaderboardFrom = 'menu';
     const diff = data.DIFFS[core.settings.difficulty] || data.DIFFS[1];
-    leaderboard.setFilter('operation', diff.id);
+    leaderboard.setFilter(toGameMode(false, selectedCollective), diff.id);
     show('leaderboard');
     leaderboard.load();
   });
@@ -706,12 +718,12 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     returnToMenu();
   });
   on('next', next);
-  on('retry', () => { if (run) { selectedEndless = run.endless; deploy(); } });
+  on('retry', () => { if (run) { selectedEndless = run.endless; selectedCollective = run.collective; deploy(); } });
   on('continue', next);
   on('report-menu', returnToMenu);
   on('report-leaderboard', () => {
     leaderboardFrom = 'report';
-    const mode = run?.endless ? 'endless' : 'operation';
+    const mode = run ? toGameMode(run.endless, run.collective) : toGameMode(false, selectedCollective);
     const diff = run?.diff.id ?? (data.DIFFS[core.settings.difficulty] || data.DIFFS[1]).id;
     leaderboard.setFilter(mode, diff);
     show('leaderboard');
@@ -728,6 +740,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.close;
     if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog') closeOverlay(id);
+  }, { signal }));
+  document.querySelectorAll<HTMLInputElement>('input[name=combat-mode]').forEach(input => input.addEventListener('change', () => {
+    selectedCollective = input.value === 'collective';
+    refresh();
   }, { signal }));
   document.querySelectorAll<HTMLInputElement>('input[name=difficulty]').forEach(input => input.addEventListener('change', () => {
     core.settings.difficulty = Number(input.value);
@@ -840,13 +856,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
         } else if (run.phase === 'finished') {
           if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
           saveCheckpointLocal(null);
-          const key = selectRecord(run.endless, run.diff.id);
+          const key = selectRecord(run.endless, run.collective, run.diff.id);
           const rankEl = $('report-rank');
           rankEl.hidden = true;
           if (account.online && account.username !== null) {
             const myNonce = runNonce;
             const finishPayload = {
-              mode: (run.endless ? 'endless' : 'operation') as 'operation' | 'endless',
+              mode: toGameMode(run.endless, run.collective) as GameMode,
               difficulty: run.diff.id,
               wave: run.wave,
               score: Math.floor(run.score),

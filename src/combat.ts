@@ -8,7 +8,7 @@ import { haptics } from './haptics';
 import type { Operation } from './game';
 import type { InputSnapshot } from './input';
 import { map as siteMap } from './map';
-import type { Anomaly, Arm, Enemy, Player, ProjectileOptions, Shot, Team } from './simulation';
+import type { Ally, Anomaly, Arm, Enemy, Player, ProjectileOptions, Shot, Team } from './simulation';
 
 // Fraction of a frag's speed left after one second of sliding.
 const FRAG_DRAG = 0.26;
@@ -52,7 +52,7 @@ export class CombatSystem {
 
   strike(
     e: Enemy | Anomaly, damage: number, x: number, y: number, piercing = false, knock = 0,
-    opts?: { hx?: number; hy?: number; shot?: Shot; heavy?: boolean },
+    opts?: { hx?: number; hy?: number; shot?: Shot; heavy?: boolean; byAlly?: boolean },
   ): boolean {
     const angle = Math.atan2(e.y - y, e.x - x);
     const hx = opts?.hx ?? (e.x + Math.cos(angle + Math.PI) * e.r * 0.85);
@@ -115,13 +115,13 @@ export class CombatSystem {
       }
     }
     if (e.hp <= 0) {
-      this.kill(e, angle, opts?.heavy);
+      this.kill(e, angle, opts?.heavy, opts?.byAlly);
       if (opts?.shot) this.mark(opts.shot, 'kill');
     }
     return true;
   }
 
-  kill(e: Enemy, angle = e.angle + Math.PI, heavy = false): void {
+  kill(e: Enemy, angle = e.angle + Math.PI, heavy = false, byAlly = false): void {
     if (e.dead) return;
     e.dead = true;
     const def = data.ENEMY[e.type];
@@ -134,10 +134,12 @@ export class CombatSystem {
       this.run.addKillGain(pts, reward);
       this.run.fx(e.x, e.y - e.r - 20, { type: 'text', vy: -26, vx: 0, text: '+' + pts, color: this.run.mult > 1 ? '#ffb547' : '#c9d1d8', duration: 0.9 });
       if (!e.boss && core.chance(0.26)) this.run.drops.push({ x: e.x, y: e.y, kind: core.pick(['ammo', 'ammo', 'plate', 'med']), life: 20 });
-      this.run.killMarker = this.run.time + 0.2;
-      this.run.hitMarker = this.run.time + 0.2;
-      this.run.hitMarkerKind = 'kill';
-      audio.play('hitmarker', { ui: true, p: 3 });
+      if (!byAlly) {
+        this.run.killMarker = this.run.time + 0.2;
+        this.run.hitMarker = this.run.time + 0.2;
+        this.run.hitMarkerKind = 'kill';
+        audio.play('hitmarker', { ui: true, p: 3 });
+      }
     }
     if (e.type === 'drone' || e.type === 'pylon') {
       effects.explosion(e.x, e.y, e.type === 'pylon' ? 40 : 30);
@@ -273,8 +275,11 @@ export class CombatSystem {
       const tx = b.x + Math.cos(b.angle) * b.speed * dt, ty = b.y + Math.sin(b.angle) * b.speed * dt;
       const wall = b.lob ? 1 : siteMap.trace(b.x, b.y, tx, ty);
       let limit = wall;
-      let target: Enemy | Anomaly | Player | null = null;
-      const targets = b.lob ? [] : b.team === 'hostile' ? (p.hp > 0 ? [p] : []) : this.targets();
+      let target: Enemy | Anomaly | Player | Ally | null = null;
+      const targets: (Enemy | Anomaly | Player | Ally)[] = b.lob ? []
+        : b.team === 'hostile'
+          ? [...(p.hp > 0 ? [p] : []), ...this.run.allies.filter(a => !a.dead && a.grace <= 0)]
+          : this.targets();
       for (const e of targets) {
         const t = core.segCircle(b.x, b.y, tx, ty, e.x, e.y, e.r + (b.homing ? 3 : 0));
         if (t >= 0 && t < limit) { limit = t; target = e; }
@@ -284,9 +289,12 @@ export class CombatSystem {
       if (limit < 1 || b.life <= 0) {
         if (b.blast) this.explode(x, y, b.blast, b.damage, b.team);
         else if (target === p) this.run.damage(b.damage, b.x, b.y);
+        else if (target && 'maxArmor' in target) this.run.alliesSystem.strikeAlly(target, b.damage, b.x, b.y, b.kind === 'rail');
         else if (target && ('type' in target || 'kind' in target)) {
           const damage = b.damage * (b.falloff ? Math.max(0.25, 1 - b.traveled / b.falloff * 0.75) : 1);
-          this.strike(target, damage, b.x, b.y, false, b.knock, { hx: x, hy: y, shot: b.shot, heavy: b.kind === 'b12' });
+          this.strike(target, damage, b.x, b.y, b.kind === 'rail', b.knock, {
+            hx: x, hy: y, shot: b.shot, heavy: b.kind === 'b12', byAlly: b.team === 'ally',
+          });
         } else if (wall < 1) {
           const back = b.angle + Math.PI;
           effects.impact(x, y, '#ffd27a', 0.65);
@@ -327,6 +335,15 @@ export class CombatSystem {
     const d = core.dist(x, y, p.x, p.y);
     if (d < radius && siteMap.trace(x, y, p.x, p.y) === 1) {
       this.run.damage(damage * (1 - 0.55 * d / radius) * (team === 'hostile' ? 1 : 0.24), x, y);
+    }
+    if (team === 'hostile') {
+      for (const ally of this.run.allies) {
+        if (ally.dead) continue;
+        const ad = core.dist(x, y, ally.x, ally.y);
+        if (ad < radius + ally.r && siteMap.trace(x, y, ally.x, ally.y) === 1) {
+          this.run.alliesSystem.strikeAlly(ally, damage * (1 - 0.55 * Math.min(1, ad / radius)), x, y, true);
+        }
+      }
     }
     this.run.shake = Math.max(this.run.shake, Math.min(1, 0.9 / (1 + d / 380)));
     const felt = 1 / (1 + d / 260);

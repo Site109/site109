@@ -53,6 +53,15 @@
       <h1 id="main-title"><span data-i18n="title_site"></span><strong data-i18n="title_main"></strong></h1>
       <p data-i18n="tagline"></p>
 
+      <fieldset class="difficulty op-mode">
+        <legend data-i18n="mode_label"></legend>
+        <div class="threat-select">
+          <input id="mode-solo" type="radio" name="combat-mode" value="solo" checked><label for="mode-solo" data-i18n="mode_solo"></label>
+          <input id="mode-collective" type="radio" name="combat-mode" value="collective"><label for="mode-collective" data-i18n="mode_collective"></label>
+        </div>
+        <p id="mode-description"></p>
+      </fieldset>
+
       <fieldset class="difficulty">
         <legend data-i18n="diff_label"></legend>
         <div class="threat-select">
@@ -178,6 +187,7 @@
       <div class="hud-left">
         <div class="wave-block">
           <div><span data-i18n="hud_wave"></span><strong id="hud-wave"></strong></div>
+          <div id="hud-allies-wrap" hidden><span data-i18n="hud_allies"></span><strong id="hud-allies"></strong></div>
           <div><span data-i18n="hud_hostiles"></span><strong id="hud-hostiles"></strong></div>
         </div>
         <figure class="radar">

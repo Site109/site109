@@ -27,6 +27,24 @@ export interface EnemyDefinition {
   frontGuard?: { halfAngle: number; damageTaken: number; turnRate: number };
 }
 
+export interface AllyDefinition {
+  hp: number; armor: number; speed: number; r: number; range: number;
+  frontGuard?: { halfAngle: number; damageTaken: number; turnRate: number };
+}
+
+const ALLY_TABLE = {
+  rifleman: { hp: 155, armor: 65, speed: 142, r: 13, range: 430 },
+  vanguard: { hp: 250, armor: 150, speed: 112, r: 15, range: 320,
+    frontGuard: { halfAngle: Math.PI / 3.4, damageTaken: 0.35, turnRate: 6 } },
+  medic: { hp: 145, armor: 60, speed: 148, r: 13, range: 380 },
+  marksman: { hp: 125, armor: 45, speed: 122, r: 13, range: 760 },
+} satisfies Record<string, AllyDefinition>;
+export type AllyUnitType = keyof typeof ALLY_TABLE;
+export type AllyType = AllyUnitType;
+export const ALLY: Record<AllyUnitType, AllyDefinition> = ALLY_TABLE;
+export const COLLECTIVE_ENEMY_MUL = 2.65;
+export const COLLECTIVE_MAX_ALLIES = 16;
+
 export type EntrySide = 'N' | 'W' | 'E';
 export interface Wave {
   units: Partial<Record<EnemyType, number>>;
@@ -103,14 +121,21 @@ export const WAVES: Wave[] = [
 ];
 export const FINAL_WAVE = 10;
 
-export const buildWave = function (n: number, _endless: boolean): Wave {
+export function waveUnitCount(rawCount: number, countMul: number, collective: boolean): number {
+  return Math.max(1, Math.round(rawCount * countMul * (collective ? COLLECTIVE_ENEMY_MUL : 1)));
+}
+
+export const buildWave = function (n: number, _endless: boolean, collective = false): Wave {
   let def: Wave;
   if (n <= WAVES.length) {
     const wave = WAVES[n - 1];
-    def = { ...wave, units: { ...wave.units }, spawns: [...wave.spawns] };
+    const spawns: EntrySide[] = collective
+      ? (n === 1 ? ['N', 'W'] : ['N', 'W', 'E'])
+      : [...wave.spawns];
+    def = { ...wave, units: { ...wave.units }, spawns };
   } else {
     const k = n - WAVES.length;
-    const budget = 40 + k * 6;
+    const budget = (40 + k * 6) * (collective ? COLLECTIVE_ENEMY_MUL : 1);
     const weights = { trooper: 5, breacher: 3, sapper: 3, marksman: 2, shield: 2, adept: 2, drone: 3 };
     const cost = { trooper: 1, breacher: 1.3, sapper: 1.4, marksman: 1.4, shield: 1.8, adept: 2, drone: 0.6 };
     const units: Wave['units'] = {};
@@ -135,19 +160,44 @@ export function reinforceChance(wave: number, diffId: DifficultyId): number {
   return Math.min(0.2, Math.max(0.06, raw));
 }
 
-export function reinforcementCount(wave: number, countMul: number): number {
-  return Math.max(8, Math.round((7 + Math.min(18, Math.floor(wave * 1.4))) * countMul));
+export function reinforcementCount(wave: number, countMul: number, collective = false): number {
+  const base = Math.round((7 + Math.min(18, Math.floor(wave * 1.4))) * countMul * (collective ? 1.9 : 1));
+  return Math.max(collective ? 14 : 8, base);
 }
 
-export function buildReinforcements(wave: number, countMul: number): EnemyType[] {
+export function buildReinforcements(wave: number, countMul: number, collective = false): EnemyType[] {
   const pool: EnemyType[] = wave <= 1 ? ['trooper', 'trooper', 'breacher']
     : wave === 2 ? ['trooper', 'breacher', 'sapper']
     : wave <= 4 ? ['trooper', 'breacher', 'sapper', 'marksman', 'drone']
     : ['trooper', 'breacher', 'sapper', 'marksman', 'shield', 'adept', 'drone'];
-  const total = reinforcementCount(wave, countMul);
+  const total = reinforcementCount(wave, countMul, collective);
   const units: EnemyType[] = [];
   for (let i = 0; i < total; i++) units.push(pool[Math.floor(Math.random() * pool.length)]);
   return units;
+}
+
+export function initialAllySquad(): AllyUnitType[] {
+  return ['rifleman', 'rifleman', 'vanguard', 'medic', 'marksman'];
+}
+
+export function buildAllyReinforcements(wave: number, existing: readonly AllyUnitType[]): AllyUnitType[] {
+  const targetAdd = wave < 3 ? 3 : wave < 7 ? 4 : 5;
+  const slots = Math.max(0, COLLECTIVE_MAX_ALLIES - existing.length);
+  const count = Math.min(targetAdd, slots);
+  if (count <= 0) return [];
+  const counts: Record<AllyUnitType, number> = { rifleman: 0, vanguard: 0, medic: 0, marksman: 0 };
+  for (const t of existing) counts[t]++;
+  const picks: AllyUnitType[] = [];
+  for (let i = 0; i < count; i++) {
+    let pick: AllyUnitType;
+    if (counts.medic < 2) pick = 'medic';
+    else if (counts.vanguard < 3 && (counts.vanguard < counts.marksman || i === 0)) pick = 'vanguard';
+    else if (counts.marksman < 3 && i % 2 === 1) pick = 'marksman';
+    else pick = i % 3 === 0 ? 'vanguard' : i % 3 === 1 ? 'rifleman' : 'rifleman';
+    counts[pick]++;
+    picks.push(pick);
+  }
+  return picks;
 }
 
 /* Shop catalogue. kind decides how it is applied in game.js */

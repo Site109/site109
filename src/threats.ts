@@ -6,7 +6,7 @@ import type { EnemyType } from './data';
 import { fx as effects } from './fx';
 import type { Operation } from './game';
 import { map as siteMap } from './map';
-import type { Anomaly, Enemy, Player, ProjectileOptions } from './simulation';
+import type { Ally, Anomaly, Enemy, Player, ProjectileOptions } from './simulation';
 
 const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 480, breacher: 290, sapper: 410, marksman: 880, shield: 380, adept: 600, exo: 660, archon: 580 };
 
@@ -73,6 +73,24 @@ export class ThreatSystem {
     audio.play(sound, e);
   }
 
+  private pickTarget(e: Enemy): Player | Ally {
+    const p = this.run.player;
+    const allies = this.run.allies;
+    if (!allies.length) return p;
+    let best: Player | Ally = p;
+    let bestScore = p.hp > 0
+      ? core.dist(e.x, e.y, p.x, p.y) - (siteMap.trace(e.x, e.y, p.x, p.y) === 1 ? 200 : 0)
+      : Infinity;
+    for (const a of allies) {
+      if (a.dead) continue;
+      let score = core.dist(e.x, e.y, a.x, a.y);
+      if (siteMap.trace(e.x, e.y, a.x, a.y) === 1) score -= 210;
+      if (a.type === 'vanguard') score -= 45;
+      if (score < bestScore) { bestScore = score; best = a; }
+    }
+    return best;
+  }
+
   updateEnemy(e: Enemy, dt: number): void {
     e.hit = Math.max(0, e.hit - dt);
     e.kick = Math.max(0, (e.kick || 0) - dt * 8);
@@ -84,12 +102,12 @@ export class ThreatSystem {
       e.flinchY = (e.flinchY || 0) * flinchDecay;
     }
     if ((e.grace -= dt) > 0 || e.type === 'pylon' || this.run.phase !== 'combat') return;
-    const p = this.run.player;
+    const p = this.pickTarget(e);
     e.cd -= dt;
     const distance = core.dist(e.x, e.y, p.x, p.y);
     const range = enemyRanges[e.type] ?? 0;
     const sight = !!e.ai && this.run.tactics.enemySight(e, p, distance);
-    if (e.ai) this.run.tactics.thinkEnemy(e, distance, sight, range);
+    if (e.ai) this.run.tactics.thinkEnemy(e, distance, sight, range, p);
     const ai = e.ai;
     const visible = sight && !!ai?.visible;
     const angle = visible ? Math.atan2(p.y - e.y, p.x - e.x) : e.angle;
@@ -108,8 +126,12 @@ export class ThreatSystem {
       return;
     }
     if (e.type === 'zombie') {
-      const target = this.run.enemies.filter(o => o !== e && !o.dead && o.type !== 'zombie' && o.type !== 'pylon')
-        .reduce<Enemy | Player>((nearest, o) => core.dist2(e.x, e.y, o.x, o.y) < core.dist2(e.x, e.y, nearest.x, nearest.y) ? o : nearest, p);
+      const candidates: (Enemy | Player | Ally)[] = [
+        ...this.run.enemies.filter(o => o !== e && !o.dead && o.type !== 'zombie' && o.type !== 'pylon'),
+        ...this.run.allies.filter(a => !a.dead),
+      ];
+      const target = candidates
+        .reduce<Enemy | Player | Ally>((nearest, o) => core.dist2(e.x, e.y, o.x, o.y) < core.dist2(e.x, e.y, nearest.x, nearest.y) ? o : nearest, this.run.player);
       e.step += dt * 4;
       if (core.dist(e.x, e.y, target.x, target.y) > e.r + target.r + 6 ||
         siteMap.trace(e.x, e.y, target.x, target.y) < 1) {
@@ -121,7 +143,8 @@ export class ThreatSystem {
       } else if (e.cd <= 0) {
         e.angle = Math.atan2(target.y - e.y, target.x - e.x);
         e.cd = 0.8;
-        if (target === p) this.run.damage(20, e.x, e.y);
+        if (target === this.run.player) this.run.damage(20, e.x, e.y);
+        else if ('maxArmor' in target) this.run.alliesSystem.strikeAlly(target, 22, e.x, e.y);
         else if ('type' in target) this.run.combat.strike(target, 33, e.x, e.y, true);
       }
       return;
@@ -137,7 +160,7 @@ export class ThreatSystem {
     if (e.type === 'archon' && !e.warded && e.wards < 2 && this.run.time >= (e.wardRetryAt || 0) &&
       e.hp / e.max < (e.wards ? 0.33 : 0.68)) this.castWard(e);
     const ready = visible && this.run.time >= ai.readyAt;
-    if (e.type === 'exo' && this.exoSpecial(e, dt, distance, Math.atan2(p.y - e.y, p.x - e.x), ready)) return;
+    if (e.type === 'exo' && this.exoSpecial(e, dt, distance, Math.atan2(p.y - e.y, p.x - e.x), ready, p)) return;
 
     if (e.lock > 0) {
       const tracking = e.lock > 0.23;
@@ -312,8 +335,12 @@ export class ThreatSystem {
     }
     if (this.run.phase !== 'combat') return;
     const alive = p.hp > 0;
-    const prey = this.run.enemies.filter(e => !e.dead && !e.boss && e.type !== 'pylon' && e.type !== 'zombie' && e.type !== 'drone')
-      .reduce<Enemy | Player | null>((nearest, e) => !nearest || core.dist2(a.x, a.y, e.x, e.y) < core.dist2(a.x, a.y, nearest.x, nearest.y) ? e : nearest, alive ? p : null);
+    const preyList: (Enemy | Player | Ally)[] = [
+      ...this.run.enemies.filter(e => !e.dead && !e.boss && e.type !== 'pylon' && e.type !== 'zombie' && e.type !== 'drone'),
+      ...this.run.allies.filter(a => !a.dead),
+    ];
+    const prey = preyList
+      .reduce<Enemy | Player | Ally | null>((nearest, e) => !nearest || core.dist2(a.x, a.y, e.x, e.y) < core.dist2(a.x, a.y, nearest.x, nearest.y) ? e : nearest, alive ? p : null);
     if (!prey) return;
     const watched = alive && core.dist(a.x, a.y, p.x, p.y) < 620 &&
       Math.abs(core.angDiff(p.angle, Math.atan2(a.y - p.y, a.x - p.x))) < 0.55 && siteMap.trace(p.x, p.y, a.x, a.y) === 1;
@@ -347,6 +374,7 @@ export class ThreatSystem {
     if (a.kind === 'scp106') {
       a.cd = 0.86;
       if (prey === p) this.run.damage(40, a.x, a.y);
+      else if ('maxArmor' in prey) this.run.alliesSystem.strikeAlly(prey, 45, a.x, a.y, true);
       else if ('type' in prey) this.run.combat.strike(prey, 88, a.x, a.y, true);
       effects.corrosion(prey.x, prey.y, 26);
       audio.play('growl', a);
@@ -356,6 +384,9 @@ export class ThreatSystem {
         this.run.damage(a.kind === 'scp173' ? 72 : 45, a.x, a.y);
         const k = Math.atan2(p.y - a.y, p.x - a.x);
         siteMap.move(p, Math.cos(k) * 30, Math.sin(k) * 30);
+      } else if ('maxArmor' in prey) {
+        this.run.alliesSystem.killAlly(prey, Math.atan2(prey.y - a.y, prey.x - a.x));
+        if (a.kind === 'scp049') this.spawn('zombie', { x: prey.x, y: prey.y }, { from: a.cell.index, grace: 1.6 });
       } else if ('type' in prey) {
         this.run.combat.kill(prey, Math.atan2(prey.y - a.y, prey.x - a.x));
         if (a.kind === 'scp049') this.spawn('zombie', { x: prey.x, y: prey.y }, { from: a.cell.index, grace: 1.6 });
@@ -365,8 +396,8 @@ export class ThreatSystem {
   }
 
   /* Atlas specials: ground-pound when crowded, saturation salvo on marked ground */
-  exoSpecial(e: Enemy, dt: number, distance: number, angle: number, sight: boolean): boolean {
-    const p = this.run.player;
+  exoSpecial(e: Enemy, dt: number, distance: number, angle: number, sight: boolean, target: Player | Ally = this.run.player): boolean {
+    const p = target;
     if (e.stomp > 0) {
       e.stomp -= dt;
       if (e.stomp <= 0) {
@@ -375,8 +406,13 @@ export class ThreatSystem {
         audio.play('servo', e);
         this.run.shake = Math.max(this.run.shake, 0.7);
         if (distance < 165 && siteMap.trace(e.x, e.y, p.x, p.y) === 1) {
-          this.run.damage(32, e.x, e.y);
-          siteMap.move(p, Math.cos(angle) * 60, Math.sin(angle) * 60);
+          if (p === this.run.player) {
+            this.run.damage(32, e.x, e.y);
+            siteMap.move(p, Math.cos(angle) * 60, Math.sin(angle) * 60);
+          } else if ('maxArmor' in p) {
+            this.run.alliesSystem.strikeAlly(p, 40, e.x, e.y, true);
+            siteMap.move(p, Math.cos(angle) * 60, Math.sin(angle) * 60);
+          }
         }
         e.special = 2.2;
       }
@@ -391,9 +427,11 @@ export class ThreatSystem {
       return true;
     }
     const n = e.hp / e.max < 0.5 ? 7 : 5;
+    const vx = 'vx' in p ? p.vx || 0 : 0;
+    const vy = 'vy' in p ? p.vy || 0 : 0;
     const predicted = {
-      x: p.x + core.clamp((p.vx || 0) * 0.46, -112, 112),
-      y: p.y + core.clamp((p.vy || 0) * 0.46, -112, 112),
+      x: p.x + core.clamp(vx * 0.46, -112, 112),
+      y: p.y + core.clamp(vy * 0.46, -112, 112),
     };
     const center = siteMap.open(predicted.x, predicted.y, p.r) &&
       siteMap.trace(p.x, p.y, predicted.x, predicted.y, p.r) === 1 ? predicted : p;

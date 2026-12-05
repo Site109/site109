@@ -1,11 +1,14 @@
 import {
+  isCollectiveMode,
   isDifficultyKey,
+  isEndlessMode,
   isGameMode,
   isRunOutcome,
   normalizedUsername,
   sanitizeCheckpoint,
   sanitizeRecords,
   sanitizeSettings,
+  toGameMode,
   validPassword,
 } from '../account-contract';
 import type {
@@ -582,7 +585,7 @@ async function runWave(request: Request, env: Env): Promise<Response> {
   if (tamperFlags.length > 0) {
     return recordViolation(db, user.id, session.id, 'client_tamper', 3, { wave, tamperFlags });
   }
-  if (wave !== session.wave + 1 || (session.mode === 'operation' && wave >= data.FINAL_WAVE)) {
+  if (wave !== session.wave + 1 || (!isEndlessMode(session.mode) && wave >= data.FINAL_WAVE)) {
     return recordViolation(db, user.id, session.id, 'impossible_wave_jump', 3, { expected: session.wave + 1, got: wave });
   }
   if (body.reinforced !== Boolean(session.reinforce_armed)) {
@@ -596,7 +599,9 @@ async function runWave(request: Request, env: Env): Promise<Response> {
     .bind(user.id).first<SaveRow>();
   const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
   const prevCellBBreached = prevCp ? prevCp.cells[1] === 0 : false;
-  const bounds = computeWaveBounds(wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || cells[1] === 0);
+  const bounds = computeWaveBounds(
+    wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || cells[1] === 0, isCollectiveMode(session.mode),
+  );
 
   const dScore = score - session.score;
   const dCredits = credits - session.credits;
@@ -629,7 +634,8 @@ async function runWave(request: Request, env: Env): Promise<Response> {
   const rawCp = body.checkpoint ? sanitizeCheckpoint(body.checkpoint) : null;
   if (!rawCp) return failure('invalid_request', 400);
   if (
-    rawCp.endless !== (session.mode === 'endless') ||
+    rawCp.endless !== isEndlessMode(session.mode) ||
+    Boolean(rawCp.collective) !== isCollectiveMode(session.mode) ||
     rawCp.difficulty !== session.difficulty ||
     rawCp.wave !== wave ||
     rawCp.score !== score ||
@@ -857,7 +863,7 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
   if (body.reinforced !== Boolean(session.reinforce_armed)) {
     return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish' });
   }
-  if (body.outcome === 'win' && (session.mode !== 'operation' || wave !== data.FINAL_WAVE || intact < 1)) {
+  if (body.outcome === 'win' && (isEndlessMode(session.mode) || wave !== data.FINAL_WAVE || intact < 1)) {
     return recordViolation(db, user.id, session.id, 'impossible_win', 3, { mode: session.mode, wave, intact });
   }
   if (body.outcome === 'lost' && intact !== 0) {
@@ -868,7 +874,9 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
     .bind(user.id).first<SaveRow>();
   const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
   const prevCellBBreached = prevCp ? prevCp.cells[1] === 0 : false;
-  const bounds = computeWaveBounds(wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || cells[1] === 0);
+  const bounds = computeWaveBounds(
+    wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || cells[1] === 0, isCollectiveMode(session.mode),
+  );
 
   const dScore = score - session.score;
   const dCredits = credits - session.credits;
@@ -973,7 +981,7 @@ async function runContinue(request: Request, env: Env): Promise<Response> {
   const body = await readBody(request, 1024);
   if (!body || typeof body.waveToken !== 'string') return failure('invalid_request', 400);
   const session = await loadActiveRun(db, user.id, body.runId);
-  if (!session || session.status !== 'finished' || session.mode !== 'operation' || session.wave !== data.FINAL_WAVE) {
+  if (!session || session.status !== 'finished' || isEndlessMode(session.mode) || session.wave !== data.FINAL_WAVE) {
     return failure('run_expired', 409);
   }
 
@@ -983,14 +991,15 @@ async function runContinue(request: Request, env: Env): Promise<Response> {
   }
 
   const now = Date.now();
+  const nextMode = toGameMode(true, isCollectiveMode(session.mode));
   const reinforceArmed = rollReinforceArmed(session.wave + 1, session.difficulty);
   const nextChain = await hmacHex(env.PASSWORD_PEPPER, `c:${session.chain_hash}:${now}`);
   const nextToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, nextChain);
 
   await db.prepare(`
-    UPDATE run_sessions SET mode = 'endless', status = 'active', reinforce_armed = ?1, wave_started_at = ?2, updated_at = ?2, chain_hash = ?3
-    WHERE id = ?4 AND user_id = ?5
-  `).bind(reinforceArmed ? 1 : 0, now, nextChain, session.id, user.id).run();
+    UPDATE run_sessions SET mode = ?1, status = 'active', reinforce_armed = ?2, wave_started_at = ?3, updated_at = ?3, chain_hash = ?4
+    WHERE id = ?5 AND user_id = ?6
+  `).bind(nextMode, reinforceArmed ? 1 : 0, now, nextChain, session.id, user.id).run();
 
   return reply<RunContinueResponse>({ ok: true, waveToken: nextToken, reinforceArmed });
 }

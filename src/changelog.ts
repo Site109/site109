@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-05',
+    title: {
+      en: 'Collective Operations Mode',
+      zh: '新增「集体作战」模式',
+    },
+    items: {
+      en: [
+        'Added Collective Operations mode alongside Solo Operation with dedicated leaderboard brackets',
+        'Deployed autonomous MTF Nu-7 allies across four cooperative roles that fight heal escort shield and defuse charges',
+        'Added wave-end allied reinforcements veteran promotions massive enemy waves and high-contrast battlefield visuals',
+      ],
+      zh: [
+        '主菜单新增作战编制切换 支持单兵作战与集体作战 并配备独立排行榜与云端存档校验',
+        '新增突击步枪手 重盾支援兵 医疗工程兵 精确射手四类自主友军 可互相救治 举盾护卫与抢险拆弹',
+        '每波结束后迎我军增援并使幸存队员晋升老兵 同时大幅倍增敌军波次与双向火网手电光影表现',
+      ],
+    },
+  },
+  {
     version: '0.3.4',
     date: '2026-12-05',
     title: {

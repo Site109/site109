@@ -143,7 +143,9 @@ h1 span { color: var(--paper); font-size: .75em; letter-spacing: -.065em; font-w
 h1 strong { color: var(--hot); font-weight: 900; margin-top: .12em; }
 :lang(zh) h1 strong { font-size: .76em; letter-spacing: -.045em; }
 .hero > p { color: #c3c9cf; font-size: clamp(1rem, 1.5vw, 1.22rem); line-height: 1.45; max-width: 32ch; }
-.difficulty { margin: clamp(1.55rem, 4.7vh, 3.1rem) 0 1.25rem; padding: 0; border: 0; }
+.difficulty { margin: clamp(1rem, 2.8vh, 1.85rem) 0 1.05rem; padding: 0; border: 0; }
+.op-mode { margin-bottom: .1rem; }
+.difficulty + .difficulty { margin-top: .75rem; }
 .difficulty legend, .eyebrow {
   color: var(--muted);
   font: 700 .76rem var(--mono);
@@ -165,7 +167,7 @@ h1 strong { color: var(--hot); font-weight: 900; margin-top: .12em; }
 .threat-select input:checked + label { background: #2e3640; color: #f2f4f6; }
 .threat-select label:hover { background: #252c34; }
 .threat-select input:focus-visible + label { outline: 2px solid #e9a23b; outline-offset: 1px; }
-#difficulty-description { color: var(--muted); font-size: .84rem; margin-top: .56rem; min-height: 1.1em; }
+#difficulty-description, #mode-description { color: var(--muted); font-size: .84rem; margin-top: .56rem; min-height: 1.1em; }
 .launch-actions, .sheet-footer, .stack { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
 .primary, .secondary, .flat {
   border-radius: 3px;
@@ -561,7 +563,8 @@ h1 strong { color: var(--hot); font-weight: 900; margin-top: .12em; }
 .wave-block { display: flex; gap: 1.15rem; padding: .6rem .82rem; }
 .wave-block span, .requisition span { display: block; }
 .wave-block strong, .requisition strong { display: block; margin-top: .14rem; font: 800 1.32rem/1.05 var(--mono); }
-.wave-block div + div strong { color: #ff8a6a; }
+.wave-block #hud-allies { color: #5effc8; }
+.wave-block #hud-hostiles { color: #ff8a6a; }
 .containment { padding: .46rem .68rem .56rem; }
 .containment > span { display: block; margin-bottom: .3rem; }
 #hud-cells { display: flex; gap: .55rem; }
