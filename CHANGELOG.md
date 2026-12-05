@@ -2,6 +2,11 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.14] - 2026-12-05
+
+### Changed
+- Restored Collective Operations `COLLECTIVE_MAX_ALLIES` to `16`, opening squad to `5`, wave-end reinforcements to `3–5`, and tuned ally survivability/suppression damage (`12.5` rifleman bursts, `64–74` marksman beams, `0.45/s` assist defusal) so squads hold the line against `2.65x` Coalition waves while keeping the player in the spotlight.
+
 ## [0.4.13] - 2026-12-05
 
 ### Changed

@@ -7,6 +7,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.14',
+    date: '2026-12-05',
+    title: {
+      en: 'Ally Squad Cap Restored',
+      zh: '回调友军编制规模以匹配大波次强度',
+    },
+    items: {
+      en: [
+        'Restored Collective Operations ally cap to 16 starting squad to 5 and wave reinforcements to 3 to 5 with moderate suppression damage so squads hold against large enemy waves',
+      ],
+      zh: [
+        '回调集体作战友军上限至 16 人 开局恢复 5 人满编与每波 3–5 人增援 并适度回暖单兵输出与续航以抗衡敌军海战术',
+      ],
+    },
+  },
+  {
     version: '0.4.13',
     date: '2026-12-05',
     title: {

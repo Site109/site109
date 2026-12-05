@@ -33,17 +33,17 @@ export interface AllyDefinition {
 }
 
 const ALLY_TABLE = {
-  rifleman: { hp: 115, armor: 35, speed: 138, r: 13, range: 400 },
-  vanguard: { hp: 175, armor: 95, speed: 108, r: 15, range: 300,
-    frontGuard: { halfAngle: Math.PI / 3.6, damageTaken: 0.42, turnRate: 5.5 } },
-  medic: { hp: 105, armor: 30, speed: 142, r: 13, range: 350 },
-  marksman: { hp: 95, armor: 25, speed: 118, r: 13, range: 690 },
+  rifleman: { hp: 140, armor: 50, speed: 140, r: 13, range: 415 },
+  vanguard: { hp: 220, armor: 125, speed: 110, r: 15, range: 310,
+    frontGuard: { halfAngle: Math.PI / 3.5, damageTaken: 0.38, turnRate: 5.8 } },
+  medic: { hp: 130, armor: 45, speed: 144, r: 13, range: 365 },
+  marksman: { hp: 115, armor: 35, speed: 120, r: 13, range: 720 },
 } satisfies Record<string, AllyDefinition>;
 export type AllyUnitType = keyof typeof ALLY_TABLE;
 export type AllyType = AllyUnitType;
 export const ALLY: Record<AllyUnitType, AllyDefinition> = ALLY_TABLE;
 export const COLLECTIVE_ENEMY_MUL = 2.65;
-export const COLLECTIVE_MAX_ALLIES = 8;
+export const COLLECTIVE_MAX_ALLIES = 16;
 
 export type EntrySide = 'N' | 'W' | 'E';
 export interface Wave {
@@ -197,11 +197,11 @@ export function buildStrategicAirdrop(wave: number, countMul: number): EnemyType
 }
 
 export function initialAllySquad(): AllyUnitType[] {
-  return ['rifleman', 'rifleman', 'vanguard', 'medic'];
+  return ['rifleman', 'rifleman', 'vanguard', 'medic', 'marksman'];
 }
 
 export function buildAllyReinforcements(wave: number, existing: readonly AllyUnitType[]): AllyUnitType[] {
-  const targetAdd = wave < 4 ? 2 : 3;
+  const targetAdd = wave < 3 ? 3 : wave < 7 ? 4 : 5;
   const slots = Math.max(0, COLLECTIVE_MAX_ALLIES - existing.length);
   const count = Math.min(targetAdd, slots);
   if (count <= 0) return [];
@@ -210,10 +210,10 @@ export function buildAllyReinforcements(wave: number, existing: readonly AllyUni
   const picks: AllyUnitType[] = [];
   for (let i = 0; i < count; i++) {
     let pick: AllyUnitType;
-    if (counts.medic < 1) pick = 'medic';
-    else if (counts.vanguard < 2 && i === 0) pick = 'vanguard';
-    else if (wave >= 3 && counts.marksman < 1 && i === count - 1) pick = 'marksman';
-    else pick = i % 3 === 1 && counts.vanguard < 2 ? 'vanguard' : 'rifleman';
+    if (counts.medic < 2) pick = 'medic';
+    else if (counts.vanguard < 3 && (counts.vanguard < counts.marksman || i === 0)) pick = 'vanguard';
+    else if (counts.marksman < 2 && i % 2 === 1) pick = 'marksman';
+    else pick = i % 3 === 0 && counts.vanguard < 3 ? 'vanguard' : 'rifleman';
     counts[pick]++;
     picks.push(pick);
   }
