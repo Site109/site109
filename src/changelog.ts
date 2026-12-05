@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.3.1',
+    date: '2026-12-05',
+    title: {
+      en: 'Coalition Reinforcement Rebalance',
+      zh: '联盟远程增援频率与规模调整',
+    },
+    items: {
+      en: [
+        'Lowered per-wave trigger probability of the Coalition Remote Reinforcement Delivery Protocol to 6%–20%',
+        'Greatly increased reinforcement squad size to 8–25+ extra hostiles with faster multi-lane drop cadence',
+        'Synchronized updated reinforcement caps with server anti-cheat wave bounds',
+      ],
+      zh: [
+        '下调每波触发联盟远程增援投送协议的概率至 6%–20% 避免过于频繁',
+        '大幅提升增援敌军规模至额外 8–25+ 名敌军 并加快多路投放节奏',
+        '同步更新服务端反作弊每波击杀与分数上限校验参数',
+      ],
+    },
+  },
+  {
     version: '0.3.0',
     date: '2026-12-05',
     title: {

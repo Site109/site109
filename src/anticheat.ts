@@ -82,7 +82,7 @@ export function computeWaveBounds(
   let reinforceScore = 0;
   let reinforceReward = 0;
   if (reinforced) {
-    reinforceCount = Math.max(3, Math.round((2 + Math.min(6, Math.floor((wave + 1) * 0.6))) * diff.count));
+    reinforceCount = data.reinforcementCount(wave, diff.count);
     const maxUnitScore = wave <= 1 ? 150 : wave === 2 ? 220 : 320;
     const maxUnitReward = wave <= 1 ? 18 : wave === 2 ? 26 : 40;
     reinforceScore = reinforceCount * maxUnitScore;

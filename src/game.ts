@@ -267,8 +267,8 @@ export class Operation {
     if (this.def.boss) this.queue.splice(2, 0, this.def.boss);
     this.reinforceQueue = [];
     this.reinforceIn = 0;
-    const reinforceChance = core.clamp(0.2 + this.wave * 0.02 + (this.diff.id === 'keter' ? 0.06 : this.diff.id === 'safe' ? -0.04 : 0), 0.16, 0.42);
-    this.reinforceArmed = typeof serverReinforceArmed === 'boolean' ? serverReinforceArmed : core.chance(reinforceChance);
+    const chance = data.reinforceChance(this.wave, this.diff.id);
+    this.reinforceArmed = typeof serverReinforceArmed === 'boolean' ? serverReinforceArmed : core.chance(chance);
     this.reinforceDelay = core.rand(6.5, 11);
     this.reinforceThreshold = Math.max(2, Math.ceil(this.queue.length * 0.35));
     this.spawnIn = 2.6;
@@ -488,14 +488,14 @@ export class Operation {
       this.triggerReinforcements();
     }
     this.reinforceIn -= dt;
-    if (!this.result && this.reinforceIn <= 0 && this.reinforceQueue.length && this.enemies.length < 34) {
+    if (!this.result && this.reinforceIn <= 0 && this.reinforceQueue.length && this.enemies.length < 38) {
       const type = this.reinforceQueue.shift()!;
       const point = core.pick(siteMap.entries[core.pick(['N', 'W', 'E'] as const)]);
       this.threats.spawn(type, point, {
         elite: !data.ENEMY[type].boss && core.chance((this.def.elite || 0) + 0.12),
       });
       effects.sparks(point.x, point.y, '#5cc6ff', 10, 220);
-      this.reinforceIn = Math.max(0.28, 0.65 - this.wave * 0.025);
+      this.reinforceIn = Math.max(0.24, 0.52 - this.wave * 0.022);
     }
     this.tactics.updateEnemyIntelligence();
     for (const e of this.enemies) if (!e.dead) this.threats.updateEnemy(e, dt);

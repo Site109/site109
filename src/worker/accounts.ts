@@ -162,8 +162,7 @@ async function verifyCheckpoint(secret: string, cp: RunCheckpoint): Promise<bool
 }
 
 function rollReinforceArmed(wave: number, diffId: DifficultyKey): boolean {
-  const raw = 0.2 + wave * 0.02 + (diffId === 'keter' ? 0.06 : diffId === 'safe' ? -0.04 : 0);
-  const chance = Math.min(0.42, Math.max(0.16, raw));
+  const chance = data.reinforceChance(wave, diffId);
   const buf = crypto.getRandomValues(new Uint32Array(1));
   return buf[0] / 4294967296 < chance;
 }

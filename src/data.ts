@@ -130,12 +130,21 @@ export const buildWave = function (n: number, _endless: boolean): Wave {
   return def;
 };
 
+export function reinforceChance(wave: number, diffId: DifficultyId): number {
+  const raw = 0.07 + Math.min(0.11, wave * 0.008) + (diffId === 'keter' ? 0.03 : diffId === 'safe' ? -0.02 : 0);
+  return Math.min(0.2, Math.max(0.06, raw));
+}
+
+export function reinforcementCount(wave: number, countMul: number): number {
+  return Math.max(8, Math.round((7 + Math.min(18, Math.floor(wave * 1.4))) * countMul));
+}
+
 export function buildReinforcements(wave: number, countMul: number): EnemyType[] {
   const pool: EnemyType[] = wave <= 1 ? ['trooper', 'trooper', 'breacher']
     : wave === 2 ? ['trooper', 'breacher', 'sapper']
     : wave <= 4 ? ['trooper', 'breacher', 'sapper', 'marksman', 'drone']
     : ['trooper', 'breacher', 'sapper', 'marksman', 'shield', 'adept', 'drone'];
-  const total = Math.max(3, Math.round((2 + Math.min(6, Math.floor((wave + 1) * 0.6))) * countMul));
+  const total = reinforcementCount(wave, countMul);
   const units: EnemyType[] = [];
   for (let i = 0; i < total; i++) units.push(pool[Math.floor(Math.random() * pool.length)]);
   return units;

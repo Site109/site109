@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.3.1] - 2026-12-05
+
+### Changed
+- Lowered Coalition Remote Reinforcement Delivery Protocol trigger chance to 6%–20% per wave.
+- Greatly increased reinforcement squad size (8–25+ extra hostiles) and drop cadence, synced with server anti-cheat wave bounds.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added
