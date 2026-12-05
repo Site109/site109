@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.13',
+    date: '2026-12-05',
+    title: {
+      en: 'Collective Balance and Tactical Enemy AI',
+      zh: '集体作战平衡性与敌军战术 AI 优化',
+    },
+    items: {
+      en: [
+        'Rebalanced allies to supportive suppression capped at 8 units with lower DPS slower defusal and partial wave recovery so the player drives key plays',
+        'Upgraded enemy AI with crossfire line avoidance corner peeking shield-escorted pushes cover retreats and undefended door routing',
+      ],
+      zh: [
+        '回调友军定位为战术牵制与协同掩护 最大编制调整至 8 人 并下调输出 拆弹速度与波后回血幅度 突出玩家主力地位',
+        '升级敌军战术 AI 支持交叉火力回避 掩体伸缩对枪 盾兵领队推进与爆破兵绕开重兵防守门偷袭 不再无脑迎火自杀',
+      ],
+    },
+  },
+  {
     version: '0.4.12',
     date: '2026-12-05',
     title: {

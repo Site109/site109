@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.13] - 2026-12-05
+
+### Changed
+- Rebalanced Collective Operations allies (`COLLECTIVE_MAX_ALLIES = 8`, initial squad `4`, moderate reinforcement size, ~45%–55% lower damage output, `0.34/s` assist defusal speed, partial wave-end recovery) so the player remains the decisive carry.
+- Upgraded `EnemyTactics` (`src/enemy-ai.ts`) with multi-defender crossfire exposure avoidance, corner peeking, riot-shield escort stacking, longer cover retreats under crossfire/low HP, and guard-aware sapper cell routing so hostiles no longer suicide straight into concentrated fire.
+
 ## [0.4.12] - 2026-12-05
 
 ### Changed

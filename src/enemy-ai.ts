@@ -99,7 +99,12 @@ function dangerAt(run: Operation, e: Enemy): Threat | null {
 
 function anchorFor(run: Operation, e: EnemyWithMind, contact?: Contact | null): CollisionBody | null {
   const ai = e.ai;
-  const ally = e.type === 'shield' ? nearbyAlly(run, e, (o, d) => o.type === 'sapper' && o.target ? 350 - d : 0)
+  const ally = e.type === 'shield'
+    ? nearbyAlly(run, e, (o, d) => {
+      if (o.type === 'sapper' && o.target) return 420 - d;
+      if ((o.type === 'trooper' || o.type === 'adept' || o.type === 'marksman') && o.ai.visible) return 290 - d;
+      return 0;
+    })
     : e.type === 'adept' ? nearbyAlly(run, e, (o, d) => {
       if (o.type === 'drone' || o.type === 'adept' || o.ward > 0.9) return 0;
       return 215 - d + (o.type === 'sapper' || o.boss ? 95 : 0) + 100 * (1 - o.hp / o.max);
@@ -120,12 +125,25 @@ function anchorFor(run: Operation, e: EnemyWithMind, contact?: Contact | null): 
   return null;
 }
 
+function nearbyDefenders(run: Operation, origin: Point, radius = 780): Point[] {
+  const list: Point[] = [];
+  if (run.player.hp > 0 && core.dist2(origin.x, origin.y, run.player.x, run.player.y) < radius ** 2) {
+    list.push(run.player);
+  }
+  for (const a of run.allies) {
+    if (!a.dead && core.dist2(origin.x, origin.y, a.x, a.y) < radius ** 2) list.push(a);
+  }
+  return list;
+}
+
 function planPosition(run: Operation, e: EnemyWithMind, target: Point | null | undefined, range: number, anchor: CollisionBody | null, danger: Threat | null, mode: EnemyMode): Point {
   const ai = e.ai;
   const facing = target ? Math.atan2(e.y - target.y, e.x - target.x) : e.angle;
   const flankAngle = ai.flankAngle;
   const others = run.enemies.filter((o): o is EnemyWithMind => o !== e && !o.dead && hasMind(o) &&
     core.dist2(e.x, e.y, o.x, o.y) < 420 ** 2);
+  const shields = e.type !== 'shield' ? others.filter(o => o.type === 'shield') : [];
+  const defenders = !e.boss && e.type !== 'shield' ? nearbyDefenders(run, e, 780) : [];
   let best: Point = e, high = -Infinity;
   function score(x: number, y: number, travel: number): void {
     const point = { x, y };
@@ -139,6 +157,21 @@ function planPosition(run: Operation, e: EnemyWithMind, target: Point | null | u
       if (ai.flank && mode === 'fight') {
         const angle = Math.atan2(y - target.y, x - target.x);
         value += 95 * Math.cos(core.angDiff(angle, flankAngle ?? facing));
+      }
+      if (defenders.length > 1) {
+        let lines = 0;
+        for (const u of defenders) {
+          if (core.dist2(x, y, u.x, u.y) < 740 ** 2 && clear(point, u)) lines++;
+        }
+        if (mode === 'cover') value -= lines * 185;
+        else if (lines > 1) value -= (lines - 1) * 140;
+      }
+      for (const s of shields) {
+        const ds = core.dist(x, y, s.x, s.y);
+        if (ds >= 40 && ds <= 120 && d > core.dist(s.x, s.y, target.x, target.y) + 18) {
+          value += 65;
+          break;
+        }
       }
     }
     if (anchor) value -= Math.abs(core.dist(x, y, anchor.x, anchor.y) - anchor.r) * 0.85;
@@ -286,9 +319,12 @@ export class EnemyTactics {
     }
 
     const pressured = (ai.pressureUntil || 0) > now;
-    const wounded = !e.boss && e.type !== 'breacher' && e.type !== 'shield' && e.hp < e.max * 0.4;
-    if (wounded && visible) ai.coverUntil = Math.max(ai.coverUntil || 0, now + 1.4);
-    if (e.type === 'trooper' && !ai.flank && !anchor && visible && !pressured && !wounded &&
+    const defenders = this.run.allies.length ? nearbyDefenders(this.run, e, 640) : [];
+    const crossfire = defenders.filter(u => clear(e, u)).length;
+    const outnumbered = crossfire >= 2 && !e.boss && e.type !== 'shield';
+    const wounded = !e.boss && e.type !== 'shield' && (e.hp < e.max * (outnumbered ? 0.6 : 0.4));
+    if (wounded && visible) ai.coverUntil = Math.max(ai.coverUntil || 0, now + (outnumbered ? 1.55 : 1.3));
+    if (e.type === 'trooper' && !ai.flank && !anchor && visible && !pressured && !wounded && !outnumbered &&
       now >= (ai.coverUntil || 0) && distance >= range * 0.55 && distance <= range * 1.15 &&
       nearbyAlly(this.run, e, (o, d) => {
         const goal = o.ai.goal;
@@ -299,14 +335,16 @@ export class EnemyTactics {
       ai.mode = 'fight';
       return;
     }
-    if (e.type !== 'shield' && e.type !== 'breacher' && !(e.lock > 0) &&
-      now >= (ai.coverReadyAt || 0) &&
-      ((pressured && e.cd > 0.2) || (e.type === 'marksman' && e.cd > 1.4))) {
-      ai.coverUntil = now + (e.type === 'marksman' ? 1.05 : 0.68);
-      ai.coverReadyAt = now + 2.9;
+    if (e.type !== 'shield' && !(e.lock > 0) && now >= (ai.coverReadyAt || 0) &&
+      ((outnumbered && e.cd > 0.25) || (pressured && e.cd > 0.2 && e.type !== 'breacher') || (e.type === 'marksman' && e.cd > 1.2))) {
+      ai.coverUntil = now + (e.type === 'marksman' ? 1.25 : outnumbered ? 1.35 : 0.78);
+      ai.coverReadyAt = now + (outnumbered ? 2.1 : 2.9);
     }
     const mode = now < (ai.coverUntil || 0) ? 'cover' : 'fight';
-    const preferred = (e.type === 'breacher' ? range * 0.73 : range * 0.86) * (wounded ? 1.3 : 1);
+    const baseDist = e.type === 'breacher' ? range * 0.76
+      : e.type === 'marksman' ? range * 1.04
+        : range * (this.run.allies.length ? 0.96 : 0.86);
+    const preferred = baseDist * (wounded || outnumbered ? 1.24 : 1);
     ai.goal = planPosition(this.run, e, ai.contact, preferred, anchor, null, mode);
     ai.mode = mode;
     if (mode === 'fight' && visible && distance > range * 1.2 && core.dist2(e.x, e.y, ai.goal.x, ai.goal.y) < 12 ** 2) {
@@ -324,9 +362,13 @@ export class EnemyTactics {
       const cost = M.routeCost(e, c.x, c.padY);
       if (cost > M.width * M.height) continue;
       const contact = ai.contact;
-      const guarded = contact && core.dist2(contact.x, contact.y, c.x, c.padY) < 265 ** 2 &&
-        clear(contact, { x: c.x, y: c.padY });
-      let score = cost + c.hp * 1.4 + (guarded ? 440 : 0) - (e.target === c ? 145 : 0);
+      let guards = 0;
+      for (const u of nearbyDefenders(this.run, { x: c.x, y: c.padY }, 320)) {
+        if (clear(u, { x: c.x, y: c.padY })) guards++;
+      }
+      if (!guards && contact && core.dist2(contact.x, contact.y, c.x, c.padY) < 265 ** 2 &&
+        clear(contact, { x: c.x, y: c.padY })) guards = 1;
+      let score = cost + c.hp * 1.4 + guards * 480 - (e.target === c ? 145 : 0);
       for (const o of this.run.enemies) if (o !== e && !o.dead && o.target === c) score += 620;
       if (score < low) { low = score; best = c; }
     }
