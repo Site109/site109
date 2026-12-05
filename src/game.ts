@@ -62,7 +62,12 @@ export class Operation {
   waveHits = 0;
   def: Wave = data.WAVES[0];
   queue: EnemyType[] = [];
+  reinforceQueue: EnemyType[] = [];
   spawnIn = 0;
+  private reinforceIn = 0;
+  private reinforceArmed = false;
+  private reinforceDelay = 0;
+  private reinforceThreshold = 0;
   banner?: Banner;
   message?: RadioLine & { until: number };
   interaction: Interaction | null = null;
@@ -211,7 +216,7 @@ export class Operation {
   get armorLimit() { return 50 + 25 * this.up.armor; }
   get intact() { return this.cells.filter(c => c.hp > 0).length; }
   get accuracy() { return this.shots ? Math.round(this.hits / this.shots * 100) : 0; }
-  get hostiles() { return this.queue.length + this.enemies.filter(e => !e.dead).length; }
+  get hostiles() { return this.queue.length + this.reinforceQueue.length + this.enemies.filter(e => !e.dead).length; }
   get mult() { return 1 + Math.min(3, Math.floor(this.combo / 5) * 0.5); }
 
   reserveLimit(i: number) { return Math.round(data.WEAPONS[i].reserve * (1 + this.up.ammo * 0.25)); }
@@ -239,6 +244,12 @@ export class Operation {
       [this.queue[i], this.queue[n]] = [this.queue[n], this.queue[i]];
     }
     if (this.def.boss) this.queue.splice(2, 0, this.def.boss);
+    this.reinforceQueue = [];
+    this.reinforceIn = 0;
+    const reinforceChance = core.clamp(0.2 + this.wave * 0.02 + (this.diff.id === 'keter' ? 0.06 : this.diff.id === 'safe' ? -0.04 : 0), 0.16, 0.42);
+    this.reinforceArmed = core.chance(reinforceChance);
+    this.reinforceDelay = core.rand(6.5, 11);
+    this.reinforceThreshold = Math.max(2, Math.ceil(this.queue.length * 0.35));
     this.spawnIn = 2.6;
     this.banner = { title: this.wave === data.FINAL_WAVE && !this.endless ? 'wave_final' : 'wave_title',
       subtitle: 'wave_sub_' + (this.wave <= 10 ? this.wave : 'x'), vars: { n: this.wave }, until: this.time + 3.1 };
@@ -311,6 +322,8 @@ export class Operation {
 
   clearWave() {
     this.projectiles.length = 0;
+    this.reinforceQueue.length = 0;
+    this.reinforceArmed = false;
     this.devices = this.devices.filter(d => d.type !== 'frag');
     this.marks.length = 0;
     const bonus = Math.round((145 + this.wave * 29 + this.intact * 32) * this.diff.reward);
@@ -447,6 +460,20 @@ export class Operation {
       });
       this.spawnIn = Math.max(0.35, 1.04 - this.wave * 0.052);
     }
+    if (!this.result && this.reinforceArmed && !this.clearIn && this.waveTime >= this.reinforceDelay &&
+      (this.queue.length <= this.reinforceThreshold || this.hostiles <= 4)) {
+      this.triggerReinforcements();
+    }
+    this.reinforceIn -= dt;
+    if (!this.result && this.reinforceIn <= 0 && this.reinforceQueue.length && this.enemies.length < 34) {
+      const type = this.reinforceQueue.shift()!;
+      const point = core.pick(siteMap.entries[core.pick(['N', 'W', 'E'] as const)]);
+      this.threats.spawn(type, point, {
+        elite: !data.ENEMY[type].boss && core.chance((this.def.elite || 0) + 0.12),
+      });
+      effects.sparks(point.x, point.y, '#5cc6ff', 10, 220);
+      this.reinforceIn = Math.max(0.28, 0.65 - this.wave * 0.025);
+    }
     this.tactics.updateEnemyIntelligence();
     for (const e of this.enemies) if (!e.dead) this.threats.updateEnemy(e, dt);
     for (const a of this.anomalies) this.threats.updateAnomaly(a, dt);
@@ -464,6 +491,18 @@ export class Operation {
         audio.setMusic(1);
       } else if ((this.clearIn -= dt) <= 0) this.clearWave();
     } else this.clearIn = 0;
+  }
+
+  triggerReinforcements() {
+    this.reinforceArmed = false;
+    const extra = data.buildReinforcements(this.wave, this.diff.count);
+    this.reinforceQueue.push(...extra);
+    this.reinforceIn = 0.5;
+    this.banner = { title: 'reinforce_title', subtitle: 'reinforce_sub', vars: { n: extra.length }, until: this.time + 2.6 };
+    this.notify('alert_reinforce', { n: extra.length }, 'danger');
+    this.radio('c_goc', 'com_reinforce_goc');
+    this.radio('c_site', 'com_reinforce_site', {}, 3.6);
+    audio.play('horn', { ui: true, p: 1.15 });
   }
 
   updatePlayer(dt: number, input: InputSnapshot) {

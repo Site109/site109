@@ -130,6 +130,17 @@ export const buildWave = function (n: number, _endless: boolean): Wave {
   return def;
 };
 
+export function buildReinforcements(wave: number, countMul: number): EnemyType[] {
+  const pool: EnemyType[] = wave <= 1 ? ['trooper', 'trooper', 'breacher']
+    : wave === 2 ? ['trooper', 'breacher', 'sapper']
+    : wave <= 4 ? ['trooper', 'breacher', 'sapper', 'marksman', 'drone']
+    : ['trooper', 'breacher', 'sapper', 'marksman', 'shield', 'adept', 'drone'];
+  const total = Math.max(3, Math.round((2 + Math.min(6, Math.floor((wave + 1) * 0.6))) * countMul));
+  const units: EnemyType[] = [];
+  for (let i = 0; i < total; i++) units.push(pool[Math.floor(Math.random() * pool.length)]);
+  return units;
+}
+
 /* Shop catalogue. kind decides how it is applied in game.js */
 export const SHOP: ShopEntry[] = [
   { id: 'w_b12', cat: 'weapons', kind: 'weapon', wpn: 2, cost: 450 },

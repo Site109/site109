@@ -673,6 +673,10 @@ Object.assign(STR.en, {
   arm_purchase: 'Purchase {item}',
   man_tip: 'Charges planted on containment doors detonate after a short fuse. Repeated detonations breach a cell and release its anomaly. Reinforce damaged cells in the armory.',
   dash_ready: 'Ready',
+  reinforce_title: 'Coalition Drop', reinforce_sub: 'Remote reinforcement delivery protocol active',
+  alert_reinforce: 'Reinforcement protocol · +{n} hostiles',
+  com_reinforce_goc: 'Remote reinforcement delivery protocol engaged. Deploying reserve strike team.',
+  com_reinforce_site: 'Warning: Coalition remote reinforcement drop detected on outer perimeter.',
 });
 
 Object.assign(STR.zh, {
@@ -731,4 +735,8 @@ Object.assign(STR.zh, {
   arm_purchase: '购买{item}',
   man_tip: '安放在收容间门上的炸药会在短暂倒计时后引爆。收容间多次受损会失效并释放异常。可以在军械库修复受损的收容间。',
   dash_ready: '就绪',
+  reinforce_title: '联盟远程增援投送协议', reinforce_sub: '敌军预备打击分队正在远程投放',
+  alert_reinforce: '远程增援协议启动 · 敌军 +{n}',
+  com_reinforce_goc: '联盟远程增援投送协议已启动，正在向站点投放预备打击分队。',
+  com_reinforce_site: '警报：外围防区侦测到联盟远程增援投送信号，注意多线拦截。',
 });

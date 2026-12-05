@@ -408,6 +408,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     $('banner').hidden = session.state !== 'play' || !s.banner || s.banner.until <= s.time;
     $('banner').classList.toggle('end', !!(s.banner && s.banner.end));
     $('banner').classList.toggle('clear', !!(s.banner && s.banner.title === 'wave_clear'));
+    $('banner').classList.toggle('reinforce', !!(s.banner && s.banner.title === 'reinforce_title'));
     if (!$('banner').hidden && s.banner) {
       text('banner-title', t(s.banner.title, s.banner.vars));
       text('banner-sub', t(s.banner.subtitle, s.banner.vars));
