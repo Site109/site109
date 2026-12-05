@@ -181,6 +181,14 @@ h1 strong { color: var(--hot); font-weight: 900; margin-top: .12em; }
 .secondary:hover { background: #2f3741; }
 .flat { padding: .63rem .72rem; color: var(--muted); }
 .flat:hover { background: #b4c3d217; color: var(--paper); }
+.launch-guide { max-width: 52ch; color: var(--soft); font-size: .88rem; line-height: 1.45; }
+.launch-guide > :not([hidden]) { margin-top: .72rem; }
+#install-guide { display: flex; align-items: center; flex-wrap: wrap; gap: .15rem .55rem; }
+#install-game { margin-left: -.72rem; color: var(--paper); }
+.landscape-hint { display: none; color: var(--paper); }
+@media (orientation: portrait) and (any-pointer: coarse) {
+  .landscape-hint { display: block; }
+}
 .language { color: var(--paper); background: #1c2228ac; font-size: .88rem; }
 .feed-label {
   position: absolute;

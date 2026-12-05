@@ -5,11 +5,13 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal) {
   if (import.meta.env.DEV || !window.isSecureContext || !/^https?:$/.test(location.protocol) || !('serviceWorker' in navigator)) return;
 
   const install = document.querySelector<HTMLButtonElement>('#install-game');
+  const installGuide = document.getElementById('install-guide');
+  const installHint = document.getElementById('install-hint');
   const update = document.querySelector<HTMLButtonElement>('#update-game');
   const iosHint = document.getElementById('ios-install');
   const status = document.getElementById('offline-status');
   const settings = document.querySelector<HTMLElement>('.pwa-settings');
-  if (!install || !update || !iosHint || !status || !settings) return;
+  if (!install || !installGuide || !installHint || !update || !iosHint || !status || !settings) return;
   const standalone = window.matchMedia('(display-mode: standalone)');
   let installPrompt: BeforeInstallPromptEvent | null = null;
   let installed = false;
@@ -18,8 +20,13 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal) {
 
   const showInstallOptions = () => {
     const inApp = installed || standalone.matches || navigator.standalone === true;
+    const useShareMenu = !installPrompt && navigator.standalone === false;
+    installGuide.hidden = inApp;
     install.hidden = inApp || !installPrompt;
-    iosHint.hidden = inApp || !!installPrompt || navigator.standalone !== false;
+    iosHint.hidden = inApp || !useShareMenu;
+    const key = installPrompt ? 'pwa_offline_play' : useShareMenu ? 'pwa_ios' : 'pwa_browser';
+    installHint.dataset.i18n = key;
+    installHint.textContent = translations.t(key);
   };
 
   window.addEventListener('beforeinstallprompt', event => {
@@ -37,11 +44,12 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal) {
     const prompt = installPrompt;
     if (!prompt) return;
     installPrompt = null;
-    showInstallOptions();
     try {
       await prompt.prompt();
     } catch {
       // A browser can withdraw an install offer before the click reaches it.
+    } finally {
+      if (!signal.aborted) showInstallOptions();
     }
   }, { signal });
 

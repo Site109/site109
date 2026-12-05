@@ -63,6 +63,13 @@
         <button type="button" class="primary" id="begin" data-i18n="menu_start"></button>
         <button type="button" class="secondary" id="endless" data-i18n="menu_endless"></button>
       </div>
+      <div class="launch-guide">
+        <p class="landscape-hint" data-i18n="menu_landscape"></p>
+        <div id="install-guide" hidden>
+          <button type="button" class="flat" id="install-game" data-i18n="pwa_install" aria-describedby="install-hint" hidden></button>
+          <p id="install-hint" data-i18n="pwa_browser"></p>
+        </div>
+      </div>
     </div>
 
     <aside class="feed-label" aria-hidden="true">
@@ -79,7 +86,6 @@
         <button type="button" class="flat" id="manual-open" data-i18n="menu_manual"></button>
         <button type="button" class="flat" id="settings-open" data-i18n="menu_settings"></button>
         <button type="button" class="flat" id="credits-open" data-i18n="menu_credits"></button>
-        <button type="button" class="flat" id="install-game" data-i18n="pwa_install" hidden></button>
         <button type="button" class="flat" id="update-game" data-i18n="pwa_update" hidden></button>
       </nav>
       <div class="record"><span data-i18n="best"></span> <b id="best"></b></div>

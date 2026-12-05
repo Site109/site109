@@ -620,7 +620,10 @@ export function applyI18n(root: ParentNode = document) {
 Object.assign(STR.en, {
   pwa_install: 'Install game', pwa_update: 'Update game',
   pwa_preparing: 'Downloading game for offline play', pwa_ready: 'Ready to play offline',
-  pwa_unavailable: 'Offline download unavailable', pwa_ios: 'To install choose Add to Home Screen from the Share menu',
+  pwa_unavailable: 'Offline download unavailable', pwa_offline_play: 'Quick access and offline play',
+  pwa_browser: 'Look for Install app or Add to Home Screen in your browser menu',
+  pwa_ios: 'In Share choose Add to Home Screen and turn on Open as Web App if shown',
+  menu_landscape: 'Turn your device sideways to play in landscape',
   brand: 'SCP Foundation', connection: 'SCiPNET secure terminal',
   incident: 'Containment emergency', feed_live: 'Live surveillance', feed_name: 'Containment access',
   hud_map: 'Site radar', pause_title_button: 'Pause', hint_dash_short: 'Dash',
@@ -639,7 +642,10 @@ Object.assign(STR.en, {
 Object.assign(STR.zh, {
   pwa_install: '安装游戏', pwa_update: '更新游戏',
   pwa_preparing: '正在下载离线游戏', pwa_ready: '已可离线游玩',
-  pwa_unavailable: '离线资源下载不可用', pwa_ios: '安装游戏请在分享菜单中选择添加到主屏幕',
+  pwa_unavailable: '离线资源下载不可用', pwa_offline_play: '快速打开游戏并离线游玩',
+  pwa_browser: '在浏览器菜单中选择安装应用或添加到主屏幕',
+  pwa_ios: '在分享菜单中选择添加到主屏幕 如有作为网页 App 打开选项请开启',
+  menu_landscape: '建议旋转设备横屏游玩',
   brand: 'SCP 基金会', connection: 'SCiPNET 安全终端',
   incident: '收容紧急事态', feed_live: '实时监控', feed_name: '收容区入口',
   hud_map: '站点雷达', pause_title_button: '暂停', hint_dash_short: '冲刺',
