@@ -6,7 +6,7 @@ A top-down shooter set in the SCP Foundation universe. Global Occult Coalition s
 
 Play at [site109.click](https://site109.click/) or download the static game ZIP from [GitHub Releases](https://github.com/Site109/site109/releases). Extract the ZIP and serve that directory over HTTP or HTTPS. For local play, run `python3 -m http.server 8000 --bind 127.0.0.1` in the extracted directory and open [localhost:8000](http://localhost:8000/).
 
-The [GitHub Pages site](https://site109.github.io/site109/) is also available.
+The [old GitHub Pages address](https://site109.github.io/site109/) redirects to site109.click.
 
 - WASD move, mouse aim, left click fire
 - Space dash, R reload, 1 to 6 or wheel switch weapons

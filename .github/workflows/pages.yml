@@ -1,67 +1,29 @@
-name: Deploy Site-109
+name: Publish GitHub Pages redirect
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
+  redirect:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/upload-artifact@v6
-        with:
-          name: site109-worker-assets
-          path: dist/
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v6
+      - name: Redirect legacy URLs
+        run: cp pages-redirect/index.html pages-redirect/404.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: pages-redirect/
       - id: deploy
         uses: actions/deploy-pages@v4
-
-  cloudflare:
-    name: Deploy to Cloudflare Workers
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: cloudflare-worker
-      url: https://site109.click
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 26.12.1
-      - uses: actions/download-artifact@v7
-        with:
-          name: site109-worker-assets
-          path: dist/
-      - name: Deploy Worker
-        run: npm exec --yes --package=cf@1.0.0-rc.2 -- cf deploy dist
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
