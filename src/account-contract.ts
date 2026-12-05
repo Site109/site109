@@ -1,7 +1,8 @@
 export type AccountRequest = { action: 'logout' } | { action: 'register' | 'login'; username: string; password: string };
 export type AccountError = 'invalid_request' | 'invalid_username' | 'invalid_password' | 'username_taken' |
-  'invalid_credentials' | 'rate_limited' | 'unauthorized' | 'unavailable';
-export type AccountResponse = { username: string | null } | { error: AccountError };
+  'invalid_credentials' | 'rate_limited' | 'unauthorized' | 'unavailable' |
+  'cheat_detected' | 'account_suspended' | 'run_expired';
+export type AccountResponse = { username: string | null; suspended?: boolean; flags?: number } | { error: AccountError };
 
 export type GameMode = 'operation' | 'endless';
 export type DifficultyKey = 'safe' | 'euclid' | 'keter';
@@ -54,6 +55,8 @@ export interface SavedSentry {
 
 export interface RunCheckpoint {
   version: 1;
+  runId?: string;
+  sig?: string;
   endless: boolean;
   difficulty: DifficultyKey;
   wave: number;
@@ -142,6 +145,113 @@ export type LeaderboardSubmitResponse = {
   entry: LeaderboardEntry;
   improved: boolean;
 } | { error: AccountError };
+
+export interface RunStartResponse {
+  runId: string;
+  waveToken: string;
+  reinforceArmed: boolean;
+}
+
+export interface RunWaveRequest {
+  runId: string;
+  waveToken: string;
+  wave: number;
+  score: number;
+  credits: number;
+  kills: number;
+  shots: number;
+  hits: number;
+  time: number;
+  waveTime: number;
+  waveKills: number;
+  waveShots: number;
+  waveHits: number;
+  cells: number[];
+  reinforced: boolean;
+  checkpoint: RunCheckpoint | null;
+  tamperFlags: string[];
+}
+
+export interface RunWaveResponse {
+  ok: true;
+  waveToken: string;
+  checkpoint: RunCheckpoint | null;
+  updatedAt: number;
+}
+
+export interface RunNextRequest {
+  runId: string;
+  waveToken: string;
+  checkpoint: RunCheckpoint;
+}
+
+export interface RunNextResponse {
+  ok: true;
+  waveToken: string;
+  reinforceArmed: boolean;
+  checkpoint: RunCheckpoint;
+}
+
+export interface RunArmoryRequest {
+  runId: string;
+  waveToken: string;
+  checkpoint: RunCheckpoint;
+}
+
+export interface RunArmoryResponse {
+  ok: true;
+  checkpoint: RunCheckpoint;
+  updatedAt: number;
+}
+
+export interface RunResumeRequest {
+  runId: string;
+}
+
+export interface RunResumeResponse {
+  ok: true;
+  waveToken: string;
+  checkpoint: RunCheckpoint;
+}
+
+export interface RunFinishRequest {
+  runId: string;
+  waveToken: string;
+  mode: GameMode;
+  difficulty: DifficultyKey;
+  wave: number;
+  score: number;
+  credits: number;
+  kills: number;
+  shots: number;
+  hits: number;
+  accuracy: number;
+  intact: number;
+  time: number;
+  waveTime: number;
+  cells: number[];
+  reinforced: boolean;
+  outcome: RunOutcome;
+  tamperFlags: string[];
+}
+
+export interface RunFinishResponse {
+  ok: true;
+  recordUpdated: boolean;
+  records: CloudRecords;
+  leaderboard: Extract<LeaderboardSubmitResponse, { entry: LeaderboardEntry }> | null;
+}
+
+export interface RunContinueRequest {
+  runId: string;
+  waveToken: string;
+}
+
+export interface RunContinueResponse {
+  ok: true;
+  waveToken: string;
+  reinforceArmed: boolean;
+}
 
 export function normalizedUsername(value: string): string | null {
   const name = value.normalize('NFKC').trim();
@@ -323,6 +433,8 @@ export function sanitizeCheckpoint(raw: unknown): RunCheckpoint | null {
 
   return {
     version: 1,
+    runId: typeof input.runId === 'string' && /^[a-zA-Z0-9_-]{8,64}$/.test(input.runId) ? input.runId : undefined,
+    sig: typeof input.sig === 'string' && /^[a-f0-9]{64}$/.test(input.sig) ? input.sig : undefined,
     endless: input.endless,
     difficulty: input.difficulty,
     wave,

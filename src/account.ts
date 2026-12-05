@@ -8,14 +8,28 @@ import {
   validPassword,
 } from './account-contract';
 import type {
+  AccountError,
   AccountRequest,
   AccountResponse,
   CloudRecords,
-  CloudSavePatch,
   CloudSavePutResponse,
   CloudSaveResponse,
   CloudSettings,
+  DifficultyKey,
+  GameMode,
+  RunArmoryRequest,
+  RunArmoryResponse,
   RunCheckpoint,
+  RunContinueRequest,
+  RunContinueResponse,
+  RunFinishRequest,
+  RunFinishResponse,
+  RunNextRequest,
+  RunNextResponse,
+  RunResumeResponse,
+  RunStartResponse,
+  RunWaveRequest,
+  RunWaveResponse,
 } from './account-contract';
 import * as core from './core';
 import { t } from './i18n';
@@ -34,8 +48,18 @@ export interface AccountHost {
 export interface AccountController {
   readonly username: string | null;
   readonly online: boolean;
-  syncSave(patch: CloudSavePatch, immediate?: boolean): void;
+  readonly suspended: boolean;
+  syncSettings(settings: CloudSettings): void;
+  discardCheckpoint(): void;
   refreshProfile(): void;
+  startRun(mode: GameMode, difficulty: DifficultyKey): Promise<RunStartResponse | { error: AccountError } | null>;
+  reportWave(body: RunWaveRequest): Promise<RunWaveResponse | { error: AccountError } | null>;
+  saveArmory(body: RunArmoryRequest): Promise<RunArmoryResponse | { error: AccountError } | null>;
+  advanceWave(body: RunNextRequest): Promise<RunNextResponse | { error: AccountError } | null>;
+  resumeRun(runId: string): Promise<RunResumeResponse | { error: AccountError } | null>;
+  finishRun(body: RunFinishRequest): Promise<RunFinishResponse | { error: AccountError } | null>;
+  continueRun(body: RunContinueRequest): Promise<RunContinueResponse | { error: AccountError } | null>;
+  handleModeration(error?: AccountError): void;
 }
 
 type SyncState = 'idle' | 'syncing' | 'synced' | 'error';
@@ -63,6 +87,7 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
   const confirm = element<HTMLInputElement>('account-confirm');
   const status = element('account-status');
   const syncPill = element('cloud-sync-pill');
+  const securityPill = element('cloud-security-pill');
   const saveSummary = element('cloud-save-summary');
   const saveEmpty = element('cloud-save-empty');
   const saveActions = element('cloud-save-actions');
@@ -76,12 +101,14 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
 
   let name: string | null = null;
   let apiOnline = false;
+  let suspended = false;
+  let flagsCount = 0;
   let guideDismissed = false;
   let mode: 'register' | 'login' = 'register';
   let pending = false;
   let syncState: SyncState = 'idle';
   let lastSyncedAt = 0;
-  let pendingPatch: CloudSavePatch = {};
+  let pendingSettings: CloudSettings | null = null;
   let flushTimer: number | undefined;
 
   signal.addEventListener('abort', () => {
@@ -125,6 +152,9 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
       const clock = new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       syncPill.textContent = t(pillKey) + ' · ' + clock;
     }
+
+    securityPill.dataset.state = suspended ? 'error' : 'ready';
+    label(securityPill, suspended ? 'ac_suspended' : 'ac_verified');
 
     const cp = host.getCheckpoint();
     saveSummary.hidden = !cp;
@@ -194,7 +224,7 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     return await response.json() as CloudSaveResponse;
   }
 
-  async function callPutSave(patch: CloudSavePatch): Promise<CloudSavePutResponse> {
+  async function callPutSave(patch: { settings?: Partial<CloudSettings>; checkpoint?: null }): Promise<CloudSavePutResponse> {
     const response = await fetch(saveEndpoint, {
       signal, cache: 'no-store', method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -204,47 +234,71 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     return await response.json() as CloudSavePutResponse;
   }
 
-  async function flushSave(): Promise<void> {
+  async function postJson<Res>(path: string, body: unknown): Promise<Res | { error: AccountError } | null> {
+    if (name === null) return null;
+    try {
+      const response = await fetch(new URL(path, document.baseURI), {
+        signal, cache: 'no-store', method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!response.headers.get('Content-Type')?.includes('application/json')) return null;
+      const result = await response.json() as Res | { error: AccountError };
+      if (result && typeof result === 'object' && 'error' in result) handleModeration(result.error);
+      return result;
+    } catch {
+      return null;
+    }
+  }
+
+  function handleModeration(error?: AccountError): void {
+    if (error === 'account_suspended') {
+      suspended = true;
+      flagsCount++;
+      renderProfile();
+    } else if (error === 'cheat_detected') {
+      flagsCount++;
+      renderProfile();
+    }
+  }
+
+  async function flushSettings(): Promise<void> {
     if (flushTimer !== undefined) {
       window.clearTimeout(flushTimer);
       flushTimer = undefined;
     }
-    const patch = pendingPatch;
-    pendingPatch = {};
-    if (name === null || !Object.keys(patch).length) return;
+    const next = pendingSettings;
+    pendingSettings = null;
+    if (name === null || !next) return;
     syncState = 'syncing';
     renderProfile();
     try {
-      const result = await callPutSave(patch);
+      const result = await callPutSave({ settings: next });
       if (signal.aborted) return;
-      if ('error' in result) {
-        syncState = 'error';
-      } else {
-        syncState = 'synced';
-        lastSyncedAt = result.updatedAt;
-      }
+      if ('error' in result) syncState = 'error';
+      else { syncState = 'synced'; lastSyncedAt = result.updatedAt; }
     } catch {
       if (!signal.aborted) syncState = 'error';
     }
     if (!signal.aborted) renderProfile();
   }
 
-  function syncSave(patch: CloudSavePatch, immediate = false): void {
+  function syncSettings(next: CloudSettings): void {
     if (name === null) return;
-    Object.assign(pendingPatch, patch);
-    if (immediate) {
-      void flushSave();
-      return;
-    }
+    pendingSettings = next;
     if (flushTimer !== undefined) window.clearTimeout(flushTimer);
-    flushTimer = window.setTimeout(() => { void flushSave(); }, 450);
+    flushTimer = window.setTimeout(() => { void flushSettings(); }, 450);
   }
 
-  function pickNewerCheckpoint(a: RunCheckpoint | null, b: RunCheckpoint | null): RunCheckpoint | null {
-    if (!a) return b;
-    if (!b) return a;
-    if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? a : b;
-    return a.wave >= b.wave ? a : b;
+  function discardCheckpoint(): void {
+    if (name === null) return;
+    void callPutSave({ checkpoint: null }).then(res => {
+      if (!signal.aborted && 'ok' in res) {
+        syncState = 'synced';
+        lastSyncedAt = res.updatedAt;
+        renderProfile();
+      }
+    }).catch(() => { /* offline ignore */ });
   }
 
   async function pullCloudSave(explicitLogin: boolean): Promise<void> {
@@ -260,56 +314,33 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
         return;
       }
 
-      const localRecords = host.getRecords();
-      const localCheckpoint = host.getCheckpoint();
       const cloud = result.save;
-
       if (!cloud) {
-        await callPutSave({
-          records: localRecords,
-          settings: currentSettings(),
-          checkpoint: localCheckpoint,
-        });
+        host.applyCloudSave({ records: {}, checkpoint: null });
+        const putRes = await callPutSave({ settings: currentSettings() });
         if (!signal.aborted) {
-          syncState = 'synced';
-          lastSyncedAt = Date.now();
+          syncState = 'ok' in putRes ? 'synced' : 'error';
+          if ('ok' in putRes) lastSyncedAt = putRes.updatedAt;
           renderProfile();
+          host.refreshUi();
         }
         return;
-      }
-
-      const mergedRecords: CloudRecords = { ...cloud.records };
-      let pushRecords = false;
-      for (const [key, value] of Object.entries(localRecords)) {
-        if (value > (mergedRecords[key] ?? 0)) {
-          mergedRecords[key] = value;
-          pushRecords = true;
-        }
       }
 
       const localSettingsAt = Number(core.store.get('settingsAt', 0)) || 0;
       const cloudSettings = sanitizeSettings(cloud.settings);
       const hasCloudSettings = !!(cloudSettings && Object.keys(cloudSettings).length);
       const applyCloudSettings = hasCloudSettings && (explicitLogin || cloud.updatedAt > localSettingsAt);
-
       const cloudCp = cloud.checkpoint ? sanitizeCheckpoint(cloud.checkpoint) : null;
-      const chosenCp = pickNewerCheckpoint(cloudCp, localCheckpoint);
-      const pushCheckpoint = chosenCp !== null && (!cloudCp || chosenCp.updatedAt > cloudCp.updatedAt);
 
       host.applyCloudSave({
-        records: sanitizeRecords(mergedRecords) ?? {},
+        records: sanitizeRecords(cloud.records) ?? {},
         settings: applyCloudSettings ? cloudSettings : undefined,
-        checkpoint: chosenCp,
+        checkpoint: cloudCp,
       });
 
-      const backPatch: CloudSavePatch = {};
-      if (pushRecords) backPatch.records = mergedRecords;
-      if (pushCheckpoint) backPatch.checkpoint = chosenCp;
       if (!hasCloudSettings || (!applyCloudSettings && localSettingsAt > cloud.updatedAt)) {
-        backPatch.settings = currentSettings();
-      }
-      if (Object.keys(backPatch).length) {
-        const putResult = await callPutSave(backPatch);
+        const putResult = await callPutSave({ settings: currentSettings() });
         if (!signal.aborted && 'ok' in putResult) lastSyncedAt = putResult.updatedAt;
       } else {
         lastSyncedAt = cloud.updatedAt;
@@ -338,21 +369,24 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
       if (signal.aborted) return;
       if ('error' in result) { message('account_' + result.error); return; }
       name = result.username;
+      suspended = !!result.suspended;
+      flagsCount = result.flags ?? 0;
       form.reset();
       if (body.action === 'logout') {
         mode = 'login';
         syncState = 'idle';
+        suspended = false;
+        flagsCount = 0;
         lastSyncedAt = 0;
-        pendingPatch = {};
+        pendingSettings = null;
         if (flushTimer !== undefined) { window.clearTimeout(flushTimer); flushTimer = undefined; }
         host.applyCloudSave({ records: {}, checkpoint: null });
         host.refreshUi();
       } else if (body.action === 'register') {
-        syncSave({
-          records: host.getRecords(),
-          settings: currentSettings(),
-          checkpoint: host.getCheckpoint(),
-        }, true);
+        host.applyCloudSave({ records: {}, checkpoint: null });
+        host.refreshUi();
+        pendingSettings = currentSettings();
+        void flushSettings();
       } else {
         void pullCloudSave(true);
       }
@@ -409,7 +443,7 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
   resumeBtn.addEventListener('click', () => { host.resumeCheckpoint(); }, { signal });
   deleteBtn.addEventListener('click', () => {
     host.applyCloudSave({ records: host.getRecords(), checkpoint: null });
-    syncSave({ checkpoint: null }, true);
+    discardCheckpoint();
     renderProfile();
     host.refreshUi();
   }, { signal });
@@ -418,6 +452,8 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     if (signal.aborted || !('username' in result)) return;
     apiOnline = true;
     name = result.username;
+    suspended = !!result.suspended;
+    flagsCount = result.flags ?? 0;
     render();
     opener.hidden = false;
     host.onApiReady();
@@ -428,8 +464,18 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
   return {
     get username() { return name; },
     get online() { return apiOnline; },
-    syncSave,
+    get suspended() { return suspended; },
+    syncSettings,
+    discardCheckpoint,
     refreshProfile: renderProfile,
+    startRun: (m, d) => postJson<RunStartResponse>('./api/run/start', { mode: m, difficulty: d }),
+    reportWave: body => postJson<RunWaveResponse>('./api/run/wave', body),
+    saveArmory: body => postJson<RunArmoryResponse>('./api/run/armory', body),
+    advanceWave: body => postJson<RunNextResponse>('./api/run/next', body),
+    resumeRun: runId => postJson<RunResumeResponse>('./api/run/resume', { runId }),
+    finishRun: body => postJson<RunFinishResponse>('./api/run/finish', body),
+    continueRun: body => postJson<RunContinueResponse>('./api/run/continue', body),
+    handleModeration,
   };
 }
 

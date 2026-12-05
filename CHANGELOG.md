@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.3.0] - 2026-12-05
+
+### Added
+- Server-issued `run_sessions` with chained HMAC `waveToken` verification across `/api/run/*` endpoints and HMAC-signed Armory checkpoints.
+- Per-wave upper-bound physics & economy audits (`src/anticheat.ts`) covering score, credits, kills, fire rate, accuracy, Armory spending deltas, minimum clear duration, and wall-clock speedhack detection.
+- Client-side `RunGuard` XOR shadow counters for score/credits/kills, attribute overflow guards, and `performance.now` vs `Date.now` clock drift checks.
+- Violation auditing (`anticheat_flags`) and automatic leaderboard purge & suspension (`account_bans`), with direct `/api/leaderboard` POST and unverified `/api/save` record/checkpoint writes locked down.
+
 ## [0.2.1] - 2026-12-05
 
 ### Added

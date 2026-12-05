@@ -304,6 +304,7 @@ h1 strong { color: var(--hot); font-weight: 900; margin-top: .12em; }
 .account-status { margin-top: .75rem; color: var(--soft); font-size: .88rem; }
 .account-profile { display: grid; gap: .9rem; margin-top: .6rem; }
 .cloud-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.cloud-pills { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
 .cloud-card {
   display: grid;
   gap: .5rem;

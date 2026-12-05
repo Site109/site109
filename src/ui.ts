@@ -48,6 +48,11 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   let run: Operation | null = null;
   let selectedEndless = false, settingsFrom: 'menu' | 'pause' = 'menu', leaderboardFrom: 'menu' | 'report' = 'menu';
   let changelogFrom: 'menu' | 'settings' = 'menu';
+  let activeRunId: string | null = null;
+  let activeWaveToken: string | null = null;
+  let runNonce = 0;
+  let runChain: Promise<void> = Promise.resolve();
+  let armoryTimer: number | undefined;
   let manualTab: ManualTab = 'controls', category: ShopCategory = 'weapons';
   let checkpoint: RunCheckpoint | null = sanitizeCheckpoint(core.store.get('checkpoint', null));
   const record: Record<string, number> = {};
@@ -158,17 +163,37 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
 
   function deploy() {
     audio.init();
-    commitCheckpoint(null, true);
+    if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
+    saveCheckpointLocal(null);
+    const myNonce = ++runNonce;
+    activeRunId = null;
+    activeWaveToken = null;
     run = new Operation(selectedEndless, core.settings.difficulty);
     renderer.snap(run.player);
     show('play');
+    if (account.username !== null && !account.suspended) {
+      const mode = selectedEndless ? 'endless' : 'operation';
+      const diff = (data.DIFFS[core.settings.difficulty] || data.DIFFS[1]).id;
+      runChain = runChain.then(async () => {
+        if (signal.aborted || myNonce !== runNonce) return;
+        const res = await account.startRun(mode, diff);
+        if (signal.aborted || myNonce !== runNonce || !res || 'error' in res) return;
+        activeRunId = res.runId;
+        activeWaveToken = res.waveToken;
+        if (run) {
+          run.runId = res.runId;
+          if (run.wave === 1) run.setReinforceArmed(res.reinforceArmed);
+        }
+      });
+    } else {
+      runChain = Promise.resolve();
+    }
   }
 
-  function resumeSavedRun() {
-    if (!checkpoint) return;
+  function openRestoredArmory(cp: RunCheckpoint) {
     audio.init();
-    const diffIndex = Math.max(0, data.DIFFS.findIndex(d => d.id === checkpoint!.difficulty));
-    run = new Operation(checkpoint.endless, diffIndex, checkpoint);
+    const diffIndex = Math.max(0, data.DIFFS.findIndex(d => d.id === cp.difficulty));
+    run = new Operation(cp.endless, diffIndex, cp);
     renderer.snap(run.player);
     audio.siren(false);
     audio.setMusic(1);
@@ -176,7 +201,39 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     show('armory', 'next');
   }
 
+  function resumeSavedRun() {
+    if (!checkpoint) return;
+    if (account.username !== null && checkpoint.runId) {
+      const targetRunId = checkpoint.runId;
+      void account.resumeRun(targetRunId).then(res => {
+        if (signal.aborted) return;
+        if (!res || 'error' in res) {
+          saveCheckpointLocal(null);
+          refresh();
+          return;
+        }
+        runNonce++;
+        activeRunId = res.checkpoint.runId ?? targetRunId;
+        activeWaveToken = res.waveToken;
+        runChain = Promise.resolve();
+        saveCheckpointLocal(res.checkpoint);
+        openRestoredArmory(res.checkpoint);
+      });
+      return;
+    }
+    if (checkpoint.sig) {
+      saveCheckpointLocal(null);
+      refresh();
+      return;
+    }
+    openRestoredArmory(checkpoint);
+  }
+
   function returnToMenu() {
+    if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
+    runNonce++;
+    activeRunId = null;
+    activeWaveToken = null;
     run = null;
     siteMap.reset();
     effects.reset();
@@ -187,14 +244,45 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
 
   function next() {
     if (!run) return;
+    if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
+    const myNonce = runNonce;
     if (session.state === 'report') {
       run.endless = true;
       run.player.hp = Math.min(run.healthLimit, run.player.hp + 24);
       run.player.armor = Math.min(run.armorLimit, run.player.armor + 18);
       run.resupply(0.35);
+      run.nextWave();
+      show('play');
+      if (account.username !== null) {
+        runChain = runChain.then(async () => {
+          if (signal.aborted || myNonce !== runNonce || !activeRunId || !activeWaveToken) return;
+          const res = await account.continueRun({ runId: activeRunId, waveToken: activeWaveToken });
+          if (signal.aborted || myNonce !== runNonce || !res || 'error' in res) return;
+          activeWaveToken = res.waveToken;
+          run?.setReinforceArmed(res.reinforceArmed);
+        });
+      }
+      return;
     }
+    const preWaveCp = run.toCheckpoint();
     run.nextWave();
     show('play');
+    if (account.username !== null) {
+      runChain = runChain.then(async () => {
+        if (signal.aborted || myNonce !== runNonce || !activeRunId || !activeWaveToken) return;
+        const res = await account.advanceWave({ runId: activeRunId, waveToken: activeWaveToken, checkpoint: preWaveCp });
+        if (signal.aborted || myNonce !== runNonce || !res) return;
+        if ('error' in res) {
+          activeRunId = null;
+          activeWaveToken = null;
+          saveCheckpointLocal(null);
+          return;
+        }
+        activeWaveToken = res.waveToken;
+        saveCheckpointLocal(res.checkpoint);
+        run?.setReinforceArmed(res.reinforceArmed);
+      });
+    }
   }
 
   function setLanguage(lang: Language) {
@@ -315,7 +403,21 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       buy.setAttribute('aria-label', cost === null ? title + ' ' + availability : t('arm_purchase', { item: title }) + ' ' + availability);
       buy.addEventListener('click', () => {
         if (current.buy(entry)) {
-          commitCheckpoint(current.toCheckpoint(), false);
+          const cp = current.toCheckpoint();
+          saveCheckpointLocal(cp);
+          if (account.username !== null) {
+            const myNonce = runNonce;
+            if (armoryTimer !== undefined) window.clearTimeout(armoryTimer);
+            armoryTimer = window.setTimeout(() => {
+              armoryTimer = undefined;
+              runChain = runChain.then(async () => {
+                if (signal.aborted || myNonce !== runNonce || !activeRunId || !activeWaveToken) return;
+                const res = await account.saveArmory({ runId: activeRunId, waveToken: activeWaveToken, checkpoint: cp });
+                if (signal.aborted || myNonce !== runNonce || !res || 'error' in res) return;
+                saveCheckpointLocal(res.checkpoint);
+              });
+            }, 400);
+          }
           drawArmory();
           updateHud();
         }
@@ -548,25 +650,18 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
 
   const leaderboard = mountLeaderboard(() => account.username, signal);
 
-  function commitCheckpoint(cp: RunCheckpoint | null, immediate = false) {
-    saveCheckpointLocal(cp);
-    account.syncSave({ checkpoint: cp }, immediate);
-  }
-
   function syncSettingsToCloud() {
     core.store.set('settingsAt', Date.now());
-    account.syncSave({
-      settings: {
-        master: core.settings.master,
-        music: core.settings.music,
-        sfx: core.settings.sfx,
-        shake: core.settings.shake,
-        dmgNums: core.settings.dmgNums,
-        lang: core.settings.lang,
-        difficulty: core.settings.difficulty,
-        hints: core.settings.hints,
-        rumble: core.settings.rumble,
-      },
+    account.syncSettings({
+      master: core.settings.master,
+      music: core.settings.music,
+      sfx: core.settings.sfx,
+      shake: core.settings.shake,
+      dmgNums: core.settings.dmgNums,
+      lang: core.settings.lang,
+      difficulty: core.settings.difficulty,
+      hints: core.settings.hints,
+      rumble: core.settings.rumble,
     });
   }
 
@@ -592,7 +687,22 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   on('abandon', returnToMenu);
   on('pause-settings', () => { settingsFrom = 'pause'; show('settings', 'master'); });
   on('arm-menu', () => {
-    if (run) commitCheckpoint(run.toCheckpoint(), true);
+    if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
+    if (run) {
+      const cp = run.toCheckpoint();
+      saveCheckpointLocal(cp);
+      if (account.username !== null) {
+        const runIdSnapshot = activeRunId;
+        const tokenSnapshot = activeWaveToken;
+        runChain = runChain.then(async () => {
+          if (signal.aborted || !runIdSnapshot || !tokenSnapshot) return;
+          const res = await account.saveArmory({ runId: runIdSnapshot, waveToken: tokenSnapshot, checkpoint: cp });
+          if (signal.aborted || !res || 'error' in res) return;
+          saveCheckpointLocal(res.checkpoint);
+          refresh();
+        });
+      }
+    }
     returnToMenu();
   });
   on('next', next);
@@ -690,38 +800,108 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       if (session.state === 'play' && !input.pause) {
         run.update(dt, input);
         if (run.phase === 'armory') {
-          commitCheckpoint(run.toCheckpoint(), true);
+          const cp = run.toCheckpoint();
+          saveCheckpointLocal(cp);
+          if (account.username !== null) {
+            const myNonce = runNonce;
+            const wavePayload = {
+              wave: run.wave,
+              score: Math.floor(run.score),
+              credits: Math.floor(run.credits),
+              kills: run.kills,
+              shots: run.shots,
+              hits: run.hits,
+              time: Math.round(run.time * 100) / 100,
+              waveTime: Math.round(run.waveTime * 100) / 100,
+              waveKills: run.kills - run.waveKills,
+              waveShots: run.shots - run.waveShots,
+              waveHits: run.hits - run.waveHits,
+              cells: run.cells.map(c => Math.floor(c.hp)),
+              reinforced: run.waveReinforced,
+              checkpoint: cp,
+              tamperFlags: run.guard.listFlags,
+            };
+            runChain = runChain.then(async () => {
+              if (signal.aborted || myNonce !== runNonce || !activeRunId || !activeWaveToken) return;
+              const res = await account.reportWave({ runId: activeRunId, waveToken: activeWaveToken, ...wavePayload });
+              if (signal.aborted || myNonce !== runNonce || !res) return;
+              if ('error' in res) {
+                activeRunId = null;
+                activeWaveToken = null;
+                saveCheckpointLocal(null);
+                return;
+              }
+              activeWaveToken = res.waveToken;
+              if (res.checkpoint) saveCheckpointLocal(res.checkpoint);
+            });
+          }
           category = 'weapons';
           show('armory', 'next');
         } else if (run.phase === 'finished') {
-          commitCheckpoint(null, true);
+          if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
+          saveCheckpointLocal(null);
           const key = selectRecord(run.endless, run.diff.id);
-          newBest = run.score > (record[key] || 0);
-          if (newBest) {
-            record[key] = Math.floor(run.score);
-            core.store.set('records', record);
-            account.syncSave({ records: record }, true);
-          }
           const rankEl = $('report-rank');
           rankEl.hidden = true;
-          if (account.online) {
-            if (account.username !== null && run.score > 0) {
-              void leaderboard.submit({
-                mode: run.endless ? 'endless' : 'operation',
-                difficulty: run.diff.id,
-                score: Math.floor(run.score),
-                wave: run.wave,
-                kills: run.kills,
-                accuracy: run.accuracy,
-                intact: run.intact,
-                time: Math.floor(run.time),
-                outcome: run.result ?? 'kia',
-              }).then(res => {
-                if (signal.aborted || !res || 'error' in res) return;
+          if (account.online && account.username !== null) {
+            const myNonce = runNonce;
+            const finishPayload = {
+              mode: (run.endless ? 'endless' : 'operation') as 'operation' | 'endless',
+              difficulty: run.diff.id,
+              wave: run.wave,
+              score: Math.floor(run.score),
+              credits: Math.floor(run.credits),
+              kills: run.kills,
+              shots: run.shots,
+              hits: run.hits,
+              accuracy: run.accuracy,
+              intact: run.intact,
+              time: Math.round(run.time * 100) / 100,
+              waveTime: Math.round(run.waveTime * 100) / 100,
+              cells: run.cells.map(c => Math.floor(c.hp)),
+              reinforced: run.waveReinforced,
+              outcome: run.result ?? 'kia',
+              tamperFlags: run.guard.listFlags,
+            };
+            newBest = !run.guard.tampered && run.score > (record[key] || 0);
+            runChain = runChain.then(async () => {
+              if (signal.aborted || myNonce !== runNonce) return;
+              if (!activeRunId || !activeWaveToken) {
+                if (account.suspended) {
+                  rankEl.hidden = false;
+                  text('report-rank', t('report_suspended'));
+                }
+                return;
+              }
+              const res = await account.finishRun({ runId: activeRunId, waveToken: activeWaveToken, ...finishPayload });
+              if (signal.aborted || myNonce !== runNonce || !res) return;
+              if ('error' in res) {
+                activeRunId = null;
+                activeWaveToken = null;
+                newBest = false;
+                $('new-record').hidden = true;
                 rankEl.hidden = false;
-                text('report-rank', t(res.improved ? 'report_ranked_best' : 'report_ranked', { rank: res.entry.rank }));
-              });
-            } else if (account.username === null) {
+                text('report-rank', t(res.error === 'account_suspended' ? 'report_suspended' : 'report_cheat_rejected'));
+                return;
+              }
+              for (const k of Object.keys(record)) delete record[k];
+              Object.assign(record, res.records);
+              core.store.set('records', record);
+              newBest = res.recordUpdated;
+              $('new-record').hidden = !newBest;
+              refresh();
+              if (res.leaderboard) {
+                rankEl.hidden = false;
+                text('report-rank', t(res.leaderboard.improved ? 'report_ranked_best' : 'report_ranked', { rank: res.leaderboard.entry.rank }));
+              }
+            });
+          } else {
+            newBest = !run.guard.tampered && run.score > (record[key] || 0);
+            if (newBest) {
+              record[key] = Math.floor(run.score);
+              core.store.set('records', record);
+            }
+            if (account.online) {
               rankEl.hidden = false;
               text('report-rank', t('report_guest_rank'));
             }

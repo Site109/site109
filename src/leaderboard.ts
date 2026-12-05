@@ -4,8 +4,6 @@ import type {
   GameMode,
   LeaderboardEntry,
   LeaderboardResponse,
-  LeaderboardSubmission,
-  LeaderboardSubmitResponse,
 } from './account-contract';
 import * as core from './core';
 import { t } from './i18n';
@@ -14,7 +12,6 @@ export interface LeaderboardController {
   setFilter(mode: GameMode, difficulty: DifficultyKey): void;
   load(): void;
   draw(): void;
-  submit(submission: LeaderboardSubmission): Promise<LeaderboardSubmitResponse | null>;
 }
 
 export function mountLeaderboard(
@@ -174,21 +171,6 @@ export function mountLeaderboard(
     }
   }
 
-  async function submit(submission: LeaderboardSubmission): Promise<LeaderboardSubmitResponse | null> {
-    if (getUsername() === null) return null;
-    try {
-      const response = await fetch(endpoint, {
-        signal, cache: 'no-store', method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(submission),
-      });
-      if (!response.headers.get('Content-Type')?.includes('application/json')) return null;
-      return await response.json() as LeaderboardSubmitResponse;
-    } catch {
-      return null;
-    }
-  }
-
   refreshBtn.addEventListener('click', () => { void load(); }, { signal });
 
   return {
@@ -198,6 +180,5 @@ export function mountLeaderboard(
     },
     load() { void load(); },
     draw: render,
-    submit,
   };
 }

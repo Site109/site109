@@ -7,6 +7,28 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.3.0',
+    date: '2026-12-05',
+    title: {
+      en: 'Strict Multi-Layer Anti-Cheat & Server Run Verification',
+      zh: '多层严格反作弊体系与服务端波次校验',
+    },
+    items: {
+      en: [
+        'Added server-issued run sessions with chained HMAC wave tokens and signed Armory checkpoints',
+        'Enforced per-wave score, credit, kill, fire-rate, minimum-clear, and wall-clock speedhack audits',
+        'Added client-side XOR shadow counter protection and clock drift detection inside Operation runs',
+        'Added automatic violation logging, leaderboard purge, and suspension for repeated tampering',
+      ],
+      zh: [
+        '新增服务端下发对局会话 链式 HMAC 波次令牌与军械库签名云存档 防篡改防回档刷分',
+        '服务端逐波严格核验分数 资源 击杀 射速 最短清场耗时与真实时间防变速',
+        '客户端对局内新增 XOR 影子账本内存校验 属性越界拦截与时钟漂移检测',
+        '新增作弊异常审计日志与累计违规自动清榜限制机制 保障排行榜公平性',
+      ],
+    },
+  },
+  {
     version: '0.2.1',
     date: '2026-12-05',
     title: {

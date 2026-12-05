@@ -2,6 +2,7 @@ import { CombatSystem } from './combat';
 import { EnemyTactics } from './enemy-ai';
 import { ThreatSystem } from './threats';
 import type { RunCheckpoint } from './account-contract';
+import { RunGuard } from './anticheat';
 import { audio } from './audio';
 import * as core from './core';
 import type { Point } from './core';
@@ -24,6 +25,7 @@ export class Operation {
   readonly up: Record<UpgradeId, number>;
   readonly inventory: Record<ItemId, number>;
   readonly player: Player;
+  readonly guard: RunGuard;
   enemies: Enemy[] = [];
   anomalies: Anomaly[] = [];
   projectiles: Projectile[] = [];
@@ -60,6 +62,11 @@ export class Operation {
   waveKills = 0;
   waveShots = 0;
   waveHits = 0;
+  waveStartScore = 0;
+  waveStartCredits = 0;
+  waveReinforced = false;
+  waveCellBBreached = false;
+  runId?: string;
   def: Wave = data.WAVES[0];
   queue: EnemyType[] = [];
   reinforceQueue: EnemyType[] = [];
@@ -84,12 +91,13 @@ export class Operation {
   private aimHold = 0;
   private dryFireAt = 0;
 
-  constructor(public endless: boolean, difficulty: number, saved?: RunCheckpoint) {
+  constructor(public endless: boolean, difficulty: number, saved?: RunCheckpoint, initialReinforceArmed?: boolean) {
     siteMap.reset();
     effects.reset();
     this.diff = data.DIFFS[difficulty] || data.DIFFS[1];
     this.lockers = siteMap.lockers.map(locker => ({ ...locker, cd: 0 }));
     if (saved) {
+      this.runId = saved.runId;
       this.endless = saved.endless;
       this.wave = saved.wave;
       this.score = saved.score;
@@ -106,6 +114,7 @@ export class Operation {
       this.waveHits = saved.waveHits;
       this.up = { ...saved.up };
       this.inventory = { ...saved.inventory };
+      this.guard = new RunGuard(this.score, this.credits, this.kills, this.up);
       this.cells = siteMap.cells.map((cell, i) => ({ ...cell, hp: saved.cells[i] ?? 100, charge: null }));
       for (const c of this.cells) {
         if (c.hp > 0) continue;
@@ -148,17 +157,19 @@ export class Operation {
     this.cells = siteMap.cells.map(cell => ({ ...cell, hp: 100, charge: null }));
     this.up = { dmg: 0, reload: 0, hp: 0, armor: 0, dash: 0, ammo: 0 };
     this.inventory = { frag: 3, scp500: 1, scp018: 0, scp207: 0, sentry: 0 };
+    this.guard = new RunGuard(this.score, this.credits, this.kills, this.up);
     this.player = {
       ...siteMap.start, r: 13, angle: -Math.PI / 2, aim: -Math.PI / 2, hp: 100, armor: 50, weapon: 1, kick: 0, bloom: 0,
       arms: data.WEAPONS.map((w, i) => ({ owned: i < 2, mag: w.mag, reserve: w.reserve, cd: 0, reload: 0 })),
       dash: 0, dashTime: 0, dashAngle: 0, invulnerable: 0, cola: 0, step: 0, flash: 0, hit: 0,
     };
-    this.nextWave();
+    this.nextWave(initialReinforceArmed);
   }
 
   toCheckpoint(): RunCheckpoint {
     return {
       version: 1,
+      runId: this.runId,
       endless: this.endless,
       difficulty: this.diff.id,
       wave: this.wave,
@@ -221,7 +232,13 @@ export class Operation {
 
   reserveLimit(i: number) { return Math.round(data.WEAPONS[i].reserve * (1 + this.up.ammo * 0.25)); }
 
-  nextWave() {
+  addKillGain(scorePts: number, creditReward: number) {
+    this.kills = this.guard.addKill();
+    this.credits = this.guard.addCredits(creditReward);
+    this.score = this.guard.addScore(scorePts);
+  }
+
+  nextWave(serverReinforceArmed?: boolean) {
     this.wave++;
     this.phase = 'combat';
     this.clearIn = 0;
@@ -231,6 +248,10 @@ export class Operation {
     this.waveKills = this.kills;
     this.waveShots = this.shots;
     this.waveHits = this.hits;
+    this.waveStartScore = this.score;
+    this.waveStartCredits = this.credits;
+    this.waveReinforced = false;
+    this.waveCellBBreached = this.cells[1]?.hp === 0;
     this.player.invulnerable = 1;
     this.drops.length = 0;
     this.lockers.forEach(l => { l.cd = 0; });
@@ -247,7 +268,7 @@ export class Operation {
     this.reinforceQueue = [];
     this.reinforceIn = 0;
     const reinforceChance = core.clamp(0.2 + this.wave * 0.02 + (this.diff.id === 'keter' ? 0.06 : this.diff.id === 'safe' ? -0.04 : 0), 0.16, 0.42);
-    this.reinforceArmed = core.chance(reinforceChance);
+    this.reinforceArmed = typeof serverReinforceArmed === 'boolean' ? serverReinforceArmed : core.chance(reinforceChance);
     this.reinforceDelay = core.rand(6.5, 11);
     this.reinforceThreshold = Math.max(2, Math.ceil(this.queue.length * 0.35));
     this.spawnIn = 2.6;
@@ -327,8 +348,8 @@ export class Operation {
     this.devices = this.devices.filter(d => d.type !== 'frag');
     this.marks.length = 0;
     const bonus = Math.round((145 + this.wave * 29 + this.intact * 32) * this.diff.reward);
-    this.credits += bonus;
-    this.score += Math.round((350 + this.intact * 130) * this.diff.score);
+    this.credits = this.guard.addCredits(bonus);
+    this.score = this.guard.addScore(Math.round((350 + this.intact * 130) * this.diff.score));
     if (!this.endless && this.wave === data.FINAL_WAVE) {
       this.finish('win');
       return;
@@ -367,7 +388,7 @@ export class Operation {
   buy(entry: ShopEntry) {
     const cost = this.price(entry);
     if (this.phase !== 'armory' || cost === null || cost > this.credits) return false;
-    this.credits -= cost;
+    this.credits = this.guard.addCredits(-cost);
     const p = this.player;
     switch (entry.kind) {
       case 'weapon':
@@ -381,6 +402,7 @@ export class Operation {
       case 'ammo': this.resupply(1); break;
       case 'upgrade':
         this.up[entry.up]++;
+        this.guard.setUpgrades(this.up);
         if (entry.up === 'hp') p.hp += 20;
         if (entry.up === 'armor') p.armor += 25;
         if (entry.up === 'ammo') this.resupply(0.2);
@@ -402,6 +424,7 @@ export class Operation {
   }
 
   update(dt: number, input: InputSnapshot) {
+    this.guard.audit(this);
     this.hitstopCd = Math.max(0, this.hitstopCd - dt);
     if (this.hitstop > 0) { this.hitstop -= dt; return; }
     if (this.ending > 0) {
@@ -493,8 +516,15 @@ export class Operation {
     } else this.clearIn = 0;
   }
 
+  setReinforceArmed(armed: boolean) {
+    if (!this.waveReinforced && this.waveTime < this.reinforceDelay) {
+      this.reinforceArmed = armed;
+    }
+  }
+
   triggerReinforcements() {
     this.reinforceArmed = false;
+    this.waveReinforced = true;
     const extra = data.buildReinforcements(this.wave, this.diff.count);
     this.reinforceQueue.push(...extra);
     this.reinforceIn = 0.5;
@@ -617,8 +647,8 @@ export class Operation {
         this.interaction = { key: 'w_defuse', progress: charge.progress / 1.55 };
         if (charge.progress >= 1.55) {
           c.charge = null;
-          this.credits += 70;
-          this.score += Math.round(300 * this.diff.score);
+          this.credits = this.guard.addCredits(70);
+          this.score = this.guard.addScore(Math.round(300 * this.diff.score));
           this.notify('alert_defused');
           audio.play('defuse', charge);
           continue;
