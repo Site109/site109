@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.5.1',
+    date: '2026-12-05',
+    title: {
+      en: 'MTF Ally Survivability and Firepower Buff',
+      zh: '强化集体作战友军生存力与火力支援',
+    },
+    items: {
+      en: [
+        'Fixed MTF allies ignoring difficulty damage scaling and hit invulnerability frames so Safe difficulty no longer shreds squads in concentrated fire',
+        'Increased ally base health armor elite scaling armor out-of-combat recovery and Vanguard riot shield block angle',
+        'Upgraded Medic healing output with short-range squad splash recovery and boosted Rifleman Vanguard Medic and Marksman firepower',
+      ],
+      zh: [
+        '修复友军未随难度缩放受伤倍率及缺乏受击无敌帧的问题 Safe 难度下不再被集火瞬间融化',
+        '提升全员基础生命值与护甲 强化老兵晋升加成 添加脱战护甲缓回 并增强先锋持盾正面减伤效果',
+        '大幅提升医疗兵治疗量与附带群体溅射回复 同时强化步枪手 先锋 医疗兵与精确射手的压制火力',
+      ],
+    },
+  },
+  {
     version: '0.5.0',
     date: '2026-12-05',
     title: {

@@ -24,7 +24,7 @@ export class AllySystem {
 
   spawn(type: AllyUnitType, point: Point, elite = false): Ally {
     const def = data.ALLY[type];
-    const mul = elite ? 1.08 : 1;
+    const mul = elite ? 1.2 : 1;
     const spot = siteMap.collide(point.x, point.y, def.r);
     const patrolIdx = this.nextPatrolSeed++ % patrol.length;
     const ally: Ally = {
@@ -40,6 +40,8 @@ export class AllySystem {
       speed: def.speed,
       cd: core.rand(0.15, 0.45),
       grace: 0.7,
+      invuln: 0,
+      quiet: 0,
       hit: 0,
       step: core.rand(0, 6),
       swing: core.pick([-1, 1]),
@@ -75,11 +77,11 @@ export class AllySystem {
     for (const a of alive) {
       if (!a.elite) {
         a.elite = true;
-        a.max = Math.round(data.ALLY[a.type].hp * 1.08);
-        a.maxArmor = Math.round(data.ALLY[a.type].armor * 1.08);
+        a.max = Math.round(data.ALLY[a.type].hp * 1.2);
+        a.maxArmor = Math.round(data.ALLY[a.type].armor * 1.2);
       }
-      a.hp = Math.min(a.max, a.hp + a.max * 0.7);
-      a.armor = Math.min(a.maxArmor, a.armor + a.maxArmor * 0.65);
+      a.hp = Math.min(a.max, a.hp + a.max * 0.85);
+      a.armor = Math.min(a.maxArmor, a.armor + a.maxArmor * 0.85);
       a.grace = 0.7;
       this.run.fx(a.x, a.y, { type: 'ring', radius: 32, color: '#7ee0a0', duration: 0.45, bright: true });
     }
@@ -89,7 +91,7 @@ export class AllySystem {
     const anchor = siteMap.open(siteMap.start.x, siteMap.start.y, 20) ? siteMap.start : this.run.player;
     additions.forEach((type, idx) => {
       const spot = this.findDeploySpot(anchor.x, anchor.y, idx, additions.length);
-      this.spawn(type, spot, wave >= 4);
+      this.spawn(type, spot, wave >= 3);
     });
     this.run.notify('alert_ally_reinforce', { n: additions.length }, 'info');
     this.run.radio('c_site', 'com_ally_reinforce', { n: additions.length }, 0.4);
@@ -127,7 +129,8 @@ export class AllySystem {
   }
 
   strikeAlly(a: Ally, damage: number, fromX: number, fromY: number, piercing = false): void {
-    if (a.dead || a.grace > 0) return;
+    if (a.dead || a.grace > 0 || (a.invuln ?? 0) > 0) return;
+    damage *= this.run.diff.dmg * (a.elite ? 0.85 : 1);
     const hitAngle = Math.atan2(a.y - fromY, a.x - fromX);
     const hx = a.x + Math.cos(hitAngle + Math.PI) * a.r * 0.85;
     const hy = a.y + Math.sin(hitAngle + Math.PI) * a.r * 0.85;
@@ -144,6 +147,8 @@ export class AllySystem {
     a.armor = nextArmor;
     a.hp = Math.max(0, a.hp - remaining);
     a.hit = 0.12;
+    a.invuln = 0.13;
+    a.quiet = 0;
     const flinch = 2.4;
     a.flinchX = core.clamp((a.flinchX || 0) + Math.cos(hitAngle) * flinch, -4, 4);
     a.flinchY = core.clamp((a.flinchY || 0) + Math.sin(hitAngle) * flinch, -4, 4);
@@ -274,6 +279,11 @@ export class AllySystem {
     a.kick = Math.max(0, (a.kick || 0) - dt * 9);
     a.flash = Math.max(0, (a.flash || 0) - dt);
     a.grace = Math.max(0, a.grace - dt);
+    a.invuln = Math.max(0, (a.invuln || 0) - dt);
+    a.quiet = (a.quiet || 0) + dt;
+    if (a.quiet >= 4.2 && a.armor < a.maxArmor) {
+      a.armor = Math.min(a.maxArmor, a.armor + dt * 6.5);
+    }
     a.cd = Math.max(0, a.cd - dt);
     a.healCd = Math.max(0, a.healCd - dt);
     if (a.flinchX || a.flinchY) {
@@ -298,7 +308,7 @@ export class AllySystem {
     if (a.lock <= 0) {
       this.fireMarksmanBeam(a, a.lockAngle);
       a.lockTarget = null;
-      a.cd = a.elite ? 1.8 : 2.1;
+      a.cd = a.elite ? 1.55 : 1.85;
     }
     return true;
   }
@@ -442,7 +452,7 @@ export class AllySystem {
 
     if (combat && a.type === 'medic' && a.healCd <= 0) {
       const patient = this.pickPatient(a, alive);
-      if (patient && core.dist(a.x, a.y, patient.x, patient.y) <= 275 && clear(a, patient)) {
+      if (patient && core.dist(a.x, a.y, patient.x, patient.y) <= 320 && clear(a, patient)) {
         this.castHeal(a, patient);
       }
     }
@@ -652,36 +662,51 @@ export class AllySystem {
 
   private castHeal(medic: Ally, target: Ally | Player): void {
     const isPlayer = target === this.run.player;
-    const amount = medic.elite ? 17 : 13;
-    if (isPlayer) {
-      const p = target as Player;
-      const healHp = Math.min(this.run.healthLimit - p.hp, amount + 4);
-      p.hp += healHp;
-      p.armor = Math.min(this.run.armorLimit, p.armor + 7);
-      if (healHp >= 1) {
-        this.run.fx(p.x, p.y - 16, { type: 'text', vx: 0, vy: -24, text: '+' + Math.round(healHp), color: '#6effb3', duration: 0.75 });
+    const amount = medic.elite ? 30 : 24;
+    const applyPatch = (unit: Ally | Player, hpAdd: number, armorAdd: number) => {
+      if (unit === this.run.player) {
+        const p = unit;
+        const gain = Math.min(this.run.healthLimit - p.hp, hpAdd + 4);
+        p.hp += gain;
+        p.armor = Math.min(this.run.armorLimit, p.armor + armorAdd);
+        if (gain >= 1) {
+          this.run.fx(p.x, p.y - 16, { type: 'text', vx: 0, vy: -24, text: '+' + Math.round(gain), color: '#6effb3', duration: 0.75 });
+        }
+      } else {
+        const ally = unit as Ally;
+        const gain = Math.min(ally.max - ally.hp, hpAdd);
+        ally.hp += gain;
+        ally.armor = Math.min(ally.maxArmor, ally.armor + armorAdd);
+        if (gain >= 1) {
+          this.run.fx(ally.x, ally.y - 14, { type: 'text', vx: 0, vy: -22, text: '+' + Math.round(gain), color: '#6effb3', duration: 0.7 });
+        }
       }
-    } else {
-      const ally = target as Ally;
-      const healHp = Math.min(ally.max - ally.hp, amount + 2);
-      ally.hp += healHp;
-      ally.armor = Math.min(ally.maxArmor, ally.armor + 7);
-      if (healHp >= 1) {
-        this.run.fx(ally.x, ally.y - 14, { type: 'text', vx: 0, vy: -22, text: '+' + Math.round(healHp), color: '#6effb3', duration: 0.7 });
-      }
+    };
+    applyPatch(target, amount + (isPlayer ? 0 : 2), 15);
+    let splash = 0;
+    const candidates: (Ally | Player)[] = [this.run.player, ...this.run.allies.filter(a => !a.dead)];
+    for (const unit of candidates) {
+      if (splash >= 2) break;
+      if (unit === target) continue;
+      if (unit === this.run.player && (unit.hp <= 0 || unit.hp >= this.run.healthLimit * 0.96)) continue;
+      if (unit !== this.run.player && (unit as Ally).hp >= (unit as Ally).max * 0.96) continue;
+      if (core.dist(target.x, target.y, unit.x, unit.y) > 160) continue;
+      applyPatch(unit, 10, 8);
+      this.run.fx(unit.x, unit.y, { type: 'ring', radius: 22, color: '#5effb0', duration: 0.28 });
+      splash++;
     }
-    medic.healCd = 2.85;
+    medic.healCd = 2.05;
     this.run.fx(medic.x, medic.y, { type: 'arc', tx: target.x, ty: target.y, color: '#5effb0', duration: 0.26 });
-    this.run.fx(target.x, target.y, { type: 'ring', radius: 28, color: '#5effb0', duration: 0.36, bright: true });
-    effects.light(target.x, target.y, 90, '#5effb0', 0.28, 0.75);
+    this.run.fx(target.x, target.y, { type: 'ring', radius: 32, color: '#5effb0', duration: 0.36, bright: true });
+    effects.light(target.x, target.y, 95, '#5effb0', 0.28, 0.75);
     audio.play('pill', { x: target.x, y: target.y, vol: 0.4 });
   }
 
   private fire(a: Ally, target: Enemy | Anomaly, distance: number): void {
-    const aim = this.leadAngle(a, target, a.type === 'vanguard' ? 1050 : 1480, distance);
-    const dmgScale = (a.elite ? 1.08 : 1) * (0.9 + this.run.diff.hp * 0.1);
+    const aim = this.leadAngle(a, target, a.type === 'vanguard' ? 1120 : 1540, distance);
+    const dmgScale = (a.elite ? 1.15 : 1) * (0.95 + this.run.diff.hp * 0.08);
     if (a.type === 'marksman') {
-      a.lock = 0.36;
+      a.lock = 0.3;
       a.lockTarget = target;
       a.lockAngle = aim;
       audio.play('beep', { x: a.x, y: a.y, vol: 0.35 });
@@ -690,29 +715,29 @@ export class AllySystem {
     if (a.type === 'vanguard') {
       const mx = a.x + Math.cos(aim) * (a.r + 4);
       const my = a.y + Math.sin(aim) * (a.r + 4);
-      for (const offset of [-0.15, -0.05, 0.05, 0.15]) {
-        this.run.combat.bullet(mx, my, aim + offset, 1080, 8 * dmgScale, 'ally', {
-          life: 0.4, len: 13, color: '#7ee8ff', knock: 130, kind: 'b12',
+      for (const offset of [-0.18, -0.09, 0, 0.09, 0.18]) {
+        this.run.combat.bullet(mx, my, aim + offset, 1140, 10 * dmgScale, 'ally', {
+          life: 0.42, len: 13, color: '#7ee8ff', knock: 150, kind: 'b12',
         });
       }
       effects.muzzle(mx, my, aim, '#7ee8ff', 0.88);
       audio.play('shotgun', { x: a.x, y: a.y, vol: 0.34 });
       a.flash = 0.075;
       a.kick = 1;
-      a.cd = 1.15;
+      a.cd = 0.95;
       return;
     }
     if (a.type === 'medic') {
-      this.shotBullet(a, aim, 1340, 13 * dmgScale, 0.07, '#7ef5c4', 16, 0.85);
+      this.shotBullet(a, aim, 1380, 18 * dmgScale, 0.055, '#7ef5c4', 16, 0.85);
       audio.play('pistol', { x: a.x, y: a.y, vol: 0.28 });
-      a.cd = 0.46;
+      a.cd = 0.4;
       return;
     }
     a.burst = (a.burst || 0) + 1;
-    this.shotBullet(a, aim, 1520, 12.5 * dmgScale, 0.085, '#ffd780', 20, 0.92);
+    this.shotBullet(a, aim, 1560, 17 * dmgScale, 0.06, '#ffd780', 20, 0.92);
     audio.play('rifle', { x: a.x, y: a.y, vol: 0.25 });
-    if (a.burst < 2) a.cd = 0.12;
-    else { a.burst = 0; a.cd = core.rand(0.58, 0.84); }
+    if (a.burst < 3) a.cd = 0.095;
+    else { a.burst = 0; a.cd = core.rand(0.48, 0.68); }
   }
 
   private shotBullet(a: Ally, angle: number, speed: number, damage: number, spread: number, color: string, len: number, muzzleScale: number): void {
@@ -729,9 +754,9 @@ export class AllySystem {
   private fireMarksmanBeam(a: Ally, angle: number): void {
     const mx = a.x + Math.cos(angle) * (a.r + 12);
     const my = a.y + Math.sin(angle) * (a.r + 12);
-    const dmg = (a.elite ? 74 : 64) * (0.9 + this.run.diff.hp * 0.1);
+    const dmg = (a.elite ? 102 : 85) * (0.95 + this.run.diff.hp * 0.08);
     effects.muzzle(mx, my, angle, '#ffd27a', 1.25);
-    fireRailBeam(this.run, mx, my, angle, 920, dmg, 180, '#ffd27a', 24, {
+    fireRailBeam(this.run, mx, my, angle, 960, dmg, 180, '#ffd27a', 24, {
       hitPad: 2, beamDuration: 0.22, sparkCount: 9, sparkSpeed: 280, lightRadius: 95, byAlly: true,
     });
     audio.play('rail', { x: a.x, y: a.y, vol: 0.42 });

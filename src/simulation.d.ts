@@ -33,6 +33,8 @@ export interface Ally extends CollisionBody {
   speed: number;
   cd: number;
   grace: number;
+  invuln?: number;
+  quiet?: number;
   hit: number;
   step: number;
   swing: number;

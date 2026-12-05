@@ -33,11 +33,11 @@ export interface AllyDefinition {
 }
 
 const ALLY_TABLE = {
-  rifleman: { hp: 140, armor: 50, speed: 140, r: 13, range: 415 },
-  vanguard: { hp: 220, armor: 125, speed: 110, r: 15, range: 310,
-    frontGuard: { halfAngle: Math.PI / 3.5, damageTaken: 0.38, turnRate: 5.8 } },
-  medic: { hp: 130, armor: 45, speed: 144, r: 13, range: 365 },
-  marksman: { hp: 115, armor: 35, speed: 120, r: 13, range: 720 },
+  rifleman: { hp: 190, armor: 85, speed: 148, r: 13, range: 450 },
+  vanguard: { hp: 300, armor: 180, speed: 118, r: 15, range: 340,
+    frontGuard: { halfAngle: Math.PI / 3.1, damageTaken: 0.28, turnRate: 6.4 } },
+  medic: { hp: 175, armor: 75, speed: 152, r: 13, range: 400 },
+  marksman: { hp: 155, armor: 60, speed: 126, r: 13, range: 760 },
 } satisfies Record<string, AllyDefinition>;
 export type AllyUnitType = keyof typeof ALLY_TABLE;
 export type AllyType = AllyUnitType;

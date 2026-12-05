@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.5.1] - 2026-12-05
+
+### Changed
+- **Fixed Ally Difficulty Scaling & Burst Protection**: `AllySystem.strikeAlly` (`src/allies.ts`) now applies `run.diff.dmg` (`0.6x` on Safe), `0.85x` elite resilience, and a `0.13s` post-hit invulnerability window (`invuln`) so crossfire volleys and shotgun blasts no longer delete allies in a single frame.
+- **Stronger Durability & Sustain**: Increased base HP/armor/speed/range across all MTF Nu-7 roles (`src/data.ts`), upgraded Vanguard front shield (`damageTaken: 0.28`), added out-of-combat armor plate regeneration (`+6.5/s` after `4.2s` untouched), bumped elite promotion to `1.2x` (`+85%` wave-end recovery), and promoted reinforcements starting at wave 3.
+- **Combat Medic & Firepower Buffs**: Upgraded Medic healing (`24–30` HP + `15` armor, `2.05s` CD) with a 2-target splash patch (`+10` HP / `+8` armor within `160 px`) and increased damage/fire rates for Rifleman (3-round burst), Vanguard (5 pellets), Medic, and Marksman (`85–102` beam dmg).
+
 ## [0.5.0] - 2026-12-05
 
 ### Added
