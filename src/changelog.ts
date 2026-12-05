@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.6.1',
+    date: '2026-12-05',
+    title: {
+      en: 'Portal Spatial Layout and Cross-Device Adaptation',
+      zh: '重塑官网开放战区视觉并强化多端自适应布局',
+    },
+    items: {
+      en: [
+        'Replaced the opaque dashboard frame on www.site109.click with an open battlefield stage rendering live procedural Nu-7 GOC and SCP units fighting across the Site-109 schematic plus floating bottom spatial navigation',
+        'Added responsive safe-area mobile bottom dock horizontal swipe selector strips for mobile screens short-laptop scroll adaptation interactive sprite-scope aiming live damage popups on the firing bench and leaderboard difficulty filters',
+      ],
+      zh: [
+        '移除半遮挡后台式侧栏框体 将主页升级为全开放动态战区舞台 背景直接运行程序化特遣队 GOC 与 SCP 实时交火推演并改为底部悬浮空间导航坞',
+        '全面完善桌面 矮屏笔记本 平板与手机窄屏适配 移动端支持安全区底部固定导航 横向滑动样本/武器栏 活体剖析镜指针瞄准 靶场实时伤害飘字及排行榜难度筛选',
+      ],
+    },
+  },
+  {
     version: '0.6.0',
     date: '2026-12-05',
     title: {

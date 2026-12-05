@@ -2,6 +2,16 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.6.1] - 2026-12-05
+
+### Improved
+- **Open Battlefield Theatre (`src/portal/radar.ts`, `portal/index.html`, `css/portal.css`)**:
+  - Replaced abstract radar dots with scaled real procedural `art.ts` top-down figures (Nu-7 Vanguard/Riflemen/Medic, GOC Troopers/Shields/Adepts/Hunters, SCP-173/SCP-106) engaging across the facility schematic in full view instead of hidden behind opaque panels.
+  - Replaced the fixed admin sidebar with a centered floating spatial channel dock at the bottom, plus glitch glyph-scramble redaction reveals, pointer-aimable entity autopsy scope (`EntityScanner`), and live target dummy hit-popups in `WeaponBenchCanvas`.
+- **Responsive Cross-Device Adaptation (`css/portal.css`)**:
+  - Added dedicated safe-area responsive rules across tall desktops (`>=1100x760`), short laptops (`<760px` height unlocks smooth document scroll cleanly), tablets (`<=1060px`), and phones (`<=640px` fixed bottom mobile dock, 2x2 action grid, horizontal snap-scroll strips for Specimens/Weapons, truncated leaderboard columns).
+  - Added `Safe / Euclid / Keter` difficulty switching on the live D1 leaderboard panel.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added

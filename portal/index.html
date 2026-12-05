@@ -21,7 +21,10 @@
       <div class="brand-cluster">
         <span class="scp-seal" aria-hidden="true"></span>
         <div class="brand-copy">
-          <strong id="ui-brand"></strong>
+          <div class="brand-row">
+            <strong id="ui-brand"></strong>
+            <span class="version-pill" id="version-pill"></span>
+          </div>
           <div class="status-line">
             <span class="pulse-dot"></span>
             <span id="ui-status-text"></span>
@@ -41,150 +44,152 @@
       </div>
     </header>
 
-    <div class="stage">
-      <nav class="channel-rail" aria-label="Facility Channels">
-        <button type="button" class="rail-tab" data-ch="0">
-          <span class="rail-code">01</span>
-          <strong id="nav-01-name"></strong>
-        </button>
-        <button type="button" class="rail-tab" data-ch="1">
-          <span class="rail-code">02</span>
-          <strong id="nav-02-name"></strong>
-        </button>
-        <button type="button" class="rail-tab" data-ch="2">
-          <span class="rail-code">03</span>
-          <strong id="nav-03-name"></strong>
-        </button>
-        <button type="button" class="rail-tab" data-ch="3">
-          <span class="rail-code">04</span>
-          <strong id="nav-04-name"></strong>
-        </button>
+    <main class="deck">
+      <section class="panel active" data-panel="0">
+        <div class="briefing-stage">
+          <div class="hero-monolith">
+            <div class="kicker" id="ui-hero-kicker"></div>
+            <h1 class="display-title">
+              <span id="ui-hero-l1"></span>
+              <em id="ui-hero-l2"></em>
+            </h1>
+            <p class="hero-lead" id="ui-hero-lead"></p>
 
-        <div class="rail-meta">
-          <span class="version-pill" id="version-pill"></span>
-          <span class="radar-tip" id="ui-radar-hint"></span>
+            <div class="redaction-chamber">
+              <div class="redaction-cap" id="ui-redact-hint"></div>
+              <p class="redacted-prose" id="redacted-prose"></p>
+            </div>
+          </div>
+
+          <div class="protocol-column">
+            <div class="radar-banner" id="ui-radar-hint"></div>
+            <div class="section-label" id="ui-modes-title"></div>
+            <div class="mode-stack">
+              <div class="mode-slab" data-accent="amber">
+                <div class="slab-head">
+                  <strong id="ui-mode-solo"></strong>
+                  <span id="ui-mode-solo-tag"></span>
+                </div>
+                <p id="ui-mode-solo-d"></p>
+              </div>
+              <div class="mode-slab" data-accent="emerald">
+                <div class="slab-head">
+                  <strong id="ui-mode-col"></strong>
+                  <span id="ui-mode-col-tag"></span>
+                </div>
+                <p id="ui-mode-col-d"></p>
+              </div>
+              <div class="mode-slab" data-accent="cyan">
+                <div class="slab-head">
+                  <strong id="ui-mode-end"></strong>
+                  <span id="ui-mode-end-tag"></span>
+                </div>
+                <p id="ui-mode-end-d"></p>
+              </div>
+            </div>
+          </div>
         </div>
-      </nav>
+      </section>
 
-      <main class="deck">
-        <section class="panel active" data-panel="0">
-          <div class="briefing-grid">
-            <div class="hero-monolith">
-              <div class="kicker" id="ui-hero-kicker"></div>
-              <h1 class="display-title">
-                <span id="ui-hero-l1"></span>
-                <em id="ui-hero-l2"></em>
-              </h1>
-              <p class="hero-lead" id="ui-hero-lead"></p>
-
-              <div class="redaction-chamber">
-                <div class="redaction-cap" id="ui-redact-hint"></div>
-                <p class="redacted-prose" id="redacted-prose"></p>
+      <section class="panel panel-surface" data-panel="1" hidden>
+        <div class="panel-head-bar" id="ui-optics-header"></div>
+        <div class="optics-grid">
+          <div class="specimen-list" id="specimen-list"></div>
+          <div class="autopsy-chamber">
+            <div class="scope-frame" id="scope-frame">
+              <canvas id="specimen-canvas"></canvas>
+              <div class="scope-overlay">
+                <span class="scope-code" id="spec-code"></span>
+                <span class="scope-threat" id="spec-threat"></span>
               </div>
             </div>
-
-            <div class="protocol-column">
-              <div class="section-label" id="ui-modes-title"></div>
-              <div class="mode-stack">
-                <div class="mode-slab" data-accent="amber">
-                  <div class="slab-head">
-                    <strong id="ui-mode-solo"></strong>
-                    <span id="ui-mode-solo-tag"></span>
-                  </div>
-                  <p id="ui-mode-solo-d"></p>
-                </div>
-                <div class="mode-slab" data-accent="emerald">
-                  <div class="slab-head">
-                    <strong id="ui-mode-col"></strong>
-                    <span id="ui-mode-col-tag"></span>
-                  </div>
-                  <p id="ui-mode-col-d"></p>
-                </div>
-                <div class="mode-slab" data-accent="cyan">
-                  <div class="slab-head">
-                    <strong id="ui-mode-end"></strong>
-                    <span id="ui-mode-end-tag"></span>
-                  </div>
-                  <p id="ui-mode-end-d"></p>
-                </div>
+            <div class="specimen-dossier">
+              <h2 id="spec-title"></h2>
+              <p id="spec-role"></p>
+              <div class="stat-strip" id="spec-stats"></div>
+              <div class="countermeasure-box">
+                <span id="ui-optics-protocol"></span>
+                <p id="spec-protocol"></p>
               </div>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section class="panel" data-panel="1" hidden>
-          <div class="panel-head-bar" id="ui-optics-header"></div>
-          <div class="optics-grid">
-            <div class="specimen-list" id="specimen-list"></div>
-            <div class="autopsy-chamber">
-              <div class="scope-frame">
-                <canvas id="specimen-canvas"></canvas>
-                <div class="scope-overlay">
-                  <span class="scope-code" id="spec-code"></span>
-                  <span class="scope-threat" id="spec-threat"></span>
-                </div>
-              </div>
-              <div class="specimen-dossier">
-                <h2 id="spec-title"></h2>
-                <p id="spec-role"></p>
-                <div class="stat-strip" id="spec-stats"></div>
-                <div class="countermeasure-box">
-                  <span id="ui-optics-protocol"></span>
-                  <p id="spec-protocol"></p>
-                </div>
-              </div>
+      <section class="panel panel-surface" data-panel="2" hidden>
+        <div class="panel-head-bar" id="ui-bench-header"></div>
+        <div class="ballistics-grid">
+          <div class="weapon-rack" id="weapon-rack"></div>
+          <div class="range-console">
+            <div class="range-scope">
+              <canvas id="weapon-canvas"></canvas>
+              <button type="button" class="fire-trigger" id="btn-test-fire"></button>
+            </div>
+            <div class="weapon-telemetry" id="weapon-telemetry"></div>
+            <div class="squad-hardware">
+              <div class="section-label" id="ui-bench-items"></div>
+              <div class="hardware-chips" id="hardware-chips"></div>
+              <p class="orders-line" id="ui-bench-orders"></p>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section class="panel" data-panel="2" hidden>
-          <div class="panel-head-bar" id="ui-bench-header"></div>
-          <div class="ballistics-grid">
-            <div class="weapon-rack" id="weapon-rack"></div>
-            <div class="range-console">
-              <div class="range-scope">
-                <canvas id="weapon-canvas"></canvas>
-                <button type="button" class="fire-trigger" id="btn-test-fire"></button>
-              </div>
-              <div class="weapon-telemetry" id="weapon-telemetry"></div>
-              <div class="squad-hardware">
-                <div class="section-label" id="ui-bench-items"></div>
-                <div class="hardware-chips" id="hardware-chips"></div>
-                <p class="orders-line" id="ui-bench-orders"></p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="panel" data-panel="3" hidden>
-          <div class="panel-head-bar" id="ui-intel-header"></div>
-          <div class="telemetry-grid">
-            <div class="metrics-cluster" id="d1-metrics"></div>
-            <div class="intel-split">
-              <div class="lb-chamber">
-                <div class="lb-bar">
-                  <strong id="ui-lb-title"></strong>
+      <section class="panel panel-surface" data-panel="3" hidden>
+        <div class="panel-head-bar" id="ui-intel-header"></div>
+        <div class="telemetry-grid">
+          <div class="metrics-cluster" id="d1-metrics"></div>
+          <div class="intel-split">
+            <div class="lb-chamber">
+              <div class="lb-bar">
+                <strong id="ui-lb-title"></strong>
+                <div class="lb-controls">
                   <div class="lb-tabs">
                     <button type="button" class="lb-tab active" data-mode="operation" id="lb-tab-op"></button>
                     <button type="button" class="lb-tab" data-mode="endless" id="lb-tab-end"></button>
                   </div>
+                  <div class="lb-tabs">
+                    <button type="button" class="lb-diff" data-diff="safe">Safe</button>
+                    <button type="button" class="lb-diff active" data-diff="euclid">Euclid</button>
+                    <button type="button" class="lb-diff" data-diff="keter">Keter</button>
+                  </div>
                 </div>
-                <div class="lb-rows" id="lb-rows"></div>
               </div>
-              <div class="chronicle-chamber">
-                <div class="section-label" id="ui-chronicle-title"></div>
-                <div class="chronicle-list" id="chronicle-list"></div>
-              </div>
+              <div class="lb-rows" id="lb-rows"></div>
+            </div>
+            <div class="chronicle-chamber">
+              <div class="section-label" id="ui-chronicle-title"></div>
+              <div class="chronicle-list" id="chronicle-list"></div>
             </div>
           </div>
-        </section>
-      </main>
-    </div>
+        </div>
+      </section>
+    </main>
 
-    <footer class="bottom-strip">
-      <span id="ui-footer-note"></span>
-      <span class="clearance-stamp" id="ui-clearance"></span>
-    </footer>
+    <div class="bottom-dock-wrap">
+      <nav class="channel-dock" aria-label="Facility Channels">
+        <button type="button" class="dock-tab active" data-ch="0">
+          <span class="dock-code">01</span>
+          <strong id="nav-01-name"></strong>
+        </button>
+        <button type="button" class="dock-tab" data-ch="1">
+          <span class="dock-code">02</span>
+          <strong id="nav-02-name"></strong>
+        </button>
+        <button type="button" class="dock-tab" data-ch="2">
+          <span class="dock-code">03</span>
+          <strong id="nav-03-name"></strong>
+        </button>
+        <button type="button" class="dock-tab" data-ch="3">
+          <span class="dock-code">04</span>
+          <strong id="nav-04-name"></strong>
+        </button>
+      </nav>
+      <div class="bottom-meta">
+        <span id="ui-footer-note"></span>
+        <span class="clearance-stamp" id="ui-clearance"></span>
+      </div>
+    </div>
   </div>
 </body>
 </html>

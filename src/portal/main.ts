@@ -1,4 +1,4 @@
-import type { LeaderboardEntry, LeaderboardResponse } from '../account-contract';
+import type { DifficultyKey, LeaderboardEntry, LeaderboardResponse } from '../account-contract';
 import { CHANGELOG } from '../changelog';
 import * as data from '../data';
 import { portalAudio } from './audio';
@@ -45,9 +45,10 @@ let breachMode = false;
 let activeSpecimen: DossierEntry['id'] = 'scp173';
 let activeWeapon: data.WeaponId = 'k17';
 let lbMode: 'operation' | 'endless' = 'operation';
+let lbDiff: DifficultyKey = 'euclid';
 let cachedStats: PortalStats | null = null;
 let cachedLeaderboard: LeaderboardEntry[] | null = null;
-let lastPing = 'GRID 550 · 420 // READY';
+let lastPing = 'GRID 600 · 440 // READY';
 
 const radar = new TacticalRadar(el<HTMLCanvasElement>('radar-canvas'), (x, y, sector) => {
   lastPing = `${PORTAL_TEXT[lang].ping_label} ${x}:${y} // ${sector}`;
@@ -77,8 +78,8 @@ function renderText(): void {
   el('nav-02-name').textContent = L.nav_02_name;
   el('nav-03-name').textContent = L.nav_03_name;
   el('nav-04-name').textContent = L.nav_04_name;
-  const appVer = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.5.2';
-  el('version-pill').textContent = `BUILD v${appVer}`;
+  const appVer = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.6.1';
+  el('version-pill').textContent = `v${appVer}`;
   el('ui-radar-hint').textContent = L.radar_hint;
 
   el('ui-hero-kicker').textContent = L.hero_kicker;
@@ -130,13 +131,42 @@ function renderText(): void {
   renderChronicle();
 }
 
+function scrambleReveal(node: HTMLElement, target: string): void {
+  const glyphs = '#X@%&01/\\';
+  let frame = 0;
+  const total = 8;
+  const tick = () => {
+    frame++;
+    if (frame >= total) {
+      node.textContent = target;
+      return;
+    }
+    const cutoff = Math.floor((frame / total) * target.length);
+    let out = target.slice(0, cutoff);
+    for (let i = cutoff; i < target.length; i++) {
+      out += target[i] === ' ' ? ' ' : glyphs[Math.floor(Math.random() * glyphs.length)];
+    }
+    node.textContent = out;
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+
 function redactNode(text: string): HTMLElement {
   const span = document.createElement('span');
   span.className = 'redact-bar';
   span.textContent = text;
+  const reveal = () => {
+    if (!span.classList.contains('revealed')) {
+      span.classList.add('revealed');
+      scrambleReveal(span, text);
+      portalAudio.playSwitch();
+    }
+  };
+  span.addEventListener('pointerenter', reveal);
   span.addEventListener('click', () => {
-    span.classList.toggle('revealed');
-    portalAudio.playSwitch();
+    if (span.classList.contains('revealed')) span.classList.remove('revealed');
+    else reveal();
   });
   return span;
 }
@@ -181,7 +211,7 @@ function renderSpecimens(): void {
     spdText = `${data.ALLY.vanguard.speed}`;
     metaText = '28% FRONT';
   } else if (current.id === 'hunter') {
-    hpText = `${data.ENEMY.shield.hp} x ${data.ENEMY.adept.hp}`;
+    hpText = `${data.ENEMY.shield.hp} / ${data.ENEMY.adept.hp}`;
     spdText = '1.08x ELITE';
     metaText = '4 / 7 SQUAD';
   } else if (current.id === 'exo') {
@@ -320,11 +350,13 @@ function renderChronicle(): void {
 
 function switchChannel(idx: number): void {
   activeChannel = idx;
-  document.querySelectorAll<HTMLButtonElement>('.rail-tab').forEach((btn, i) => {
+  document.querySelectorAll<HTMLButtonElement>('.dock-tab').forEach((btn, i) => {
     btn.classList.toggle('active', i === idx);
   });
   document.querySelectorAll<HTMLElement>('.panel').forEach((panel, i) => {
-    panel.hidden = i !== idx;
+    const show = i === idx;
+    panel.hidden = !show;
+    panel.classList.toggle('active', show);
   });
   portalAudio.playSwitch();
   if (idx === 3) {
@@ -353,7 +385,7 @@ async function loadLeaderboard(): Promise<void> {
   cachedLeaderboard = null;
   renderLeaderboard();
   try {
-    const res = await fetch(`/api/leaderboard?mode=${lbMode}&difficulty=euclid`);
+    const res = await fetch(`/api/leaderboard?mode=${lbMode}&difficulty=${lbDiff}`);
     if (!res.ok) { cachedLeaderboard = []; renderLeaderboard(); return; }
     const dataJson = await res.json() as LeaderboardResponse;
     cachedLeaderboard = 'entries' in dataJson ? dataJson.entries : [];
@@ -364,7 +396,7 @@ async function loadLeaderboard(): Promise<void> {
 }
 
 // Event bindings.
-document.querySelectorAll<HTMLButtonElement>('.rail-tab').forEach((btn, i) => {
+document.querySelectorAll<HTMLButtonElement>('.dock-tab').forEach((btn, i) => {
   btn.addEventListener('click', () => switchChannel(i));
 });
 
@@ -387,12 +419,27 @@ el('btn-test-fire').addEventListener('click', () => {
   portalAudio.playWeapon(activeWeapon);
 });
 
+el('scope-frame').addEventListener('pointermove', e => {
+  entityScanner.aimAt(e.clientX, e.clientY);
+});
+
 document.querySelectorAll<HTMLButtonElement>('.lb-tab').forEach(tab => {
   tab.addEventListener('click', () => {
     const mode = tab.dataset.mode;
     if (mode !== 'operation' && mode !== 'endless') return;
     lbMode = mode;
     document.querySelectorAll<HTMLButtonElement>('.lb-tab').forEach(t => t.classList.toggle('active', t === tab));
+    portalAudio.playSwitch();
+    void loadLeaderboard();
+  });
+});
+
+document.querySelectorAll<HTMLButtonElement>('.lb-diff').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const diff = tab.dataset.diff;
+    if (diff !== 'safe' && diff !== 'euclid' && diff !== 'keter') return;
+    lbDiff = diff;
+    document.querySelectorAll<HTMLButtonElement>('.lb-diff').forEach(t => t.classList.toggle('active', t === tab));
     portalAudio.playSwitch();
     void loadLeaderboard();
   });
