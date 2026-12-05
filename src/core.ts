@@ -92,6 +92,38 @@ export const ellipse = function (ctx: CanvasRenderingContext2D, x: number, y: nu
   ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
 };
 
+export const FONT = '"Chakra Petch", "IBM Plex Mono", ui-monospace, monospace';
+
+export function drawHazardStripes(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  bgColor: string,
+  stripeColor: string,
+  step = 16,
+  stripeW = 8,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = stripeColor;
+  for (let i = -h; i < w + h; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(x + i, y + h);
+    ctx.lineTo(x + i + stripeW, y + h);
+    ctx.lineTo(x + i + stripeW + h, y);
+    ctx.lineTo(x + i + h, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /* Persistence, always guarded */
 export const store = {
   get(k: string, def: unknown): unknown {
@@ -163,3 +195,30 @@ export const applySettings = (partial: unknown) => {
 export const fmt = (n: number) => Math.floor(n).toLocaleString('en-US').replace(/,/g, ' ');
 export const pad = (n: number, l = 2) => String(Math.floor(n)).padStart(l, '0');
 export const fmtTime = (s: number) => pad(s / 60) + ':' + pad(s % 60);
+
+export const cloudSettingsSnapshot = (): Settings => ({ ...settings });
+
+export function byId<T extends HTMLElement>(id: string, scope = 'element'): T {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`Missing ${scope} ${id}`);
+  return node as T;
+}
+
+export async function fetchJson<T>(
+  url: URL | string,
+  signal: AbortSignal,
+  init?: { method?: string; body?: unknown },
+  unavailableMessage = 'API unavailable',
+): Promise<T> {
+  const options: RequestInit = { signal, cache: 'no-store' };
+  if (init?.method) options.method = init.method;
+  if (init?.body !== undefined) {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(init.body);
+  }
+  const response = await fetch(url, options);
+  if (!response.headers.get('Content-Type')?.includes('application/json')) {
+    throw new Error(unavailableMessage);
+  }
+  return await response.json() as T;
+}

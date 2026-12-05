@@ -26,9 +26,7 @@ interface SpecialElements {
 
 export function mountUi(session: RuntimeSession, controls: InputState, renderer: ReturnType<typeof createRenderer>, signal: AbortSignal) {
   function $<Id extends string>(id: Id): Id extends keyof SpecialElements ? SpecialElements[Id] : HTMLElement {
-    const el = document.getElementById(id);
-    if (!el) throw new Error('Missing element ' + id);
-    return el as Id extends keyof SpecialElements ? SpecialElements[Id] : HTMLElement;
+    return core.byId(id) as Id extends keyof SpecialElements ? SpecialElements[Id] : HTMLElement;
   }
   const on = (id: string, fn: () => void) => $(id).addEventListener('click', fn, { signal });
   const t = translations.t;
@@ -677,17 +675,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
 
   function syncSettingsToCloud() {
     core.store.set('settingsAt', Date.now());
-    account.syncSettings({
-      master: core.settings.master,
-      music: core.settings.music,
-      sfx: core.settings.sfx,
-      shake: core.settings.shake,
-      dmgNums: core.settings.dmgNums,
-      lang: core.settings.lang,
-      difficulty: core.settings.difficulty,
-      hints: core.settings.hints,
-      rumble: core.settings.rumble,
-    });
+    account.syncSettings(core.cloudSettingsSnapshot());
   }
 
   on('begin', () => launch(false));

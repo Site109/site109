@@ -24,7 +24,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   const lc = document.createElement('canvas');
   const lctx = core.canvasContext(lc);
   const view = { w: 0, h: 0, dpr: 1, zoom: 1, x: M.start.x, y: M.start.y, sx: 0, sy: 0, bx0: 0, by0: 0, bx1: 0, by1: 0 };
-  const FONT = '"Chakra Petch", "IBM Plex Mono", ui-monospace, monospace';
+  const FONT = core.FONT;
   let vignette: CanvasGradient;
 
   M.renderFloor();
@@ -52,8 +52,17 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   function world(x: number, y: number) { return { x: view.x + (x - view.w / 2) / view.zoom, y: view.y + (y - view.h / 2) / view.zoom }; }
   function screen(x: number, y: number) { return { x: (x - view.x) * view.zoom + view.w / 2 + view.sx, y: (y - view.y) * view.zoom + view.h / 2 + view.sy }; }
 
-  const dot = (c: CanvasRenderingContext2D, x: number, y: number, r: number, col: string) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, core.TAU); c.fill(); };
+  const dot = (c: CanvasRenderingContext2D, x: number, y: number, r: number, col: string) => { c.fillStyle = col; core.circle(c, x, y, r); c.fill(); };
   const line = (c: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, col: string, w: number) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+  function drawAimLaser(x: number, y: number, angle: number, len: number, color: string, hot: boolean, dimAlpha: number, glowHot: number, glowDim: number) {
+    const x2 = x + Math.cos(angle) * len, y2 = y + Math.sin(angle) * len;
+    const t = M.trace(x, y, x2, y2);
+    const ex = core.lerp(x, x2, t), ey = core.lerp(y, y2, t);
+    ctx.globalAlpha = hot ? 0.95 : dimAlpha;
+    line(ctx, x, y, ex, ey, color, hot ? 2.15 : 1.15);
+    ctx.globalAlpha = 1;
+    F.drawGlow(ctx, ex, ey, hot ? glowHot : glowDim, color, 0.88);
+  }
   function text(c: CanvasRenderingContext2D, value: string | number, x: number, y: number, color: string, size = 12, align: CanvasTextAlign = 'center', weight = 600) {
     c.fillStyle = color;
     c.font = weight + ' ' + size + 'px ' + FONT;
@@ -90,12 +99,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.fillStyle = '#0d0f12'; ctx.fillRect(x - 4, y, w + 8, T);
       ctx.fillStyle = '#323943'; ctx.fillRect(x, y + 3, w, T - 6);
       ctx.fillStyle = '#3d4550'; ctx.fillRect(x + 2, y + 5, w / 2 - 3, T - 10); ctx.fillRect(x + w / 2 + 1, y + 5, w / 2 - 3, T - 10);
-      ctx.save();
-      ctx.beginPath(); ctx.rect(x + 2, y + 10, w - 4, 8); ctx.clip();
-      ctx.fillStyle = '#17150f'; ctx.fillRect(x, y + 10, w, 8);
-      ctx.fillStyle = 'rgba(214,164,52,0.85)';
-      for (let i = -8; i < w + 8; i += 10) { ctx.beginPath(); ctx.moveTo(x + i, y + 18); ctx.lineTo(x + i + 5, y + 18); ctx.lineTo(x + i + 13, y + 10); ctx.lineTo(x + i + 8, y + 10); ctx.fill(); }
-      ctx.restore();
+      core.drawHazardStripes(ctx, x + 2, y + 10, w - 4, 8, '#17150f', 'rgba(214,164,52,0.85)', 10, 5);
       ctx.fillStyle = '#0d0f12'; ctx.fillRect(x + w / 2 - 1, y + 3, 2, T - 6);
       // integrity strip
       const seg = 8, lit = Math.ceil((c.hp / 100) * seg);
@@ -232,32 +236,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       }
     }
     for (const a of s.allies || []) {
-      if (a.lock > 0) {
-        const len = 920;
-        const x2 = a.x + Math.cos(a.lockAngle) * len, y2 = a.y + Math.sin(a.lockAngle) * len;
-        const t = M.trace(a.x, a.y, x2, y2);
-        const ex = core.lerp(a.x, x2, t), ey = core.lerp(a.y, y2, t);
-        const hot = a.lock <= 0.1;
-        ctx.globalAlpha = hot ? 0.95 : 0.55;
-        line(ctx, a.x, a.y, ex, ey, '#ffd27a', hot ? 2.1 : 1.2);
-        ctx.globalAlpha = 1;
-        F.drawGlow(ctx, ex, ey, hot ? 14 : 9, '#ffd27a', 0.85);
-      }
+      if (a.lock > 0) drawAimLaser(a.x, a.y, a.lockAngle, 920, '#ffd27a', a.lock <= 0.1, 0.55, 14, 9);
       if (a.type === 'medic') F.drawGlow(ctx, a.x, a.y, 26, '#5effa8', 0.35);
       else if (a.type === 'vanguard') F.drawGlow(ctx, a.x + Math.cos(a.angle) * 14, a.y + Math.sin(a.angle) * 14, 24, '#7ee8ff', 0.3);
     }
     for (const e of s.enemies) {
-      if (e.lock > 0) {
-        const len = 1000;
-        const x2 = e.x + Math.cos(e.lockAngle) * len, y2 = e.y + Math.sin(e.lockAngle) * len;
-        const t = M.trace(e.x, e.y, x2, y2);
-        const ex = core.lerp(e.x, x2, t), ey = core.lerp(e.y, y2, t);
-        const hot = e.lock <= 0.23;
-        ctx.globalAlpha = hot ? 0.95 : 0.45;
-        line(ctx, e.x, e.y, ex, ey, '#ff3d5a', hot ? 2.2 : 1.1);
-        ctx.globalAlpha = 1;
-        F.drawGlow(ctx, ex, ey, hot ? 14 : 8, '#ff3d5a', 0.9);
-      }
+      if (e.lock > 0) drawAimLaser(e.x, e.y, e.lockAngle, 1000, '#ff3d5a', e.lock <= 0.23, 0.45, 14, 8);
       if (e.type === 'adept' || e.type === 'archon' || e.type === 'pylon') F.drawGlow(ctx, e.x, e.y, e.type === 'archon' ? 70 : 34, '#5ab8ff', 0.35);
       if (e.type === 'pylon') {
         const archon = s.enemies.find(o => o.type === 'archon');

@@ -9,9 +9,7 @@ import type { Operation } from './game';
 import type { InputSnapshot } from './input';
 import { map as siteMap } from './map';
 import type { Ally, Anomaly, Arm, Enemy, Player, ProjectileOptions, Shot, Team } from './simulation';
-
-// Fraction of a frag's speed left after one second of sliding.
-const FRAG_DRAG = 0.26;
+import { closestIn, fireRailBeam, FRAG_DRAG } from './tactics-shared';
 
 export class CombatSystem {
   constructor(private readonly run: Operation) {}
@@ -23,10 +21,6 @@ export class CombatSystem {
     const active = this.run.hitMarker > this.run.time;
     if (!active || rank[kind] >= rank[this.run.hitMarkerKind]) this.run.hitMarkerKind = kind;
     this.run.hitMarker = this.run.time + (kind === 'kill' ? 0.2 : 0.16);
-  }
-
-  sparks(x: number, y: number, color: string, count = 6, speed = 160, angle?: number, spread?: number): void {
-    effects.sparks(x, y, color, count, speed * 1.6, angle, spread);
   }
 
   popup(x: number, y: number, value: number | string, color: string, big: boolean, target?: object): void {
@@ -216,41 +210,30 @@ export class CombatSystem {
     audio.play(w.sound);
     haptics.pulse(w.shake * 1.2, 0.15 + w.shake, 40 + w.shake * 200);
     if (w.type === 'tesla') {
-      const seen = this.targets().filter(e => core.dist(x, y, e.x, e.y) <= w.range &&
+      const targets = this.targets();
+      const visited = new Set<Enemy | Anomaly>();
+      let from: { x: number; y: number } = { x, y };
+      let target = closestIn(from, targets, e =>
+        core.dist(x, y, e.x, e.y) <= w.range &&
         Math.abs(core.angDiff(p.angle, Math.atan2(e.y - y, e.x - x))) <= 0.46 &&
-        siteMap.trace(x, y, e.x, e.y) === 1);
-      seen.sort((a, b) => core.dist2(x, y, a.x, a.y) - core.dist2(x, y, b.x, b.y));
-      const visited = new Set();
-      let from = { x, y };
-      let target: Enemy | Anomaly | undefined = seen[0];
+        siteMap.trace(x, y, e.x, e.y) === 1,
+      );
       for (let n = 0; n < w.chain && target; n++) {
         this.run.fx(from.x, from.y, { type: 'arc', tx: target.x, ty: target.y, color: w.color, duration: 0.16 });
         effects.impact(target.x, target.y, w.color, 1.05);
         this.strike(target, damage * 0.8 ** n, from.x, from.y, true, w.knock, { hx: target.x, hy: target.y, shot });
         visited.add(target);
         from = target;
-        target = this.targets().filter(e => !visited.has(e) && core.dist(from.x, from.y, e.x, e.y) < w.chainRange &&
-          siteMap.trace(from.x, from.y, e.x, e.y) === 1).sort((a, b) => core.dist2(from.x, from.y, a.x, a.y) - core.dist2(from.x, from.y, b.x, b.y))[0];
+        target = closestIn(from, targets, e =>
+          !visited.has(e) && core.dist(from.x, from.y, e.x, e.y) < w.chainRange &&
+          siteMap.trace(from.x, from.y, e.x, e.y) === 1,
+        );
       }
       if (!visited.size) this.run.fx(x, y, { type: 'arc', tx: x + Math.cos(p.angle) * 34, ty: y + Math.sin(p.angle) * 34, color: w.color, duration: 0.13 });
     } else if (w.type === 'rail') {
-      const tx = x + Math.cos(p.angle) * 1100, ty = y + Math.sin(p.angle) * 1100;
-      const t = siteMap.trace(x, y, tx, ty);
-      const ex = core.lerp(x, tx, t), ey = core.lerp(y, ty, t);
-      this.run.fx(x, y, { type: 'ring', radius: 34, color: '#ffb36b', duration: 0.18, bright: true });
-      for (const e of this.targets()) {
-        const hitT = core.segCircle(x, y, ex, ey, e.x, e.y, e.r);
-        if (hitT >= 0) {
-          this.strike(e, damage, x, y, true, w.knock, {
-            hx: core.lerp(x, ex, hitT), hy: core.lerp(y, ey, hitT), shot, heavy: true,
-          });
-        }
-      }
-      if (t < 1) {
-        effects.sparks(ex, ey, '#ffb36b', 10, 320, p.angle + Math.PI, 0.9);
-        effects.light(ex, ey, 110, '#ffb36b', 0.18, 0.9);
-      }
-      this.run.fx(x, y, { type: 'beam', tx: ex, ty: ey, color: w.color, duration: 0.26 });
+      fireRailBeam(this.run, x, y, p.angle, 1100, damage, w.knock, w.color, 34, {
+        beamDuration: 0.26, sparkColor: '#ffb36b', sparkCount: 10, sparkSpeed: 320, lightRadius: 110, shot,
+      });
     } else {
       const spread = w.spread + (w.pellets > 1 ? 0 : p.bloom);
       p.bloom = Math.min(0.12, p.bloom + w.recoil * 0.006);
@@ -400,8 +383,7 @@ export class CombatSystem {
       }
       if (d.type === 'sentry') {
         d.cd -= dt;
-        const e = this.targets().filter(e => core.dist(d.x, d.y, e.x, e.y) < 410 && siteMap.trace(d.x, d.y, e.x, e.y) === 1)
-          .sort((a, b) => core.dist2(d.x, d.y, a.x, a.y) - core.dist2(d.x, d.y, b.x, b.y))[0];
+        const e = closestIn(d, this.targets(), t => core.dist(d.x, d.y, t.x, t.y) < 410 && siteMap.trace(d.x, d.y, t.x, t.y) === 1);
         if (!e) continue;
         const aim = Math.atan2(e.y - d.y, e.x - d.x);
         d.angle = core.turnTo(d.angle, aim, dt * 8);

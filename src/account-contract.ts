@@ -3,12 +3,12 @@ export type AccountError = 'invalid_request' | 'invalid_username' | 'invalid_pas
   'invalid_credentials' | 'rate_limited' | 'unauthorized' | 'unavailable' |
   'cheat_detected' | 'account_suspended' | 'run_expired';
 export type AccountResponse = { username: string | null; suspended?: boolean; flags?: number } | { error: AccountError };
+export type ApiResult<T> = T | { error: AccountError };
 
 export type GameMode = 'operation' | 'endless' | 'collective' | 'collective_endless';
 export type DifficultyKey = 'safe' | 'euclid' | 'keter';
 export type RunOutcome = 'win' | 'kia' | 'lost';
 
-export const GAME_MODES: readonly GameMode[] = ['operation', 'endless', 'collective', 'collective_endless'];
 export const LEADERBOARD_MODES: readonly GameMode[] = ['operation', 'endless'];
 export const DIFFICULTY_KEYS: readonly DifficultyKey[] = ['safe', 'euclid', 'keter'];
 export const RECORD_KEYS: readonly string[] = [
@@ -119,26 +119,8 @@ export interface CloudSaveData {
   updatedAt: number;
 }
 
-export interface CloudSavePatch {
-  records?: CloudRecords;
-  settings?: Partial<CloudSettings>;
-  checkpoint?: RunCheckpoint | null;
-}
-
 export type CloudSaveResponse = { save: CloudSaveData | null } | { error: AccountError };
 export type CloudSavePutResponse = { ok: true; updatedAt: number } | { error: AccountError };
-
-export interface LeaderboardSubmission {
-  mode: GameMode;
-  difficulty: DifficultyKey;
-  score: number;
-  wave: number;
-  kills: number;
-  accuracy: number;
-  intact: number;
-  time: number;
-  outcome: RunOutcome;
-}
 
 export interface LeaderboardEntry {
   rank: number;
@@ -191,7 +173,7 @@ export interface RunWaveRequest {
   cells: number[];
   reinforced: boolean;
   airdropped?: boolean;
-  checkpoint: RunCheckpoint | null;
+  checkpoint: RunCheckpoint;
   tamperFlags: string[];
 }
 
@@ -300,13 +282,13 @@ export function isRunOutcome(value: unknown): value is RunOutcome {
   return value === 'win' || value === 'kia' || value === 'lost';
 }
 
-function asInt(value: unknown, min: number, max: number): number | null {
+export function asInt(value: unknown, min: number, max: number): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   const rounded = Math.floor(value);
   return rounded >= min && rounded <= max ? rounded : null;
 }
 
-function asFloat(value: unknown, min: number, max: number): number | null {
+export function asFloat(value: unknown, min: number, max: number): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   return value >= min && value <= max ? value : null;
 }
@@ -485,18 +467,4 @@ export function sanitizeCheckpoint(raw: unknown): RunCheckpoint | null {
     devices,
     updatedAt,
   };
-}
-
-export function sanitizeLeaderboardSubmission(raw: unknown): LeaderboardSubmission | null {
-  const input = asRecord(raw);
-  if (!input || !isGameMode(input.mode) || !isRankedMode(input.mode) || !isDifficultyKey(input.difficulty) || !isRunOutcome(input.outcome)) return null;
-  const maxWave = input.mode === 'operation' || input.mode === 'collective' ? 10 : 9999;
-  const wave = asInt(input.wave, 1, maxWave);
-  const score = asInt(input.score, 0, 100_000_000);
-  const kills = asInt(input.kills, 0, 1_000_000);
-  const accuracy = asInt(input.accuracy, 0, 100);
-  const intact = asInt(input.intact, 0, 3);
-  const time = asInt(input.time, 0, 864_000);
-  if (wave === null || score === null || kills === null || accuracy === null || intact === null || time === null) return null;
-  return { mode: input.mode, difficulty: input.difficulty, score, wave, kills, accuracy, intact, time, outcome: input.outcome };
 }

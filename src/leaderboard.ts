@@ -18,11 +18,7 @@ export function mountLeaderboard(
   getUsername: () => string | null,
   signal: AbortSignal,
 ): LeaderboardController {
-  function element<T extends HTMLElement>(id: string): T {
-    const node = document.getElementById(id);
-    if (!node) throw new Error('Missing leaderboard element ' + id);
-    return node as T;
-  }
+  const element = <T extends HTMLElement>(id: string): T => core.byId<T>(id, 'leaderboard element');
 
   const modeTabs = element('lb-mode-tabs');
   const diffTabs = element('lb-diff-tabs');
@@ -148,13 +144,7 @@ export function mountLeaderboard(
       const url = new URL(endpoint);
       url.searchParams.set('mode', activeMode);
       url.searchParams.set('difficulty', activeDiff);
-      const response = await fetch(url, { signal, cache: 'no-store' });
-      if (signal.aborted || seq !== fetchSeq) return;
-      if (!response.headers.get('Content-Type')?.includes('application/json')) {
-        lastError = 'lb_unavailable';
-        return;
-      }
-      const data = await response.json() as LeaderboardResponse;
+      const data = await core.fetchJson<LeaderboardResponse>(url, signal, undefined, 'lb_unavailable');
       if (signal.aborted || seq !== fetchSeq) return;
       if ('error' in data) {
         lastError = 'lb_unavailable';

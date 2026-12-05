@@ -5,6 +5,7 @@ import type { Operation } from './game';
 import { map as siteMap } from './map';
 import type { CollisionBody } from './map';
 import type { Ally, Contact, ContainmentCell, Enemy, EnemyMind, EnemyMode, Player, Threat } from './simulation';
+import { FRAG_DRAG, grenadeDangerAt, hasClearSight } from './tactics-shared';
 
 type HostileTarget = Player | Ally;
 
@@ -22,9 +23,7 @@ const positionAngles = Array.from({ length: 12 }, (_, i) => ({
   x: Math.cos(i * core.TAU / 12), y: Math.sin(i * core.TAU / 12),
 }));
 
-function clear(a: Point, b: Point, padding = 0): boolean {
-  return M.trace(a.x, a.y, b.x, b.y, padding) === 1;
-}
+const clear = hasClearSight;
 
 function canNotice(e: EnemyWithMind, p: Point, distance: number): boolean {
   if (distance < 128 || e.ai.visible) return true;
@@ -95,15 +94,7 @@ function nearbyAlly(run: Operation, e: Enemy, score: (ally: EnemyWithMind, dista
 }
 
 function dangerAt(run: Operation, e: Enemy): Threat | null {
-  let closest: Threat | null = null, urgency = 0;
-  for (const grenade of run.grenadeThreats || []) {
-    if (grenade.device.life > 0.68 || grenade.device.life <= 0 ||
-      core.dist2(e.x, e.y, grenade.device.x, grenade.device.y) > 410 ** 2 || !clear(e, grenade.device)) continue;
-    const d = core.dist(e.x, e.y, grenade.x, grenade.y);
-    const threat = (grenade.r + e.r + 30 - d) / (0.25 + grenade.device.life);
-    if (threat > urgency && clear(e, grenade)) { urgency = threat; closest = grenade; }
-  }
-  return closest;
+  return grenadeDangerAt(run.grenadeThreats, e);
 }
 
 function anchorFor(run: Operation, e: EnemyWithMind, contact?: Contact | null): CollisionBody | null {
@@ -201,8 +192,8 @@ export class EnemyTactics {
       for (let t = d.life; t > 0.00001; t -= 0.033) {
         const step = Math.min(t, 0.033), x = predicted.x, y = predicted.y;
         M.move(predicted, vx * step, vy * step);
-        vx *= (predicted.x === x ? -1 : 1) * 0.26 ** step;
-        vy *= (predicted.y === y ? -1 : 1) * 0.26 ** step;
+        vx *= (predicted.x === x ? -1 : 1) * FRAG_DRAG ** step;
+        vy *= (predicted.y === y ? -1 : 1) * FRAG_DRAG ** step;
       }
       this.run.grenadeThreats.push({ x: predicted.x, y: predicted.y, r: 151, device: d });
     }

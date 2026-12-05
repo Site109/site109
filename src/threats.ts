@@ -7,6 +7,7 @@ import { fx as effects } from './fx';
 import type { Operation } from './game';
 import { map as siteMap } from './map';
 import type { Ally, Anomaly, Enemy, Player, ProjectileOptions } from './simulation';
+import { steerBody } from './tactics-shared';
 
 const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 480, breacher: 290, sapper: 410, marksman: 880, shield: 380, adept: 600, exo: 660, archon: 580 };
 
@@ -34,31 +35,8 @@ export class ThreatSystem {
   }
 
   steer(e: Enemy, angle: number, dt: number, speed = 1, flying = false, waypoint?: Point): void {
-    const forwardX = Math.cos(angle), forwardY = Math.sin(angle);
-    let dx = forwardX, dy = forwardY;
-    for (const o of this.run.enemies) {
-      if (o === e || o.dead) continue;
-      const x = e.x - o.x, y = e.y - o.y, d = Math.hypot(x, y), gap = e.r + o.r + 5;
-      if (d > 0.1 && d < gap) {
-        const force = 0.75 * (1 - d / gap);
-        dx += x / d * force;
-        dy += y / d * force;
-      }
-    }
     const pace = e.speed * speed * (e.elite ? 1.12 : 1);
-    let step = pace * dt;
-    if (waypoint) {
-      const remaining = core.dist(e.x, e.y, waypoint.x, waypoint.y);
-      // Separation must leave enough forward motion and clearance to round the corner.
-      if (remaining <= step * 2 || dx * forwardX + dy * forwardY < 0.5 ||
-        !siteMap.canWalk(e, e.x + dx * step, e.y + dy * step)) {
-        dx = forwardX;
-        dy = forwardY;
-      }
-      step = Math.min(step, remaining);
-    }
-    siteMap.move(e, dx * step, dy * step, flying);
-    e.step += dt * pace * 0.055;
+    steerBody(e, angle, dt, pace, this.run.enemies, 0.75, 5, 0.5, 0.055, flying, waypoint);
   }
 
   volley(e: Enemy, angle: number, count: number, spread: number, speed: number, damage: number, sound: string, options?: ProjectileOptions): void {

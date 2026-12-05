@@ -1,5 +1,4 @@
 import {
-  DIFFICULTY_KEYS,
   normalizedUsername,
   RECORD_KEYS,
   sanitizeCheckpoint,
@@ -12,6 +11,7 @@ import type {
   AccountError,
   AccountRequest,
   AccountResponse,
+  ApiResult,
   CloudRecords,
   CloudSavePutResponse,
   CloudSaveResponse,
@@ -33,7 +33,7 @@ import type {
   RunWaveResponse,
 } from './account-contract';
 import * as core from './core';
-import { t } from './i18n';
+import { setI18nText, t } from './i18n';
 
 export interface AccountHost {
   open(focus: string): void;
@@ -53,24 +53,20 @@ export interface AccountController {
   syncSettings(settings: CloudSettings): void;
   discardCheckpoint(): void;
   refreshProfile(): void;
-  startRun(mode: GameMode, difficulty: DifficultyKey): Promise<RunStartResponse | { error: AccountError } | null>;
-  reportWave(body: RunWaveRequest): Promise<RunWaveResponse | { error: AccountError } | null>;
-  saveArmory(body: RunArmoryRequest): Promise<RunArmoryResponse | { error: AccountError } | null>;
-  advanceWave(body: RunNextRequest): Promise<RunNextResponse | { error: AccountError } | null>;
-  resumeRun(runId: string): Promise<RunResumeResponse | { error: AccountError } | null>;
-  finishRun(body: RunFinishRequest): Promise<RunFinishResponse | { error: AccountError } | null>;
-  continueRun(body: RunContinueRequest): Promise<RunContinueResponse | { error: AccountError } | null>;
+  startRun(mode: GameMode, difficulty: DifficultyKey): Promise<ApiResult<RunStartResponse> | null>;
+  reportWave(body: RunWaveRequest): Promise<ApiResult<RunWaveResponse> | null>;
+  saveArmory(body: RunArmoryRequest): Promise<ApiResult<RunArmoryResponse> | null>;
+  advanceWave(body: RunNextRequest): Promise<ApiResult<RunNextResponse> | null>;
+  resumeRun(runId: string): Promise<ApiResult<RunResumeResponse> | null>;
+  finishRun(body: RunFinishRequest): Promise<ApiResult<RunFinishResponse> | null>;
+  continueRun(body: RunContinueRequest): Promise<ApiResult<RunContinueResponse> | null>;
   handleModeration(error?: AccountError): void;
 }
 
 type SyncState = 'idle' | 'syncing' | 'synced' | 'error';
 
 export function mountAccount(host: AccountHost, signal: AbortSignal): AccountController {
-  function element<T extends HTMLElement>(id: string): T {
-    const node = document.getElementById(id);
-    if (!node) throw new Error('Missing account element ' + id);
-    return node as T;
-  }
+  const element = <T extends HTMLElement>(id: string): T => core.byId<T>(id, 'account element');
 
   const sheet = element('account-sheet');
   const opener = element<HTMLButtonElement>('account-open');
@@ -103,7 +99,6 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
   let name: string | null = null;
   let apiOnline = false;
   let suspended = false;
-  let flagsCount = 0;
   let guideDismissed = false;
   let mode: 'register' | 'login' = 'register';
   let pending = false;
@@ -116,10 +111,7 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     if (flushTimer !== undefined) window.clearTimeout(flushTimer);
   }, { once: true });
 
-  function label(node: HTMLElement, key: string): void {
-    node.dataset.i18n = key;
-    node.textContent = t(key);
-  }
+  const label = (node: HTMLElement, key: string): void => setI18nText(node, key);
 
   function message(key?: string): void {
     status.hidden = !key;
@@ -127,19 +119,7 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     else { delete status.dataset.i18n; status.textContent = ''; }
   }
 
-  function currentSettings(): CloudSettings {
-    return {
-      master: core.settings.master,
-      music: core.settings.music,
-      sfx: core.settings.sfx,
-      shake: core.settings.shake,
-      dmgNums: core.settings.dmgNums,
-      lang: core.settings.lang,
-      difficulty: core.settings.difficulty,
-      hints: core.settings.hints,
-      rumble: core.settings.rumble,
-    };
-  }
+  const currentSettings = (): CloudSettings => core.cloudSettingsSnapshot();
 
   function renderProfile(): void {
     if (name === null) return;
@@ -212,41 +192,28 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     renderProfile();
   }
 
-  async function callAccount(body?: AccountRequest): Promise<AccountResponse> {
-    const response = await fetch(accountEndpoint, body ? {
-      signal, cache: 'no-store', method: 'POST',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-    } : { signal, cache: 'no-store' });
-    if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('Account API unavailable');
-    return await response.json() as AccountResponse;
+  function callAccount(body?: AccountRequest): Promise<AccountResponse> {
+    return core.fetchJson<AccountResponse>(
+      accountEndpoint, signal, body ? { method: 'POST', body } : undefined, 'Account API unavailable',
+    );
   }
 
-  async function callGetSave(): Promise<CloudSaveResponse> {
-    const response = await fetch(saveEndpoint, { signal, cache: 'no-store' });
-    if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('Save API unavailable');
-    return await response.json() as CloudSaveResponse;
+  function callGetSave(): Promise<CloudSaveResponse> {
+    return core.fetchJson<CloudSaveResponse>(saveEndpoint, signal, undefined, 'Save API unavailable');
   }
 
-  async function callPutSave(patch: { settings?: Partial<CloudSettings>; checkpoint?: null }): Promise<CloudSavePutResponse> {
-    const response = await fetch(saveEndpoint, {
-      signal, cache: 'no-store', method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('Save API unavailable');
-    return await response.json() as CloudSavePutResponse;
+  function callPutSave(patch: { settings?: Partial<CloudSettings>; checkpoint?: null }): Promise<CloudSavePutResponse> {
+    return core.fetchJson<CloudSavePutResponse>(
+      saveEndpoint, signal, { method: 'PUT', body: patch }, 'Save API unavailable',
+    );
   }
 
-  async function postJson<Res>(path: string, body: unknown): Promise<Res | { error: AccountError } | null> {
+  async function postJson<Res>(path: string, body: unknown): Promise<ApiResult<Res> | null> {
     if (name === null) return null;
     try {
-      const response = await fetch(new URL(path, document.baseURI), {
-        signal, cache: 'no-store', method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!response.headers.get('Content-Type')?.includes('application/json')) return null;
-      const result = await response.json() as Res | { error: AccountError };
+      const result = await core.fetchJson<ApiResult<Res>>(
+        new URL(path, document.baseURI), signal, { method: 'POST', body },
+      );
       if (result && typeof result === 'object' && 'error' in result) handleModeration(result.error);
       return result;
     } catch {
@@ -257,10 +224,8 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
   function handleModeration(error?: AccountError): void {
     if (error === 'account_suspended') {
       suspended = true;
-      flagsCount++;
       renderProfile();
     } else if (error === 'cheat_detected') {
-      flagsCount++;
       renderProfile();
     }
   }
@@ -373,13 +338,11 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
       if ('error' in result) { message('account_' + result.error); return; }
       name = result.username;
       suspended = !!result.suspended;
-      flagsCount = result.flags ?? 0;
       form.reset();
       if (body.action === 'logout') {
         mode = 'login';
         syncState = 'idle';
         suspended = false;
-        flagsCount = 0;
         lastSyncedAt = 0;
         pendingSettings = null;
         if (flushTimer !== undefined) { window.clearTimeout(flushTimer); flushTimer = undefined; }
@@ -456,7 +419,6 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     apiOnline = true;
     name = result.username;
     suspended = !!result.suspended;
-    flagsCount = result.flags ?? 0;
     render();
     opener.hidden = false;
     host.onApiReady();
@@ -481,5 +443,3 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     handleModeration,
   };
 }
-
-export { DIFFICULTY_KEYS };

@@ -484,14 +484,7 @@ export const map: SiteMap = (() => {
   ];
 
   function stripes(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, a: number) {
-    g.save();
-    g.beginPath(); g.rect(x, y, w, h); g.clip();
-    g.fillStyle = `rgba(20,18,12,${a})`; g.fillRect(x, y, w, h);
-    g.fillStyle = `rgba(214,164,52,${a})`;
-    for (let i = -h; i < w + h; i += 16) {
-      g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + 8, y + h); g.lineTo(x + i + 8 + h, y); g.lineTo(x + i + h, y); g.closePath(); g.fill();
-    }
-    g.restore();
+    core.drawHazardStripes(g, x, y, w, h, `rgba(20,18,12,${a})`, `rgba(214,164,52,${a})`);
   }
   const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
   const floorTile = (x: number, y: number) => {
@@ -1105,7 +1098,7 @@ export const map: SiteMap = (() => {
       g.save();
       g.translate(l.x * T, l.y * T);
       if (l.rot) g.rotate(l.rot);
-      g.font = `700 ${l.s}px "Chakra Petch", "IBM Plex Mono", monospace`;
+      g.font = `700 ${l.s}px ${core.FONT}`;
       g.fillStyle = l.color ?? 'rgba(230,226,210,0.19)';
       if (g.letterSpacing !== undefined) g.letterSpacing = '3px';
       g.fillText(l.t, 0, 0);
@@ -1252,36 +1245,37 @@ export const map: SiteMap = (() => {
     return moveColliding(unit, dx, dy);
   };
 
+  function nearestNavCell(cx: number, cy: number, radius: number, scoreAt: (i: number) => number): { index: number; cost: number } {
+    let best = -1, bestCost = Infinity;
+    for (let ny = Math.max(0, cy - radius); ny <= Math.min(navH - 1, cy + radius); ny++) {
+      for (let nx = Math.max(0, cx - radius); nx <= Math.min(navW - 1, cx + radius); nx++) {
+        const i = ny * navW + nx;
+        const cost = scoreAt(i);
+        if (cost < bestCost) { best = i; bestCost = cost; }
+      }
+    }
+    return { index: best, cost: bestCost };
+  }
+
   function route(unit: CollisionBody, x: number, y: number) {
     if (M.canWalk(unit, x, y)) return { point: { x, y }, cost: core.dist(unit.x, unit.y, x, y) };
     const { pass, links } = navGraph(unit.r);
     const gx = Math.round(x / spacing), gy = Math.round(y / spacing);
     const goalOpen = M.open(x, y, unit.r);
-    let goal = -1, goalDistance = Infinity;
-    for (let ny = Math.max(0, gy - 4); ny <= Math.min(navH - 1, gy + 4); ny++) {
-      for (let nx = Math.max(0, gx - 4); nx <= Math.min(navW - 1, gx + 4); nx++) {
-        const i = ny * navW + nx;
-        if (!pass[i]) continue;
-        const point = navPoint(i), distance = core.dist2(x, y, point.x, point.y);
-        if (distance >= goalDistance || (goalOpen && !M.canWalk({ x, y, r: unit.r }, point.x, point.y))) continue;
-        goal = i;
-        goalDistance = distance;
-      }
-    }
+    const { index: goal, cost: goalDistance } = nearestNavCell(gx, gy, 4, (i) => {
+      if (!pass[i]) return Infinity;
+      const point = navPoint(i);
+      if (goalOpen && !M.canWalk({ x, y, r: unit.r }, point.x, point.y)) return Infinity;
+      return core.dist2(x, y, point.x, point.y);
+    });
     if (goal < 0) return null;
     const { dist, next } = routeField(goal, unit.r, links);
     const sx = Math.round(unit.x / spacing), sy = Math.round(unit.y / spacing);
-    let start = -1, cost = Infinity;
-    for (let ny = Math.max(0, sy - 2); ny <= Math.min(navH - 1, sy + 2); ny++) {
-      for (let nx = Math.max(0, sx - 2); nx <= Math.min(navW - 1, sx + 2); nx++) {
-        const i = ny * navW + nx;
-        if (!Number.isFinite(dist[i])) continue;
-        const point = navPoint(i), travel = dist[i] + core.dist(unit.x, unit.y, point.x, point.y);
-        if (travel >= cost || !M.canWalk(unit, point.x, point.y)) continue;
-        start = i;
-        cost = travel;
-      }
-    }
+    const { index: start, cost } = nearestNavCell(sx, sy, 2, (i) => {
+      if (!Number.isFinite(dist[i])) return Infinity;
+      const point = navPoint(i);
+      return M.canWalk(unit, point.x, point.y) ? dist[i] + core.dist(unit.x, unit.y, point.x, point.y) : Infinity;
+    });
     if (start < 0) return null;
     let point = navPoint(start);
     // Skip corners only when the actual body has a clear path to the later waypoint.

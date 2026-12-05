@@ -21,7 +21,6 @@ export interface AllyMind {
   healTarget?: Ally | Player | null;
   defuseCell?: ContainmentCell | null;
   escortUnit?: Ally | null;
-  holdUntil?: number;
 }
 export interface Ally extends CollisionBody {
   type: AllyType;

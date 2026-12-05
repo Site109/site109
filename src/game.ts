@@ -1,6 +1,7 @@
 import { AllySystem } from './allies';
 import { CombatSystem } from './combat';
 import { EnemyTactics } from './enemy-ai';
+import { absorbArmor } from './tactics-shared';
 import { ThreatSystem } from './threats';
 import type { RunCheckpoint } from './account-contract';
 import { RunGuard } from './anticheat';
@@ -67,11 +68,8 @@ export class Operation {
   waveKills = 0;
   waveShots = 0;
   waveHits = 0;
-  waveStartScore = 0;
-  waveStartCredits = 0;
   waveReinforced = false;
   waveAirdropped = false;
-  waveCellBBreached = false;
   runId?: string;
   def: Wave = data.WAVES[0];
   queue: EnemyType[] = [];
@@ -276,11 +274,8 @@ export class Operation {
     this.waveKills = this.kills;
     this.waveShots = this.shots;
     this.waveHits = this.hits;
-    this.waveStartScore = this.score;
-    this.waveStartCredits = this.credits;
     this.waveReinforced = false;
     this.waveAirdropped = false;
-    this.waveCellBBreached = this.cells[1]?.hp === 0;
     this.player.invulnerable = 1;
     this.drops.length = 0;
     this.lockers.forEach(l => { l.cd = 0; });
@@ -339,10 +334,8 @@ export class Operation {
     const p = this.player;
     if (this.phase !== 'combat' || this.result || p.invulnerable > 0 || p.hp <= 0) return;
     amount *= this.diff.dmg;
-    const prevArmor = p.armor;
-    const absorbed = Math.min(p.armor, amount * 0.65);
-    p.armor -= absorbed;
-    const remaining = amount - absorbed;
+    const { nextArmor, absorbed, remaining, broke } = absorbArmor(p.armor, amount);
+    p.armor = nextArmor;
     p.hp = Math.max(0, p.hp - remaining);
     p.invulnerable = 0.21;
     p.hit = 0.45;
@@ -350,7 +343,7 @@ export class Operation {
     this.shake = Math.max(this.shake, Math.min(0.75, 0.3 + amount / 80));
     const away = p.hurtAngle + Math.PI;
     if (absorbed) effects.sparks(p.x, p.y, '#8ec8ff', 6, 220, away, 0.8);
-    if (prevArmor > 0 && p.armor <= 0) {
+    if (broke) {
       effects.sparks(p.x, p.y, '#8ec8ff', 14, 300);
       this.fx(p.x, p.y, { type: 'ring', radius: 46, color: '#8ec8ff', duration: 0.32, bright: true });
       audio.play('shield');

@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.4',
+    date: '2026-12-05',
+    title: {
+      en: 'Technical Debt Cleanup & Architecture Consolidation',
+      zh: '技术债务集中清理与架构收敛',
+    },
+    items: {
+      en: [
+        'Consolidated Worker session, wave token, save query, and wave-delta validation helpers in the account backend and contract layer',
+        'Extracted shared tactical steering, grenade evasion, armor absorption, and rail-beam helpers across allies, enemy AI, combat, and threats',
+        'Unified i18n dictionary with compile-time en/zh key parity and removed dead keys, unused fields, and duplicated DOM/Canvas helpers',
+      ],
+      zh: [
+        '收敛后端 Worker 鉴权、波次令牌、存档读写与反作弊增量校验逻辑，清理契约死代码与类型漂移',
+        '抽取友军、敌军 AI、战斗与威胁系统共享的转向避障、手雷威胁评估、护甲减伤与磁轨射线辅助',
+        '合并 i18n 字典并增加编译期双语键对齐校验，清理冗余键、死字段与重复的 DOM/Canvas 绘制逻辑',
+      ],
+    },
+  },
+  {
     version: '0.4.3',
     date: '2026-12-05',
     title: {

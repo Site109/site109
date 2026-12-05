@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.4] - 2026-12-05
+
+### Changed
+- Consolidated Worker auth/origin/ban preamble, wave token verification, D1 save/leaderboard queries, and wave-delta anti-cheat checks in `src/worker/accounts.ts`, and cleaned up dead contract exports (`GAME_MODES`, `CloudSavePatch`, `LeaderboardSubmission`, `sanitizeLeaderboardSubmission`) and `src/account.ts` / `src/leaderboard.ts` fetch duplication.
+- Extracted `src/tactics-shared.ts` for shared `FRAG_DRAG`, line-of-sight, grenade danger evaluation, boid steering, armor absorption, railgun beam firing, and allocation-free nearest-target lookup across `allies.ts`, `enemy-ai.ts`, `threats.ts`, `combat.ts`, and `game.ts`.
+- Consolidated `src/i18n.ts` `Object.assign` blocks with compile-time `en`/`zh` key parity, removed 14 unused keys and duplicate `man_tip`, and unified shared `core.byId`, `core.fetchJson`, `core.cloudSettingsSnapshot`, `core.FONT`, `core.drawHazardStripes`, `setI18nText`, `render.ts` laser drawing, and `map.ts` nav-cell lookup.
+
 ## [0.4.3] - 2026-12-05
 
 ### Added

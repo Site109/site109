@@ -7,6 +7,7 @@ import { fx as effects } from './fx';
 import type { Operation } from './game';
 import { map as siteMap } from './map';
 import type { Ally, Anomaly, ContainmentCell, Enemy, Player, Threat } from './simulation';
+import { absorbArmor, fireRailBeam, grenadeDangerAt, hasClearSight, steerBody } from './tactics-shared';
 
 const positionAngles = Array.from({ length: 10 }, (_, i) => ({
   x: Math.cos(i * core.TAU / 10),
@@ -14,10 +15,7 @@ const positionAngles = Array.from({ length: 10 }, (_, i) => ({
 }));
 
 const patrol = siteMap.patrol;
-
-function clear(a: Point, b: Point, padding = 0): boolean {
-  return siteMap.trace(a.x, a.y, b.x, b.y, padding) === 1;
-}
+const clear = hasClearSight;
 
 export class AllySystem {
   private nextPatrolSeed = 0;
@@ -142,16 +140,14 @@ export class AllySystem {
       this.run.fx(hx, hy, { type: 'ring', radius: 18, color: '#7ee8ff', duration: 0.16 });
       audio.play('shield', a);
     }
-    const prevArmor = a.armor;
-    const absorbed = Math.min(a.armor, damage * 0.65);
-    a.armor -= absorbed;
-    const remaining = damage - absorbed;
+    const { nextArmor, remaining, broke } = absorbArmor(a.armor, damage);
+    a.armor = nextArmor;
     a.hp = Math.max(0, a.hp - remaining);
     a.hit = 0.12;
     const flinch = 2.4;
     a.flinchX = core.clamp((a.flinchX || 0) + Math.cos(hitAngle) * flinch, -4, 4);
     a.flinchY = core.clamp((a.flinchY || 0) + Math.sin(hitAngle) * flinch, -4, 4);
-    if (prevArmor > 0 && a.armor <= 0) {
+    if (broke) {
       effects.sparks(a.x, a.y, '#7ee8ff', 10, 240);
       this.run.fx(a.x, a.y, { type: 'ring', radius: 34, color: '#7ee8ff', duration: 0.25 });
     }
@@ -245,16 +241,7 @@ export class AllySystem {
   }
 
   private dangerAt(a: Ally): Threat | null {
-    let closest: Threat | null = null;
-    let urgency = 0;
-    for (const grenade of this.run.grenadeThreats || []) {
-      if (grenade.device.life > 0.7 || grenade.device.life <= 0) continue;
-      const d = core.dist(a.x, a.y, grenade.x, grenade.y);
-      if (d > 220 || !clear(a, grenade)) continue;
-      const score = (grenade.r + a.r + 30 - d) / (0.25 + grenade.device.life);
-      if (score > urgency) { urgency = score; closest = grenade; }
-    }
-    return closest;
+    return grenadeDangerAt(this.run.grenadeThreats, a);
   }
 
   private updateOne(
@@ -412,33 +399,9 @@ export class AllySystem {
   }
 
   private steer(a: Ally, angle: number, dt: number, speedMul: number, alive: readonly Ally[], waypoint: Point): void {
-    const fx = Math.cos(angle);
-    const fy = Math.sin(angle);
-    let dx = fx;
-    let dy = fy;
     const sepWeight = a.ai.mode === 'defuse' ? 0.2 : 0.85;
-    for (const o of alive) {
-      if (o === a) continue;
-      const vx = a.x - o.x;
-      const vy = a.y - o.y;
-      const d = Math.hypot(vx, vy);
-      const gap = a.r + o.r + 8;
-      if (d > 0.1 && d < gap) {
-        const push = sepWeight * (1 - d / gap);
-        dx += vx / d * push;
-        dy += vy / d * push;
-      }
-    }
     const pace = a.speed * speedMul * (a.elite ? 1.08 : 1);
-    let step = pace * dt;
-    const rem = core.dist(a.x, a.y, waypoint.x, waypoint.y);
-    if (rem <= step * 2 || dx * fx + dy * fy < 0.45 || !siteMap.canWalk(a, a.x + dx * step, a.y + dy * step)) {
-      dx = fx;
-      dy = fy;
-    }
-    step = Math.min(step, rem);
-    siteMap.move(a, dx * step, dy * step);
-    a.step += dt * pace * 0.065;
+    steerBody(a, angle, dt, pace, alive, sepWeight, 8, 0.45, 0.065, false, waypoint);
   }
 
   private planSpot(a: Ally, alive: readonly Ally[], target: Point | null, preferred: number, danger: Threat | null): Point {
@@ -644,27 +607,11 @@ export class AllySystem {
   private fireMarksmanBeam(a: Ally, angle: number): void {
     const mx = a.x + Math.cos(angle) * (a.r + 12);
     const my = a.y + Math.sin(angle) * (a.r + 12);
-    const tx = mx + Math.cos(angle) * 920;
-    const ty = my + Math.sin(angle) * 920;
-    const wall = siteMap.trace(mx, my, tx, ty);
-    const ex = core.lerp(mx, tx, wall);
-    const ey = core.lerp(my, ty, wall);
     const dmg = (a.elite ? 115 : 92) * (0.95 + this.run.diff.hp * 0.12);
-    for (const target of this.run.combat.targets()) {
-      const t = core.segCircle(mx, my, ex, ey, target.x, target.y, target.r + 2);
-      if (t >= 0) {
-        this.run.combat.strike(target, dmg, mx, my, true, 180, {
-          hx: core.lerp(mx, ex, t), hy: core.lerp(my, ey, t), heavy: true, byAlly: true,
-        });
-      }
-    }
     effects.muzzle(mx, my, angle, '#ffd27a', 1.25);
-    if (wall < 1) {
-      effects.sparks(ex, ey, '#ffd27a', 9, 280, angle + Math.PI, 0.9);
-      effects.light(ex, ey, 95, '#ffd27a', 0.18, 0.85);
-    }
-    this.run.fx(mx, my, { type: 'ring', radius: 24, color: '#ffd27a', duration: 0.16, bright: true });
-    this.run.fx(mx, my, { type: 'beam', tx: ex, ty: ey, color: '#ffd27a', duration: 0.22 });
+    fireRailBeam(this.run, mx, my, angle, 920, dmg, 180, '#ffd27a', 24, {
+      hitPad: 2, beamDuration: 0.22, sparkCount: 9, sparkSpeed: 280, lightRadius: 95, byAlly: true,
+    });
     audio.play('rail', { x: a.x, y: a.y, vol: 0.42 });
     a.flash = 0.09;
     a.kick = 1.2;

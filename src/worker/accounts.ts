@@ -1,4 +1,6 @@
 import {
+  asFloat,
+  asInt,
   isCollectiveMode,
   isDifficultyKey,
   isEndlessMode,
@@ -353,9 +355,7 @@ async function authenticate(request: Request, env: Env): Promise<Response> {
 async function getSave(request: Request, db: D1Database): Promise<Response> {
   const user = await sessionUser(request, db);
   if (!user) return failure('unauthorized', 401);
-  const row = await db.prepare(
-    'SELECT records_json, settings_json, checkpoint_json, updated_at FROM account_saves WHERE user_id = ?1',
-  ).bind(user.id).first<SaveRow>();
+  const row = await loadAccountSave(db, user.id);
   if (!row) return reply<CloudSaveResponse>({ save: null });
   const save: CloudSaveData = {
     records: sanitizeRecords(parseJson(row.records_json)) ?? {},
@@ -385,9 +385,7 @@ async function putSave(request: Request, db: D1Database): Promise<Response> {
   const incomingSettings = hasSettings ? sanitizeSettings(body.settings) : null;
   if (hasSettings && !incomingSettings) return failure('invalid_request', 400);
 
-  const existing = await db.prepare(
-    'SELECT records_json, settings_json, checkpoint_json FROM account_saves WHERE user_id = ?1',
-  ).bind(user.id).first<SaveRow>();
+  const existing = await loadAccountSave(db, user.id);
 
   const recordsJson = existing?.records_json ?? '{}';
   const nextSettings = incomingSettings
@@ -407,9 +405,7 @@ async function putSave(request: Request, db: D1Database): Promise<Response> {
     `).bind(user.id, recordsJson, JSON.stringify(nextSettings), nextCheckpointJson, updatedAt),
   ];
   if (clearCheckpoint) {
-    stmts.push(
-      db.prepare("UPDATE run_sessions SET status = 'abandoned', updated_at = ?1 WHERE user_id = ?2 AND status = 'active'").bind(updatedAt, user.id),
-    );
+    stmts.push(abandonActiveRunsStmt(db, user.id, updatedAt));
   }
   await db.batch(stmts);
   return reply<CloudSavePutResponse>({ ok: true, updatedAt });
@@ -463,14 +459,7 @@ async function getLeaderboard(request: Request, db: D1Database): Promise<Respons
     `).bind(modeParam, diffParam, LEADERBOARD_LIMIT).all<LeaderboardRow>(),
     db.prepare('SELECT COUNT(*) AS total FROM leaderboard_entries WHERE mode = ?1 AND difficulty = ?2')
       .bind(modeParam, diffParam).first<{ total: number }>(),
-    user
-      ? db.prepare(`
-          SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at
-          FROM leaderboard_entries l
-          JOIN account_users u ON u.id = l.user_id
-          WHERE l.mode = ?1 AND l.difficulty = ?2 AND l.user_id = ?3
-        `).bind(modeParam, diffParam, user.id).first<LeaderboardRow>()
-      : Promise.resolve(null),
+    user ? loadUserLeaderboardRow(db, modeParam, diffParam, user.id) : Promise.resolve(null),
   ]);
 
   const entries = (rowsResult.results ?? []).map((row, idx) => toLeaderboardEntry(row, idx + 1, user?.id));
@@ -488,13 +477,129 @@ async function getLeaderboard(request: Request, db: D1Database): Promise<Respons
   });
 }
 
-async function runStart(request: Request, env: Env): Promise<Response> {
+async function requireActiveUser(request: Request, db: D1Database): Promise<SessionUser | Response> {
   if (!sameOrigin(request)) return failure('invalid_request', 403);
-  const db = env.ACCOUNTS_DB;
   const user = await sessionUser(request, db);
   if (!user) return failure('unauthorized', 401);
   const mod = await moderationStatus(db, user.id);
   if (mod.suspended) return failure('account_suspended', 403);
+  return user;
+}
+
+async function loadAccountSave(db: D1Database, userId: string): Promise<SaveRow | null> {
+  return (await db.prepare(
+    'SELECT records_json, settings_json, checkpoint_json, updated_at FROM account_saves WHERE user_id = ?1',
+  ).bind(userId).first<SaveRow>()) ?? null;
+}
+
+function abandonActiveRunsStmt(db: D1Database, userId: string, now: number): D1PreparedStatement {
+  return db.prepare("UPDATE run_sessions SET status = 'abandoned', updated_at = ?1 WHERE user_id = ?2 AND status = 'active'").bind(now, userId);
+}
+
+function upsertCheckpointStmt(
+  db: D1Database,
+  userId: string,
+  saveRow: SaveRow | null,
+  checkpoint: RunCheckpoint,
+  now: number,
+): D1PreparedStatement {
+  return db.prepare(`
+    INSERT INTO account_saves (user_id, records_json, settings_json, checkpoint_json, updated_at)
+    VALUES (?1, ?2, ?3, ?4, ?5)
+    ON CONFLICT (user_id) DO UPDATE SET
+      checkpoint_json = excluded.checkpoint_json,
+      updated_at = excluded.updated_at
+  `).bind(userId, saveRow?.records_json ?? '{}', saveRow?.settings_json ?? '{}', JSON.stringify(checkpoint), now);
+}
+
+async function loadUserLeaderboardRow(
+  db: D1Database,
+  mode: GameMode,
+  difficulty: DifficultyKey,
+  userId: string,
+): Promise<LeaderboardRow | null> {
+  return (await db.prepare(`
+    SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at
+    FROM leaderboard_entries l
+    JOIN account_users u ON u.id = l.user_id
+    WHERE l.mode = ?1 AND l.difficulty = ?2 AND l.user_id = ?3
+  `).bind(mode, difficulty, userId).first<LeaderboardRow>()) ?? null;
+}
+
+async function verifyWaveToken(
+  env: Env,
+  userId: string,
+  session: RunSessionRow,
+  token: unknown,
+  details: Record<string, unknown>,
+): Promise<Response | null> {
+  if (typeof token !== 'string') return failure('invalid_request', 400);
+  const expectedToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, session.chain_hash);
+  if (!timingEqualHex(token, expectedToken)) {
+    return recordViolation(env.ACCOUNTS_DB, userId, session.id, 'invalid_wave_token', 3, details);
+  }
+  return null;
+}
+
+async function validateWaveDelta(
+  db: D1Database,
+  userId: string,
+  session: RunSessionRow,
+  stats: {
+    wave: number;
+    score: number;
+    credits: number;
+    kills: number;
+    shots: number;
+    hits: number;
+    time: number;
+    waveTime: number;
+    cells: number[];
+  },
+  now: number,
+  minTimeViolationCode: string | null,
+): Promise<{ saveRow: SaveRow | null; prevCp: RunCheckpoint | null } | Response> {
+  const saveRow = await loadAccountSave(db, userId);
+  const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
+  const prevCellBBreached = prevCp ? prevCp.cells[1] === 0 : false;
+  const bounds = computeWaveBounds(
+    stats.wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || stats.cells[1] === 0,
+    isCollectiveMode(session.mode), Boolean(session.airdrop_armed),
+  );
+
+  const dScore = stats.score - session.score;
+  const dCredits = stats.credits - session.credits;
+  const dKills = stats.kills - session.kills;
+  const dShots = stats.shots - session.shots;
+  const dHits = stats.hits - session.hits;
+  const dTime = stats.time - session.game_time;
+  const realWaveSec = (now - session.wave_started_at) / 1000;
+
+  if (dScore < 0 || dScore > bounds.maxWaveScore) {
+    return recordViolation(db, userId, session.id, 'score_overflow', dScore > bounds.maxWaveScore * 1.5 ? 3 : 2, { wave: stats.wave, dScore, max: bounds.maxWaveScore });
+  }
+  if (dCredits < 0 || dCredits > bounds.maxWaveCredits) {
+    return recordViolation(db, userId, session.id, 'credits_overflow', dCredits > bounds.maxWaveCredits * 1.5 ? 3 : 2, { wave: stats.wave, dCredits, max: bounds.maxWaveCredits });
+  }
+  if (dKills < 0 || dKills > bounds.maxWaveKills) {
+    return recordViolation(db, userId, session.id, 'kills_overflow', 3, { wave: stats.wave, dKills, max: bounds.maxWaveKills });
+  }
+  if (dShots < 0 || dShots > maxShotsForTime(stats.waveTime) || dHits < 0 || dHits > dShots) {
+    return recordViolation(db, userId, session.id, 'combat_stats_tamper', 3, { wave: stats.wave, dShots, dHits, waveTime: stats.waveTime });
+  }
+  if (minTimeViolationCode && (stats.waveTime < bounds.minWaveTime || dTime < bounds.minWaveTime * 0.85)) {
+    return recordViolation(db, userId, session.id, minTimeViolationCode, 3, { wave: stats.wave, waveTime: stats.waveTime, dTime, min: bounds.minWaveTime });
+  }
+  if (stats.waveTime > realWaveSec + 4.5) {
+    return recordViolation(db, userId, session.id, 'speedhack_wallclock', 3, { wave: stats.wave, waveTime: stats.waveTime, realWaveSec });
+  }
+  return { saveRow, prevCp };
+}
+
+async function runStart(request: Request, env: Env): Promise<Response> {
+  const db = env.ACCOUNTS_DB;
+  const user = await requireActiveUser(request, db);
+  if (user instanceof Response) return user;
 
   const body = await readBody(request, 1024);
   if (!body || !isGameMode(body.mode) || !isDifficultyKey(body.difficulty)) return failure('invalid_request', 400);
@@ -507,7 +612,7 @@ async function runStart(request: Request, env: Env): Promise<Response> {
   const waveToken = await makeWaveToken(env.PASSWORD_PEPPER, runId, 0, chainHash);
 
   await db.batch([
-    db.prepare("UPDATE run_sessions SET status = 'abandoned', updated_at = ?1 WHERE user_id = ?2 AND status = 'active'").bind(now, user.id),
+    abandonActiveRunsStmt(db, user.id, now),
     db.prepare('UPDATE account_saves SET checkpoint_json = NULL, updated_at = ?1 WHERE user_id = ?2').bind(now, user.id),
     db.prepare(`
       INSERT INTO run_sessions (id, user_id, mode, difficulty, status, wave, score, credits, kills, shots, hits, game_time, reinforce_armed, airdrop_armed, started_at, wave_started_at, updated_at, chain_hash)
@@ -518,16 +623,8 @@ async function runStart(request: Request, env: Env): Promise<Response> {
   return reply<RunStartResponse>({ runId, waveToken, reinforceArmed, airdropArmed });
 }
 
-function asNonNegInt(v: unknown, max = 100_000_000): number | null {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return null;
-  const n = Math.floor(v);
-  return n >= 0 && n <= max ? n : null;
-}
-
-function asNonNegFloat(v: unknown, max = 864_000): number | null {
-  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > max) return null;
-  return v;
-}
+const asNonNegInt = (v: unknown, max = 100_000_000): number | null => asInt(v, 0, max);
+const asNonNegFloat = (v: unknown, max = 864_000): number | null => asFloat(v, 0, max);
 
 function asCells(v: unknown): number[] | null {
   if (!Array.isArray(v) || v.length !== 3) return null;
@@ -557,12 +654,9 @@ async function loadActiveRun(db: D1Database, userId: string, runId: unknown): Pr
 }
 
 async function runWave(request: Request, env: Env): Promise<Response> {
-  if (!sameOrigin(request)) return failure('invalid_request', 403);
   const db = env.ACCOUNTS_DB;
-  const user = await sessionUser(request, db);
-  if (!user) return failure('unauthorized', 401);
-  const mod = await moderationStatus(db, user.id);
-  if (mod.suspended) return failure('account_suspended', 403);
+  const user = await requireActiveUser(request, db);
+  if (user instanceof Response) return user;
 
   const body = await readBody(request, 32_768);
   if (!body) return failure('invalid_request', 400);
@@ -570,11 +664,8 @@ async function runWave(request: Request, env: Env): Promise<Response> {
   const session = await loadActiveRun(db, user.id, body.runId);
   if (!session || session.status !== 'active') return failure('run_expired', 409);
 
-  if (typeof body.waveToken !== 'string') return failure('invalid_request', 400);
-  const expectedToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, session.chain_hash);
-  if (!timingEqualHex(body.waveToken, expectedToken)) {
-    return recordViolation(db, user.id, session.id, 'invalid_wave_token', 3, { wave: body.wave });
-  }
+  const tokenErr = await verifyWaveToken(env, user.id, session, body.waveToken, { wave: body.wave });
+  if (tokenErr) return tokenErr;
 
   const wave = asNonNegInt(body.wave, 9999);
   const score = asNonNegInt(body.score);
@@ -608,42 +699,14 @@ async function runWave(request: Request, env: Env): Promise<Response> {
     return recordViolation(db, user.id, session.id, 'dead_cells_clear', 3, { wave, cells });
   }
 
-  const saveRow = await db.prepare('SELECT records_json, settings_json, checkpoint_json FROM account_saves WHERE user_id = ?1')
-    .bind(user.id).first<SaveRow>();
-  const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
-  const prevCellBBreached = prevCp ? prevCp.cells[1] === 0 : false;
-  const bounds = computeWaveBounds(
-    wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || cells[1] === 0,
-    isCollectiveMode(session.mode), Boolean(session.airdrop_armed),
-  );
-
-  const dScore = score - session.score;
-  const dCredits = credits - session.credits;
-  const dKills = kills - session.kills;
-  const dShots = shots - session.shots;
-  const dHits = hits - session.hits;
-  const dTime = time - session.game_time;
   const now = Date.now();
-  const realWaveSec = (now - session.wave_started_at) / 1000;
-
-  if (dScore < 0 || dScore > bounds.maxWaveScore) {
-    return recordViolation(db, user.id, session.id, 'score_overflow', dScore > bounds.maxWaveScore * 1.5 ? 3 : 2, { wave, dScore, max: bounds.maxWaveScore });
-  }
-  if (dCredits < 0 || dCredits > bounds.maxWaveCredits) {
-    return recordViolation(db, user.id, session.id, 'credits_overflow', dCredits > bounds.maxWaveCredits * 1.5 ? 3 : 2, { wave, dCredits, max: bounds.maxWaveCredits });
-  }
-  if (dKills < 0 || dKills > bounds.maxWaveKills) {
-    return recordViolation(db, user.id, session.id, 'kills_overflow', 3, { wave, dKills, max: bounds.maxWaveKills });
-  }
-  if (dShots < 0 || dShots > maxShotsForTime(waveTime) || dHits < 0 || dHits > dShots) {
-    return recordViolation(db, user.id, session.id, 'combat_stats_tamper', 3, { wave, dShots, dHits, waveTime });
-  }
-  if (waveTime < bounds.minWaveTime || dTime < bounds.minWaveTime * 0.85) {
-    return recordViolation(db, user.id, session.id, 'impossible_fast_clear', 3, { wave, waveTime, dTime, min: bounds.minWaveTime });
-  }
-  if (waveTime > realWaveSec + 4.5) {
-    return recordViolation(db, user.id, session.id, 'speedhack_wallclock', 3, { wave, waveTime, realWaveSec });
-  }
+  const delta = await validateWaveDelta(
+    db, user.id, session,
+    { wave, score, credits, kills, shots, hits, time, waveTime, cells },
+    now, 'impossible_fast_clear',
+  );
+  if (delta instanceof Response) return delta;
+  const { saveRow, prevCp } = delta;
 
   const rawCp = body.checkpoint ? sanitizeCheckpoint(body.checkpoint) : null;
   if (!rawCp) return failure('invalid_request', 400);
@@ -691,13 +754,7 @@ async function runWave(request: Request, env: Env): Promise<Response> {
       UPDATE run_sessions SET wave = ?1, score = ?2, credits = ?3, kills = ?4, shots = ?5, hits = ?6, game_time = ?7, updated_at = ?8, chain_hash = ?9
       WHERE id = ?10 AND user_id = ?11
     `).bind(wave, score, credits, kills, shots, hits, time, now, nextChain, session.id, user.id),
-    db.prepare(`
-      INSERT INTO account_saves (user_id, records_json, settings_json, checkpoint_json, updated_at)
-      VALUES (?1, ?2, ?3, ?4, ?5)
-      ON CONFLICT (user_id) DO UPDATE SET
-        checkpoint_json = excluded.checkpoint_json,
-        updated_at = excluded.updated_at
-    `).bind(user.id, saveRow?.records_json ?? '{}', saveRow?.settings_json ?? '{}', JSON.stringify(signedCp), now),
+    upsertCheckpointStmt(db, user.id, saveRow, signedCp, now),
   ]);
 
   return reply<RunWaveResponse>({ ok: true, waveToken: nextToken, checkpoint: signedCp, updatedAt: now });
@@ -712,8 +769,7 @@ async function auditAndSignArmoryCheckpoint(
   const db = env.ACCOUNTS_DB;
   const cp = sanitizeCheckpoint(rawCheckpoint);
   if (!cp) return failure('invalid_request', 400);
-  const saveRow = await db.prepare('SELECT records_json, settings_json, checkpoint_json FROM account_saves WHERE user_id = ?1')
-    .bind(userId).first<SaveRow>();
+  const saveRow = await loadAccountSave(db, userId);
   const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
   if (prevCp && prevCp.runId === session.id && !(await verifyCheckpoint(env.PASSWORD_PEPPER, prevCp))) {
     return recordViolation(db, userId, session.id, 'checkpoint_sig_invalid', 3, { wave: session.wave });
@@ -727,22 +783,17 @@ async function auditAndSignArmoryCheckpoint(
 }
 
 async function runArmory(request: Request, env: Env): Promise<Response> {
-  if (!sameOrigin(request)) return failure('invalid_request', 403);
   const db = env.ACCOUNTS_DB;
-  const user = await sessionUser(request, db);
-  if (!user) return failure('unauthorized', 401);
-  const mod = await moderationStatus(db, user.id);
-  if (mod.suspended) return failure('account_suspended', 403);
+  const user = await requireActiveUser(request, db);
+  if (user instanceof Response) return user;
 
   const body = await readBody(request, 32_768);
-  if (!body || typeof body.waveToken !== 'string') return failure('invalid_request', 400);
+  if (!body) return failure('invalid_request', 400);
   const session = await loadActiveRun(db, user.id, body.runId);
   if (!session || session.status !== 'active' || session.wave < 1) return failure('run_expired', 409);
 
-  const expectedToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, session.chain_hash);
-  if (!timingEqualHex(body.waveToken, expectedToken)) {
-    return recordViolation(db, user.id, session.id, 'invalid_wave_token', 3, { op: 'armory' });
-  }
+  const tokenErr = await verifyWaveToken(env, user.id, session, body.waveToken, { op: 'armory' });
+  if (tokenErr) return tokenErr;
 
   const checked = await auditAndSignArmoryCheckpoint(env, user.id, session, body.checkpoint);
   if (checked instanceof Response) return checked;
@@ -750,34 +801,23 @@ async function runArmory(request: Request, env: Env): Promise<Response> {
   await db.batch([
     db.prepare('UPDATE run_sessions SET credits = ?1, updated_at = ?2 WHERE id = ?3 AND user_id = ?4')
       .bind(checked.checkpoint.credits, now, session.id, user.id),
-    db.prepare(`
-      INSERT INTO account_saves (user_id, records_json, settings_json, checkpoint_json, updated_at)
-      VALUES (?1, ?2, ?3, ?4, ?5)
-      ON CONFLICT (user_id) DO UPDATE SET
-        checkpoint_json = excluded.checkpoint_json,
-        updated_at = excluded.updated_at
-    `).bind(user.id, checked.saveRow?.records_json ?? '{}', checked.saveRow?.settings_json ?? '{}', JSON.stringify(checked.checkpoint), now),
+    upsertCheckpointStmt(db, user.id, checked.saveRow, checked.checkpoint, now),
   ]);
   return reply<RunArmoryResponse>({ ok: true, checkpoint: checked.checkpoint, updatedAt: now });
 }
 
 async function runNext(request: Request, env: Env): Promise<Response> {
-  if (!sameOrigin(request)) return failure('invalid_request', 403);
   const db = env.ACCOUNTS_DB;
-  const user = await sessionUser(request, db);
-  if (!user) return failure('unauthorized', 401);
-  const mod = await moderationStatus(db, user.id);
-  if (mod.suspended) return failure('account_suspended', 403);
+  const user = await requireActiveUser(request, db);
+  if (user instanceof Response) return user;
 
   const body = await readBody(request, 32_768);
-  if (!body || typeof body.waveToken !== 'string') return failure('invalid_request', 400);
+  if (!body) return failure('invalid_request', 400);
   const session = await loadActiveRun(db, user.id, body.runId);
   if (!session || session.status !== 'active' || session.wave < 1) return failure('run_expired', 409);
 
-  const expectedToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, session.chain_hash);
-  if (!timingEqualHex(body.waveToken, expectedToken)) {
-    return recordViolation(db, user.id, session.id, 'invalid_wave_token', 3, { op: 'next' });
-  }
+  const tokenErr = await verifyWaveToken(env, user.id, session, body.waveToken, { op: 'next' });
+  if (tokenErr) return tokenErr;
 
   const checked = await auditAndSignArmoryCheckpoint(env, user.id, session, body.checkpoint);
   if (checked instanceof Response) return checked;
@@ -793,30 +833,20 @@ async function runNext(request: Request, env: Env): Promise<Response> {
       UPDATE run_sessions SET credits = ?1, reinforce_armed = ?2, airdrop_armed = ?3, wave_started_at = ?4, updated_at = ?4, chain_hash = ?5
       WHERE id = ?6 AND user_id = ?7
     `).bind(checked.checkpoint.credits, reinforceArmed ? 1 : 0, airdropArmed ? 1 : 0, now, nextChain, session.id, user.id),
-    db.prepare(`
-      INSERT INTO account_saves (user_id, records_json, settings_json, checkpoint_json, updated_at)
-      VALUES (?1, ?2, ?3, ?4, ?5)
-      ON CONFLICT (user_id) DO UPDATE SET
-        checkpoint_json = excluded.checkpoint_json,
-        updated_at = excluded.updated_at
-    `).bind(user.id, checked.saveRow?.records_json ?? '{}', checked.saveRow?.settings_json ?? '{}', JSON.stringify(checked.checkpoint), now),
+    upsertCheckpointStmt(db, user.id, checked.saveRow, checked.checkpoint, now),
   ]);
 
   return reply<RunNextResponse>({ ok: true, waveToken: nextToken, reinforceArmed, airdropArmed, checkpoint: checked.checkpoint });
 }
 
 async function runResume(request: Request, env: Env): Promise<Response> {
-  if (!sameOrigin(request)) return failure('invalid_request', 403);
   const db = env.ACCOUNTS_DB;
-  const user = await sessionUser(request, db);
-  if (!user) return failure('unauthorized', 401);
-  const mod = await moderationStatus(db, user.id);
-  if (mod.suspended) return failure('account_suspended', 403);
+  const user = await requireActiveUser(request, db);
+  if (user instanceof Response) return user;
 
   const body = await readBody(request, 1024);
   if (!body) return failure('invalid_request', 400);
-  const saveRow = await db.prepare('SELECT checkpoint_json FROM account_saves WHERE user_id = ?1')
-    .bind(user.id).first<{ checkpoint_json: string | null }>();
+  const saveRow = await loadAccountSave(db, user.id);
   const cp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
   if (!cp || cp.runId !== body.runId) return failure('run_expired', 409);
 
@@ -832,22 +862,17 @@ async function runResume(request: Request, env: Env): Promise<Response> {
 }
 
 async function runFinish(request: Request, env: Env): Promise<Response> {
-  if (!sameOrigin(request)) return failure('invalid_request', 403);
   const db = env.ACCOUNTS_DB;
-  const user = await sessionUser(request, db);
-  if (!user) return failure('unauthorized', 401);
-  const mod = await moderationStatus(db, user.id);
-  if (mod.suspended) return failure('account_suspended', 403);
+  const user = await requireActiveUser(request, db);
+  if (user instanceof Response) return user;
 
   const body = await readBody(request, 8192);
-  if (!body || typeof body.waveToken !== 'string') return failure('invalid_request', 400);
+  if (!body) return failure('invalid_request', 400);
   const session = await loadActiveRun(db, user.id, body.runId);
   if (!session || session.status !== 'active') return failure('run_expired', 409);
 
-  const expectedToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, session.chain_hash);
-  if (!timingEqualHex(body.waveToken, expectedToken)) {
-    return recordViolation(db, user.id, session.id, 'invalid_wave_token', 3, { op: 'finish' });
-  }
+  const tokenErr = await verifyWaveToken(env, user.id, session, body.waveToken, { op: 'finish' });
+  if (tokenErr) return tokenErr;
 
   const wave = asNonNegInt(body.wave, 9999);
   const score = asNonNegInt(body.score);
@@ -888,46 +913,19 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
     return recordViolation(db, user.id, session.id, 'invalid_lost_intact', 2, { intact });
   }
 
-  const saveRow = await db.prepare('SELECT records_json, settings_json, checkpoint_json FROM account_saves WHERE user_id = ?1')
-    .bind(user.id).first<SaveRow>();
-  const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
-  const prevCellBBreached = prevCp ? prevCp.cells[1] === 0 : false;
-  const bounds = computeWaveBounds(
-    wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || cells[1] === 0,
-    isCollectiveMode(session.mode), Boolean(session.airdrop_armed),
-  );
-
-  const dScore = score - session.score;
-  const dCredits = credits - session.credits;
-  const dKills = kills - session.kills;
-  const dShots = shots - session.shots;
-  const dHits = hits - session.hits;
-  const dTime = time - session.game_time;
-  const now = Date.now();
-  const realWaveSec = (now - session.wave_started_at) / 1000;
-
-  if (dScore < 0 || dScore > bounds.maxWaveScore) {
-    return recordViolation(db, user.id, session.id, 'score_overflow', dScore > bounds.maxWaveScore * 1.5 ? 3 : 2, { wave, dScore, max: bounds.maxWaveScore });
-  }
-  if (dCredits < 0 || dCredits > bounds.maxWaveCredits) {
-    return recordViolation(db, user.id, session.id, 'credits_overflow', dCredits > bounds.maxWaveCredits * 1.5 ? 3 : 2, { wave, dCredits, max: bounds.maxWaveCredits });
-  }
-  if (dKills < 0 || dKills > bounds.maxWaveKills) {
-    return recordViolation(db, user.id, session.id, 'kills_overflow', 3, { wave, dKills, max: bounds.maxWaveKills });
-  }
-  if (dShots < 0 || dShots > maxShotsForTime(waveTime) || dHits < 0 || dHits > dShots) {
-    return recordViolation(db, user.id, session.id, 'combat_stats_tamper', 3, { wave, dShots, dHits, waveTime });
-  }
   const expectedAcc = shots > 0 ? Math.round((hits / shots) * 100) : 0;
   if (Math.abs(accuracy - expectedAcc) > 1) {
     return recordViolation(db, user.id, session.id, 'accuracy_tamper', 2, { accuracy, expectedAcc });
   }
-  if (body.outcome === 'win' && (waveTime < bounds.minWaveTime || dTime < bounds.minWaveTime * 0.85)) {
-    return recordViolation(db, user.id, session.id, 'impossible_fast_win', 3, { wave, waveTime, dTime, min: bounds.minWaveTime });
-  }
-  if (waveTime > realWaveSec + 4.5) {
-    return recordViolation(db, user.id, session.id, 'speedhack_wallclock', 3, { wave, waveTime, realWaveSec });
-  }
+
+  const now = Date.now();
+  const delta = await validateWaveDelta(
+    db, user.id, session,
+    { wave, score, credits, kills, shots, hits, time, waveTime, cells },
+    now, body.outcome === 'win' ? 'impossible_fast_win' : null,
+  );
+  if (delta instanceof Response) return delta;
+  const { saveRow } = delta;
 
   const records: CloudRecords = saveRow ? (sanitizeRecords(parseJson(saveRow.records_json)) ?? {}) : {};
   const recordKey = `${session.mode}_${session.difficulty}`;
@@ -972,12 +970,7 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
       user.id, session.mode, session.difficulty, score, wave, kills, accuracy, intact, durationSec, body.outcome, now,
     ).run();
     await db.batch(stmts);
-    const row = await db.prepare(`
-      SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at
-      FROM leaderboard_entries l
-      JOIN account_users u ON u.id = l.user_id
-      WHERE l.mode = ?1 AND l.difficulty = ?2 AND l.user_id = ?3
-    `).bind(session.mode, session.difficulty, user.id).first<LeaderboardRow>();
+    const row = await loadUserLeaderboardRow(db, session.mode, session.difficulty, user.id);
     if (row) {
       const rank = await computeRank(db, session.mode, session.difficulty, row);
       leaderboard = { entry: toLeaderboardEntry(row, rank, user.id), improved: (upsert.meta.changes ?? 0) > 0 };
@@ -990,24 +983,19 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
 }
 
 async function runContinue(request: Request, env: Env): Promise<Response> {
-  if (!sameOrigin(request)) return failure('invalid_request', 403);
   const db = env.ACCOUNTS_DB;
-  const user = await sessionUser(request, db);
-  if (!user) return failure('unauthorized', 401);
-  const mod = await moderationStatus(db, user.id);
-  if (mod.suspended) return failure('account_suspended', 403);
+  const user = await requireActiveUser(request, db);
+  if (user instanceof Response) return user;
 
   const body = await readBody(request, 1024);
-  if (!body || typeof body.waveToken !== 'string') return failure('invalid_request', 400);
+  if (!body) return failure('invalid_request', 400);
   const session = await loadActiveRun(db, user.id, body.runId);
   if (!session || session.status !== 'finished' || isEndlessMode(session.mode) || session.wave !== data.FINAL_WAVE) {
     return failure('run_expired', 409);
   }
 
-  const expectedToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, session.chain_hash);
-  if (!timingEqualHex(body.waveToken, expectedToken)) {
-    return recordViolation(db, user.id, session.id, 'invalid_wave_token', 3, { op: 'continue' });
-  }
+  const tokenErr = await verifyWaveToken(env, user.id, session, body.waveToken, { op: 'continue' });
+  if (tokenErr) return tokenErr;
 
   const now = Date.now();
   const nextMode = toGameMode(true, isCollectiveMode(session.mode));

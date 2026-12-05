@@ -59,10 +59,7 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
   let activeMeta: SwMeta | null = null;
   let feedbackKey: string | null = null;
 
-  const setText = (el: HTMLElement, key: string) => {
-    el.dataset.i18n = key;
-    el.textContent = translations.t(key);
-  };
+  const setText = (el: HTMLElement, key: string) => translations.setI18nText(el, key);
 
   const setFeedback = (key?: string) => {
     feedbackKey = key ?? null;
