@@ -4,6 +4,7 @@ export type DifficultyId = 'safe' | 'euclid' | 'keter';
 export interface Difficulty {
   id: DifficultyId;
   hp: number; dmg: number; count: number; reward: number; charge: number; score: number; fuse: number;
+  fireRecovery: number;
 }
 
 export type WeaponId = 'p9' | 'k17' | 'b12' | 'lmg' | 'tesla' | 'lance';
@@ -49,9 +50,9 @@ export type AnomalyId = 'scp173' | 'scp049' | 'scp106';
 export interface CellDefinition { scp: string; anomaly: AnomalyId }
 
 export const DIFFS: Difficulty[] = [
-  { id: 'safe', hp: 0.8, dmg: 0.6, count: 0.85, reward: 1.2, charge: 40, score: 0.75, fuse: 18 },
-  { id: 'euclid', hp: 1, dmg: 1, count: 1, reward: 1, charge: 50, score: 1, fuse: 15 },
-  { id: 'keter', hp: 1.3, dmg: 1.45, count: 1.2, reward: 0.9, charge: 60, score: 1.6, fuse: 13 },
+  { id: 'safe', hp: 0.8, dmg: 0.6, count: 0.85, reward: 1.2, charge: 40, score: 0.75, fuse: 18, fireRecovery: 1.08 },
+  { id: 'euclid', hp: 1, dmg: 1, count: 1, reward: 1, charge: 50, score: 1, fuse: 15, fireRecovery: 1 },
+  { id: 'keter', hp: 1.3, dmg: 1.45, count: 1.2, reward: 0.9, charge: 60, score: 1.6, fuse: 13, fireRecovery: 0.92 },
 ];
 
 export const WEAPONS: Weapon[] = [

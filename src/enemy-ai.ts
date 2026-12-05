@@ -29,30 +29,50 @@ function canNotice(e: EnemyWithMind, p: Player, distance: number): boolean {
   return Math.abs(core.angDiff(e.angle, Math.atan2(p.y - e.y, p.x - e.x))) < 1.95;
 }
 
+function searchEntry(e: EnemyWithMind, contact: Contact): Point {
+  const vx = contact.vx ?? 0, vy = contact.vy ?? 0;
+  const speed = Math.hypot(vx, vy);
+  if (!e.ai.flank || speed < 45) return contact;
+  const distance = Math.min(115, speed * 0.38);
+  const heading = Math.atan2(vy, vx);
+  const from = { x: contact.x, y: contact.y, r: e.r };
+  for (const offset of [e.ai.flankSide * 0.6, 0]) {
+    const x = from.x + Math.cos(heading + offset) * distance;
+    const y = from.y + Math.sin(heading + offset) * distance;
+    if (M.canWalk(from, x, y)) return { x, y };
+  }
+  return contact;
+}
+
 function scout(e: EnemyWithMind): Point {
   const ai = e.ai;
   const contact = ai.contact;
   const arrived = (goal: Point, range: number) => core.dist2(e.x, e.y, goal.x, goal.y) < range ** 2 ||
     (e.type !== 'drone' && !M.waypoint(e, goal.x, goal.y));
   if (contact) {
-    if (ai.searchContact !== contact) {
+    const previous = ai.searchContact;
+    if (!previous || ai.mode !== 'search' || core.dist2(previous.x, previous.y, contact.x, contact.y) > 48 ** 2) {
       ai.searchContact = contact;
       ai.searchStep = -1;
-      ai.searchGoal = contact;
+      ai.searchGoal = searchEntry(e, contact);
     }
     if (!ai.searchGoal || arrived(ai.searchGoal, 24)) {
-      const bearing = contact.vx || contact.vy ? Math.atan2(contact.vy ?? 0, contact.vx ?? 0) : e.angle;
+      const center = ai.searchContact ?? contact;
+      const bearing = center.vx || center.vy ? Math.atan2(center.vy ?? 0, center.vx ?? 0) : e.angle;
       ai.searchGoal = null;
       while (++ai.searchStep < 4) {
-        const angle = bearing + e.swing * ai.searchStep * Math.PI / 2;
-        const x = contact.x + Math.cos(angle) * 105, y = contact.y + Math.sin(angle) * 105;
-        if (M.open(x, y, e.r + 1) && clear(contact, { x, y }, e.r)) {
+        const angle = bearing + ai.flankSide * ai.searchStep * Math.PI / 2;
+        const x = center.x + Math.cos(angle) * 105, y = center.y + Math.sin(angle) * 105;
+        if (M.open(x, y, e.r + 1) && clear(center, { x, y }, e.r)) {
           ai.searchGoal = { x, y };
           break;
         }
       }
     }
     if (ai.searchGoal) return ai.searchGoal;
+  } else {
+    ai.searchContact = undefined;
+    ai.searchGoal = null;
   }
   if (arrived(patrol[ai.patrol], 28)) {
     ai.patrol = (ai.patrol + e.swing + patrol.length) % patrol.length;
@@ -255,6 +275,17 @@ export class EnemyTactics {
     }
 
     const pressured = (ai.pressureUntil || 0) > now;
+    if (e.type === 'trooper' && !ai.flank && !anchor && visible && !pressured &&
+      now >= (ai.coverUntil || 0) && distance >= range * 0.55 && distance <= range * 1.15 &&
+      nearbyAlly(this.run, e, (o, d) => {
+        const goal = o.ai.goal;
+        return o.ai.flank && o.ai.visible && o.ai.mode === 'fight' && goal &&
+          core.dist2(o.x, o.y, goal.x, goal.y) > 42 ** 2 ? 350 - d : 0;
+      })) {
+      ai.goal = null;
+      ai.mode = 'fight';
+      return;
+    }
     if (e.type !== 'shield' && e.type !== 'breacher' && !(e.lock > 0) &&
       now >= (ai.coverReadyAt || 0) &&
       ((pressured && e.cd > 0.2) || (e.type === 'marksman' && e.cd > 1.4))) {

@@ -165,7 +165,7 @@ export class ThreatSystem {
     switch (e.type) {
       case 'breacher':
         this.volley(e, this.run.tactics.enemyAim(e, p, 600, distance), 6, 0.56, 600, 8, 'eshotgun', { life: 0.62 });
-        e.cd = 1.52;
+        e.cd = 1.38 * this.run.diff.fireRecovery;
         break;
       case 'marksman':
         e.lock = 0.86;
@@ -212,8 +212,8 @@ export class ThreatSystem {
       default:
         e.burst = (e.burst || 0) + 1;
         this.volley(e, this.run.tactics.enemyAim(e, p, 670, distance), 1, 0.1, 670, e.type === 'shield' ? 13 : 11, 'enemy');
-        if (e.burst < 3 && e.type === 'trooper') e.cd = 0.16;
-        else { e.burst = 0; e.cd = core.rand(0.98, 1.45); }
+        if (e.burst < 3 && e.type === 'trooper') e.cd = 0.14;
+        else { e.burst = 0; e.cd = core.rand(0.84, 1.28) * this.run.diff.fireRecovery; }
     }
   }
 
