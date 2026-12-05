@@ -6,6 +6,16 @@ export default {
     domains: ['site109.click'],
     workersDev: false,
     previewUrls: false,
+    placement: { mode: 'smart' },
+    cache: { enabled: true, crossVersionCache: false },
+    observability: {
+      enabled: false,
+      headSamplingRate: 1,
+      redactQueryString: false,
+      issues: { enabled: true },
+      logs: { enabled: true, headSamplingRate: 1, invocationLogs: true, persist: true },
+      traces: { enabled: true, headSamplingRate: 1, persist: true },
+    },
     assets: { runWorkerFirst: ['/api/*'] },
     env: {
       ASSETS: { type: 'assets' },
