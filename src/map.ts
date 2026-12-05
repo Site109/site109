@@ -10,7 +10,7 @@ export interface MapCell extends Point, CellDefinition {
   index: number; door: [number, number]; doorRow: number; padY: number; rect: [number, number, number, number]; label: string;
 }
 interface MapProp extends Point { w: number; h: number; type: number }
-interface MapLabel extends Point { t: string; s: number; rot?: number }
+interface MapLabel extends Point { t: string; s: number; rot?: number; color?: string }
 interface Lamp extends CollisionBody { color: string; i: number; flicker: boolean; poly: null; path?: Path2D; grad?: CanvasGradient | null }
 interface Decor { x0: number; y0: number; x1: number; y1: number; draw(g: CanvasRenderingContext2D): void }
 type WallEdge = [axis: 'h' | 'v', line: number, start: number, end: number, side: number];
@@ -56,11 +56,13 @@ export interface SiteMap {
 }
 
 /* Floor finishes */
-const FL = { concrete: 0, grate: 1, lobby: 2, lab: 3, cell: 4, rot: 5, server: 6, med: 7, depot: 8, office: 9, yard: 10 } as const;
+const FL = { concrete: 0, grate: 1, lobby: 2, lab: 3, cell: 4, rot: 5, server: 6, med: 7, depot: 8, office: 9, yard: 10,
+  utility: 11, decon: 12 } as const;
 /* Props block movement like walls but never sight */
 const PR = {
   crate: 1, barrier: 2, desk: 3, rack: 4, locker: 5, bench: 6, cubicle: 7, bed: 8, shelf: 9,
   truck: 10, container: 11, planter: 12, generator: 13, bench2: 14, counter: 15, pallet: 16,
+  pump: 17, deconPod: 18,
 } as const;
 
 /* Stable per-tile noise, so any chunk can be painted alone and still match its neighbours */
@@ -73,7 +75,7 @@ function hash(x: number, y: number, k = 0) {
 /* Site-109 layout, collision, ray casting, flow fields and static prerender */
 export const map: SiteMap = (() => {
   const T = TILE;
-  const W = 96, H = 60;
+  const W = 96, H = 76;
   let M: SiteMap;
   const tiles = new Uint8Array(W * H).fill(1); // 0 floor 1 wall 2 prop 3 door
   const ftype = new Uint8Array(W * H);
@@ -130,6 +132,16 @@ export const map: SiteMap = (() => {
   carve(43, 49, 10, 9, FL.cell);
   carve(61, 49, 10, 9, FL.rot);
 
+  // Service loop behind the cells. Both shafts connect to the containment corridor.
+  carve(11, 48, 5, 3, FL.grate);
+  carve(5, 51, 19, 14, FL.utility);
+  carve(12, 52, 3, 13, FL.grate);
+  carve(24, 59, 13, 5, FL.grate);
+  carve(37, 59, 22, 14, FL.decon);
+  carve(59, 65, 14, 5, FL.grate);
+  carve(73, 51, 18, 20, FL.depot);
+  carve(81, 48, 5, 3, FL.grate);
+
   // Plaza and lobby
   prop(37, 4, 2, 1, PR.barrier); prop(57, 4, 2, 1, PR.barrier); prop(35, 6, 1, 1, PR.planter); prop(60, 6, 1, 1, PR.planter);
   prop(44, 14, 8, 1, PR.counter);
@@ -172,6 +184,15 @@ export const map: SiteMap = (() => {
   // Containment corridor and cells
   prop(16, 44, 2, 1, PR.barrier); prop(38, 44, 2, 1, PR.barrier); prop(56, 44, 2, 1, PR.barrier); prop(78, 44, 2, 1, PR.barrier);
   prop(47, 51, 2, 1, PR.desk);
+  // Pump station, decontamination hall and transfer dock
+  prop(5, 53, 1, 2, PR.locker);
+  prop(6, 57, 4, 4, PR.pump); prop(17, 55, 4, 4, PR.pump);
+  prop(17, 62, 3, 2, PR.generator);
+  prop(42, 64, 2, 3, PR.deconPod); prop(52, 64, 2, 3, PR.deconPod);
+  prop(39, 68, 3, 1, PR.bench2); prop(52, 71, 4, 1, PR.desk);
+  prop(74, 54, 4, 2, PR.container); prop(74, 59, 4, 2, PR.container);
+  prop(79, 61, 2, 2, PR.pallet); prop(87, 58, 3, 4, PR.container);
+  prop(86, 67, 2, 2, PR.pallet); prop(90, 54, 1, 2, PR.locker);
 
   /* x and padY mark the charge point outside the blast door, y is the cell interior */
   const DOOR_ROW = 48;
@@ -195,10 +216,15 @@ export const map: SiteMap = (() => {
   };
   const start: Point = { x: 48 * T, y: 31.5 * T };
   const LOGO = { x: 48 * T, y: 29.5 * T, r: 96 };
-  const lockers: Point[] = [{ x: 4.65 * T, y: 32 * T }, { x: 29.35 * T, y: 38 * T }, { x: 66.65 * T, y: 39 * T }, { x: 91.35 * T, y: 34 * T }];
+  const lockers: Point[] = [
+    { x: 4.65 * T, y: 32 * T }, { x: 29.35 * T, y: 38 * T }, { x: 66.65 * T, y: 39 * T }, { x: 91.35 * T, y: 34 * T },
+    { x: 6.55 * T, y: 54 * T }, { x: 89.45 * T, y: 55 * T },
+  ];
   const patrol: Point[] = [
     { x: 48 * T, y: 29.5 * T }, { x: 48 * T, y: 40 * T }, { x: 14 * T, y: 46 * T }, { x: 9 * T, y: 36 * T },
     { x: 24 * T, y: 26.5 * T }, { x: 48 * T, y: 12.5 * T }, { x: 71 * T, y: 26.5 * T }, { x: 86 * T, y: 36 * T }, { x: 82 * T, y: 46 * T },
+    { x: 83.5 * T, y: 54.5 * T }, { x: 79.5 * T, y: 67.5 * T }, { x: 48 * T, y: 66 * T },
+    { x: 30.5 * T, y: 61.5 * T }, { x: 13.5 * T, y: 54.5 * T }, { x: 13.5 * T, y: 46.5 * T },
   ];
 
   const lampSpecs: [number, number, number, string, number, number?][] = [
@@ -220,11 +246,17 @@ export const map: SiteMap = (() => {
     [48, 39, 160, '#ffb070', 0.6], [48, 42.5, 160, '#ffb070', 0.6],
     ...[9, 18, 27, 36, 44, 52, 60, 69, 78, 87].map((x): [number, number, number, string, number] => [x, 46, 200, '#ff9d5c', 0.6]),
     [30, 53.5, 210, '#e8e2d0', 0.7], [48, 53.5, 210, '#c8f0d0', 0.6], [66, 53.5, 210, '#c09070', 0.5, 1],
+    [13.5, 49.5, 136, '#ffaf69', 0.65], [9, 55.5, 210, '#ffd29b', 0.8], [20, 60.5, 233, '#ffb36f', 0.77, 1],
+    [29.5, 61.5, 150, '#e9b77f', 0.72], [39.5, 61.5, 175, '#b8e8e8', 0.8],
+    [48, 65.5, 254, '#a1dadf', 0.85], [55.5, 69, 192, '#d3edff', 0.73], [65.5, 67.5, 162, '#bacde1', 0.7],
+    [77, 66, 206, '#ffc080', 0.77], [86, 64, 219, '#ffb575', 0.8], [82, 54.5, 220, '#e5e3cf', 0.8],
+    [83.5, 49.5, 136, '#ffaf69', 0.65],
   ];
   const lamps: Lamp[] = lampSpecs.map((l) => ({ x: l[0] * T, y: l[1] * T, r: l[2], color: l[3], i: l[4], flicker: !!l[5], poly: null }));
   const beacons: Point[] = [
     { x: 8.5 * T, y: 44.5 * T }, { x: 87.5 * T, y: 44.5 * T }, { x: 48 * T, y: 37.5 * T },
     { x: 34.5 * T, y: 23.5 * T }, { x: 61.5 * T, y: 23.5 * T }, { x: 10 * T, y: 15.5 * T }, { x: 86 * T, y: 15.5 * T },
+    { x: 22.5 * T, y: 61.5 * T }, { x: 57.5 * T, y: 67.5 * T }, { x: 83.5 * T, y: 52.5 * T },
   ];
 
   /* queries */
@@ -438,6 +470,11 @@ export const map: SiteMap = (() => {
     { t: 'CELL A', x: 30, y: 49.8, s: 11 },
     { t: 'CELL B', x: 48, y: 49.8, s: 11 },
     { t: 'CELL C', x: 66, y: 49.8, s: 11 },
+    { t: 'SOUTH ACCESS', x: 13.5, y: 47.25, s: 9, color: '#e9a76c70' },
+    { t: 'SOUTH ACCESS', x: 83.5, y: 47.25, s: 9, color: '#e9a76c70' },
+    { t: 'PUMP STATION', x: 14.5, y: 53, s: 14, color: '#edc39680' },
+    { t: 'DECONTAMINATION', x: 48, y: 62, s: 15, color: '#a9e8e880' },
+    { t: 'TRANSFER DOCK', x: 83.5, y: 56.5, s: 14, color: '#edc39680' },
   ];
 
   function stripes(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, a: number) {
@@ -525,9 +562,10 @@ export const map: SiteMap = (() => {
       if (!floorTile(x, y)) continue;
       stain(x, y, 10 + rnd() * 42, 0.5 + rnd() * 0.5, rnd() * 3, 'rgba(0,0,0,0.13)');
     }
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < H + 10; i++) {
       const x = rnd() * W * T, y = rnd() * H * T;
-      if (inRoom(x, y, FL.concrete) || inRoom(x, y, FL.yard) || inRoom(x, y, FL.depot) || inRoom(x, y, FL.cell)) crack(x, y, 26 + rnd() * 50, rnd);
+      if (inRoom(x, y, FL.concrete) || inRoom(x, y, FL.yard) || inRoom(x, y, FL.depot) || inRoom(x, y, FL.cell) ||
+        inRoom(x, y, FL.utility)) crack(x, y, 26 + rnd() * 50, rnd);
     }
     // exterior plaza: crosswalk, bays, puddles
     add(44 * T, 7 * T, 52 * T, 8 * T, g => {
@@ -569,10 +607,16 @@ export const map: SiteMap = (() => {
     }
     // atrium inlay ring around the seal
     add(LOGO.x - 130, LOGO.y - 130, LOGO.x + 130, LOGO.y + 130, g => {
-      g.strokeStyle = 'rgba(255,255,255,0.05)'; g.lineWidth = 3;
+      g.fillStyle = '#a6b5c009'; g.beginPath(); g.arc(LOGO.x, LOGO.y, 117, 0, core.TAU); g.fill();
+      g.strokeStyle = '#bec5cb32'; g.lineWidth = 3;
       g.beginPath(); g.arc(LOGO.x, LOGO.y, 118, 0, core.TAU); g.stroke();
-      g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1;
+      g.strokeStyle = '#13171e88'; g.lineWidth = 2;
       g.beginPath(); g.arc(LOGO.x, LOGO.y, 124, 0, core.TAU); g.stroke();
+      g.fillStyle = '#d6aa645c';
+      for (let i = 0; i < 8; i++) {
+        g.save(); g.translate(LOGO.x, LOGO.y); g.rotate(i * Math.PI / 4);
+        g.fillRect(111, -2, 15, 4); g.restore();
+      }
     });
     // wayfinding stripes
     add(18 * T, 35 * T, 31 * T, 43 * T, g => { g.fillStyle = 'rgba(80,200,170,0.22)'; g.fillRect(18 * T + 6, 42 * T + 20, 13 * T - 12, 3); });
@@ -610,6 +654,44 @@ export const map: SiteMap = (() => {
     }
     // entry hazard bands for the shafts
     for (const x of [8, 84]) add(x * T, 15 * T, (x + 4) * T, 15 * T + 10, g => stripes(g, x * T, 15 * T, 4 * T, 10, 0.5));
+    for (const x of [11, 81]) {
+      add(x * T, 48 * T, (x + 5) * T, 48 * T + 10, g => stripes(g, x * T, 48 * T, 5 * T, 10, 0.68));
+      chevrons((x + 2.5) * T, 48.65 * T, 2, 31);
+    }
+    // Painted surrounds and standing water in the pump station
+    for (const [x, y] of [[6, 57], [17, 55]]) {
+      add(x * T - 7, y * T - 7, (x + 4) * T + 7, (y + 4) * T + 9, g => {
+        g.strokeStyle = '#d2a16875'; g.lineWidth = 2;
+        g.strokeRect(x * T - 6, y * T - 6, 4 * T + 12, 4 * T + 12);
+      });
+      puddle((x + 4.4) * T, (y + 3.6) * T, 35);
+    }
+    for (const [x, y, w] of [[24, 59, 13], [59, 65, 14]]) {
+      paintBox(x * T + 3, y * T + 6, w * T - 6, 2, '#c096545e');
+      paintBox(x * T + 3, (y + 5) * T - 8, w * T - 6, 2, '#c096545e');
+    }
+    // Recessed wash deck with floor drains and caution strips at each end
+    add(45.5 * T, 63 * T, 50.5 * T, 69 * T, g => {
+      const x = 45.5 * T, y = 63 * T, w = 5 * T, h = 6 * T;
+      g.fillStyle = '#172b38a8'; g.fillRect(x, y, w, h);
+      g.fillStyle = '#101a25a0';
+      for (let dy = 16; dy < h - 12; dy += 8) g.fillRect(x + 10, y + dy, w - 20, 2);
+      g.strokeStyle = '#9ad4d990'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      stripes(g, x + 8, y + 3, w - 16, 9, 0.64);
+      stripes(g, x + 8, y + h - 12, w - 16, 9, 0.64);
+    });
+    drain(48 * T, 66 * T);
+    // Recessed cargo rails and wheel stops in the transfer dock
+    add(81.5 * T, 57 * T, 85.5 * T, 70 * T, g => {
+      const y = 57 * T, h = 13 * T;
+      for (const x of [82.3 * T, 84.7 * T]) {
+        g.fillStyle = '#23241f'; g.fillRect(x - 3, y, 6, h);
+        g.fillStyle = '#8c8e7d'; g.fillRect(x, y, 1.5, h);
+      }
+      g.fillStyle = '#1c201b7a';
+      for (let dy = 12; dy < h - 12; dy += 22) g.fillRect(82 * T, y + dy, 3 * T, 3);
+      stripes(g, 82 * T, y + h - 8, 3 * T, 8, 0.7);
+    });
   })();
 
   // Official SCP Wiki vector shared with the masthead and app icons
@@ -712,6 +794,15 @@ export const map: SiteMap = (() => {
       g.fillStyle = 'rgba(0,0,0,0.12)';
       for (let k = 2; k < T; k += 4) alt ? g.fillRect(px, py + k, T, 1) : g.fillRect(px + k, py, 1, T);
       g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
+    } else if (f === FL.utility || f === FL.decon) {
+      g.fillStyle = f === FL.utility ? rgb(58 + v, 63 + v, 60 + v) : rgb(67 + v, 83 + v, 89 + v);
+      g.fillRect(px, py, T, T);
+      g.fillStyle = '#10182065'; g.fillRect(px, py, T, 1.5); g.fillRect(px, py, 1.5, T);
+      g.fillStyle = '#e1f5f514'; g.fillRect(px + 2, py + 2, T - 4, 1);
+      if (f === FL.utility) {
+        g.fillStyle = '#242d30';
+        for (const bx of [4, T - 6]) for (const by of [4, T - 6]) g.fillRect(px + bx, py + by, 2, 2);
+      }
     } else {
       const b = 42 + v;
       g.fillStyle = rgb(b, b + 1, b + 3); g.fillRect(px, py, T, T);
@@ -747,6 +838,7 @@ export const map: SiteMap = (() => {
   const faceColor: Record<number, string> = {
     [FL.concrete]: '#3b434d', [FL.grate]: '#373f48', [FL.lobby]: '#4f463a', [FL.lab]: '#4d5b6c', [FL.cell]: '#46413a', [FL.rot]: '#3f3329',
     [FL.server]: '#2d3646', [FL.med]: '#4b5f5c', [FL.depot]: '#444b3d', [FL.office]: '#4e4a40', [FL.yard]: '#605f58',
+    [FL.utility]: '#4a5049', [FL.decon]: '#4a626b',
   };
   const topPatterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>();
   let topTexture: HTMLCanvasElement | null = null;
@@ -925,6 +1017,41 @@ export const map: SiteMap = (() => {
         stripes(g, x + 6, y + h - 16, w - 12, 4, 0.8);
         g.fillStyle = '#7ee0a0'; g.fillRect(x + w - 14, y + h - 26, 4, 3);
         break;
+      case PR.pump: {
+        block(g, x + 4, y + 4, w - 8, h - 8, '#474a41', '#292d2c', 9, 5);
+        const cx = x + w / 2, cy = y + h / 2 - 12;
+        block(g, x + 9, cy - 12, w - 18, 25, '#81725b', '#3c352b', 6, 4);
+        for (const flange of [x + 17, x + w - 22]) {
+          g.fillStyle = '#b1a28a'; g.fillRect(flange, cy - 14, 5, 24);
+        }
+        g.fillStyle = '#272b2b'; g.beginPath(); g.arc(cx, cy + 3, 37, 0, core.TAU); g.fill();
+        const casing = g.createLinearGradient(cx - 33, cy - 31, cx + 30, cy + 31);
+        casing.addColorStop(0, '#a79470'); casing.addColorStop(0.55, '#5c6765'); casing.addColorStop(1, '#394346');
+        g.fillStyle = casing; g.beginPath(); g.arc(cx, cy, 34, 0, core.TAU); g.fill();
+        g.fillStyle = '#171d21'; g.beginPath(); g.arc(cx, cy, 22, 0, core.TAU); g.fill();
+        for (let i = 0; i < 8; i++) {
+          const angle = i * Math.PI / 4;
+          g.fillStyle = '#c2b9a7'; g.fillRect(cx + Math.cos(angle) * 28 - 1.5, cy + Math.sin(angle) * 28 - 1.5, 3, 3);
+          g.save(); g.translate(cx, cy); g.rotate(angle + 0.35);
+          g.fillStyle = '#586569'; g.fillRect(5, -1, 14, 4); g.restore();
+        }
+        g.fillStyle = '#939a8f'; g.beginPath(); g.arc(cx, cy, 7, 0, core.TAU); g.fill();
+        stripes(g, x + 12, y + h - 25, w - 24, 7, 0.69);
+        screen(g, cx - 12, y + h - 44, 24, 10, '#69c194');
+        break;
+      }
+      case PR.deconPod: {
+        block(g, x + 3, y + 3, w - 6, h - 6, '#83949b', '#3e4a54', 8, 5);
+        block(g, x + 9, y + 9, w - 18, h - 25, '#233844', '#202b31', 5, 8);
+        const glass = g.createLinearGradient(x + 13, y + 13, x + w - 13, y + h - 30);
+        glass.addColorStop(0, '#78a9b0'); glass.addColorStop(0.38, '#367989'); glass.addColorStop(1, '#152e3e');
+        g.fillStyle = glass; core.rr(g, x + 13, y + 13, w - 26, h - 38, 6); g.fill();
+        g.strokeStyle = '#beeef078'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(x + 18, y + 20); g.lineTo(x + 18, y + h - 33); g.stroke();
+        g.fillStyle = '#c7ecf096'; g.fillRect(x + 12, y + h - 27, w - 24, 2);
+        screen(g, x + w / 2 - 9, y + h - 18, 18, 8, '#85ecdc');
+        break;
+      }
       case PR.bench2:
         block(g, x + 1, y + 3, w - 2, h - 6, '#c2cad2', '#7b858e');
         g.fillStyle = '#9aa4ad'; g.fillRect(x + 6, y + 7, 22, 10);
@@ -969,7 +1096,7 @@ export const map: SiteMap = (() => {
       g.translate(l.x * T, l.y * T);
       if (l.rot) g.rotate(l.rot);
       g.font = `700 ${l.s}px "Chakra Petch", "IBM Plex Mono", monospace`;
-      g.fillStyle = 'rgba(230,226,210,0.13)';
+      g.fillStyle = l.color ?? 'rgba(230,226,210,0.19)';
       if (g.letterSpacing !== undefined) g.letterSpacing = '3px';
       g.fillText(l.t, 0, 0);
       g.restore();
@@ -1034,11 +1161,14 @@ export const map: SiteMap = (() => {
     const s = 3;
     const c = document.createElement('canvas'); c.width = W * s; c.height = H * s;
     const g = core.canvasContext(c);
+    const floorColors: Record<number, string> = {
+      [FL.cell]: '#e8b04a2e', [FL.rot]: '#e8b04a2e', [FL.yard]: '#a0aab91a',
+      [FL.utility]: '#d6a46635', [FL.decon]: '#8dd5d53c',
+    };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = tiles[idx(x, y)], f = ftype[idx(x, y)];
       if (t === 1) continue;
-      g.fillStyle = t === 2 ? 'rgba(160,170,185,0.32)' : f === FL.cell || f === FL.rot ? 'rgba(232,176,74,0.18)'
-        : f === FL.yard ? 'rgba(160,170,185,0.1)' : 'rgba(160,170,185,0.16)';
+      g.fillStyle = t === 2 ? 'rgba(160,170,185,0.32)' : floorColors[f] ?? 'rgba(160,170,185,0.16)';
       g.fillRect(x * s, y * s, s, s);
     }
     M.miniCanvas = c; M.miniScale = s;
