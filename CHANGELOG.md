@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.8] - 2026-12-05
+
+### Changed
+- Hostile search now leads along the last seen velocity. Wounded units (except breachers, shields, drones, and bosses) hold longer in cover and sample lateral peeks. A sapper under fire on a watched cell abandons the plant. Troopers fire one lighter shot at a fresh lost contact they can still see.
+- Target choice prefers a wounded friendly and an ally who is defusing. Aim lead is slightly longer.
+- Collective squads share one priority target. Vanguards on Auto or Hold block a threat that closes on the player. Marksmen and hurt allies prefer a corner with a shot, and marksman beams lead the target.
+
 ## [0.4.7] - 2026-12-05
 
 ### Fixed

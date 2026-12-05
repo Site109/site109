@@ -56,17 +56,31 @@ export class ThreatSystem {
     const allies = this.run.allies;
     if (!allies.length) return p;
     let best: Player | Ally = p;
-    let bestScore = p.hp > 0
-      ? core.dist(e.x, e.y, p.x, p.y) - (siteMap.trace(e.x, e.y, p.x, p.y) === 1 ? 200 : 0)
-      : Infinity;
+    let bestScore = p.hp > 0 ? this.targetScore(e, p) : Infinity;
     for (const a of allies) {
       if (a.dead) continue;
-      let score = core.dist(e.x, e.y, a.x, a.y);
-      if (siteMap.trace(e.x, e.y, a.x, a.y) === 1) score -= 210;
-      if (a.type === 'vanguard') score -= 45;
+      const score = this.targetScore(e, a);
       if (score < bestScore) { bestScore = score; best = a; }
     }
     return best;
+  }
+
+  private targetScore(e: Enemy, t: Player | Ally): number {
+    let score = core.dist(e.x, e.y, t.x, t.y);
+    if (siteMap.trace(e.x, e.y, t.x, t.y) === 1) score -= 210;
+    if (t === this.run.player) {
+      const noise = this.run.enemyNoise;
+      if (noise && this.run.time - noise.at < 0.7) score -= 90;
+      if (t.hp > 0) score -= (1 - t.hp / this.run.healthLimit) * 120;
+      return score;
+    }
+    if (t.type === 'vanguard') score -= 40;
+    if (this.run.cells.some(c => {
+      const charge = c.charge;
+      return !!charge && charge.allyDefusing === true && core.dist2(t.x, t.y, charge.x, charge.y) < 70 ** 2;
+    })) score -= 340;
+    score -= (1 - t.hp / t.max) * 160;
+    return score;
   }
 
   updateEnemy(e: Enemy, dt: number): void {
@@ -159,6 +173,20 @@ export class ThreatSystem {
     }
     const goal = e.boss && visible ? (distance > range ? p : null) : ai.goal;
     this.moveEnemyTo(e, goal, dt, angle, visible);
+    if (!visible && e.type === 'trooper' && e.cd <= 0 && ai.contact) {
+      const age = this.run.time - ai.contact.at;
+      if (age < 0.95) {
+        const px = ai.contact.x + (ai.contact.vx || 0) * Math.min(age, 0.4);
+        const py = ai.contact.y + (ai.contact.vy || 0) * Math.min(age, 0.4);
+        const guess = core.dist(e.x, e.y, px, py);
+        const aim = Math.atan2(py - e.y, px - e.x);
+        if (guess < range && siteMap.trace(e.x, e.y, px, py) === 1 && Math.abs(core.angDiff(e.angle, aim)) < 0.95) {
+          this.volley(e, aim, 1, 0.09, 670, 8, 'enemy');
+          e.cd = 0.72 * this.run.diff.fireRecovery;
+          return;
+        }
+      }
+    }
     if (!ready || distance > range * 1.45 || e.cd > 0 || Math.abs(core.angDiff(e.angle, angle)) > 0.38 ||
       !this.run.tactics.enemySight(e, p, distance)) return;
     const direct = Math.atan2(p.y - e.y, p.x - e.x);

@@ -207,6 +207,7 @@ export class AllySystem {
 
     const targets = this.collectTargets();
     const visibleContacts = this.collectVisibleContacts(alive, targets);
+    const focus = this.pickSquadFocus(alive, targets);
 
     for (const a of alive) {
       this.updateOne(
@@ -218,6 +219,7 @@ export class AllySystem {
         dangerAllies.get(a) ?? null,
         defuseAssignments.get(a) ?? null,
         escortAssignments.get(a) ?? null,
+        focus,
       );
     }
     this.run.allies = this.run.allies.filter(a => !a.dead);
@@ -267,7 +269,7 @@ export class AllySystem {
       a.lockTarget = null;
       return false;
     }
-    if (a.lock > 0.08) a.lockAngle = Math.atan2(t.y - a.y, t.x - a.x);
+    if (a.lock > 0.08) a.lockAngle = this.leadAngle(a, t, 1860, core.dist(a.x, a.y, t.x, t.y));
     a.angle = core.turnTo(a.angle, a.lockAngle, dt * 11);
     a.lock -= dt;
     if (a.lock <= 0) {
@@ -316,6 +318,17 @@ export class AllySystem {
       const blockAngle = Math.atan2(bestTarget.y - escortUnit.y, bestTarget.x - escortUnit.x);
       const anchor = { x: escortUnit.x + Math.cos(blockAngle) * 48, y: escortUnit.y + Math.sin(blockAngle) * 48 };
       a.ai.goal = siteMap.open(anchor.x, anchor.y, a.r + 1) ? anchor : { x: escortUnit.x, y: escortUnit.y };
+    } else if (a.type === 'vanguard' && bestTarget && this.run.squadOrder !== 'assault') {
+      const player = this.run.player;
+      if (core.dist(bestTarget.x, bestTarget.y, player.x, player.y) < 210) {
+        const blockAngle = Math.atan2(bestTarget.y - player.y, bestTarget.x - player.x);
+        const block = { x: player.x + Math.cos(blockAngle) * 54, y: player.y + Math.sin(blockAngle) * 54 };
+        a.ai.mode = 'engage';
+        a.ai.goal = siteMap.open(block.x, block.y, a.r + 1) ? block : { x: player.x, y: player.y };
+      } else {
+        a.ai.mode = 'engage';
+        a.ai.goal = this.planSpot(a, alive, bestTarget, def.range * 0.65, null);
+      }
     } else if (a.type === 'medic' && !bestTarget) {
       const patient = this.pickPatient(a, alive);
       if (patient && core.dist(a.x, a.y, patient.x, patient.y) > 210) {
@@ -371,6 +384,7 @@ export class AllySystem {
     danger: Threat | null,
     defuseCell: ContainmentCell | null,
     escortUnit: Ally | null,
+    focus: Enemy | Anomaly | null,
   ): void {
     this.stepAllyTimers(a, dt);
 
@@ -387,7 +401,7 @@ export class AllySystem {
 
     if (combat && this.stepMarksmanLock(a, dt)) return;
 
-    const bestTarget = combat ? this.pickCombatTarget(a, targets) : null;
+    const bestTarget = combat ? this.pickCombatTarget(a, targets, focus) : null;
     if (bestTarget) {
       a.ai.contact = { x: bestTarget.x, y: bestTarget.y, at: now };
       a.ai.lastContactAt = now;
@@ -441,6 +455,12 @@ export class AllySystem {
         const los = clear({ x, y }, target);
         val -= Math.abs(d - preferred) * 0.58;
         val += los ? 75 : -45;
+        if (los && (a.hp < a.max * 0.45 || a.type === 'marksman')) {
+          const back = Math.atan2(y - target.y, x - target.x);
+          const bx = x + Math.cos(back) * 30, by = y + Math.sin(back) * 30;
+          const tucked = siteMap.open(bx, by, a.r) && !clear({ x: bx, y: by }, target);
+          val += tucked ? 110 : a.hp < a.max * 0.45 ? -55 : 0;
+        }
       }
       if (danger) {
         const d = core.dist(x, y, danger.x, danger.y);
@@ -485,20 +505,45 @@ export class AllySystem {
     return patrol[a.ai.patrolIdx % patrol.length];
   }
 
-  private pickCombatTarget(a: Ally, targets: readonly (Enemy | Anomaly)[]): Enemy | Anomaly | null {
+  private pickSquadFocus(alive: readonly Ally[], targets: readonly (Enemy | Anomaly)[]): Enemy | Anomaly | null {
+    const player = this.run.player;
+    let best: Enemy | Anomaly | null = null;
+    let bestScore = 0;
+    for (const t of targets) {
+      const seen = alive.some(a => core.dist2(a.x, a.y, t.x, t.y) <= (data.ALLY[a.type].range * 1.15) ** 2 && clear(a, t));
+      if (!seen) continue;
+      let score = 40;
+      if ('type' in t) {
+        if (t.type === 'sapper') score += t.planting > 0 ? 520 : 300;
+        else if (t.type === 'pylon') score += 280;
+        else if (t.boss) score += 150;
+        else if (t.type === 'marksman') score += 110;
+        score += (1 - t.hp / t.max) * 170;
+      }
+      const near = core.dist(t.x, t.y, player.x, player.y);
+      if (near < 200) score += 200 - near;
+      if (score > bestScore) { bestScore = score; best = t; }
+    }
+    return best;
+  }
+
+  private pickCombatTarget(a: Ally, targets: readonly (Enemy | Anomaly)[], focus: Enemy | Anomaly | null): Enemy | Anomaly | null {
     const range = data.ALLY[a.type].range;
+    const player = this.run.player;
     let best: Enemy | Anomaly | null = null;
     let bestScore = -Infinity;
     for (const t of targets) {
       const d = core.dist(a.x, a.y, t.x, t.y);
       if (d > range * 1.15 || !clear(a, t)) continue;
       let priority = -d;
+      if (t === focus) priority += 380;
       if ('type' in t) {
         if (t.type === 'sapper') priority += 240;
         else if (t.type === 'pylon') priority += 200;
         else if (t.type === 'marksman' && a.type === 'marksman') priority += 220;
-        else if (t.type === 'breacher' && d < 220) priority += 150;
+        else if (t.type === 'breacher' && d < 160) priority += 280;
         else if (t.boss) priority += 100;
+        if (a.type === 'vanguard' && this.run.squadOrder !== 'assault' && core.dist(t.x, t.y, player.x, player.y) < 190) priority += 160;
       }
       if (priority > bestScore) { bestScore = priority; best = t; }
     }

@@ -33,11 +33,11 @@ function canNotice(e: EnemyWithMind, p: Point, distance: number): boolean {
 function searchEntry(e: EnemyWithMind, contact: Contact): Point {
   const vx = contact.vx ?? 0, vy = contact.vy ?? 0;
   const speed = Math.hypot(vx, vy);
-  if (!e.ai.flank || speed < 45) return contact;
-  const distance = Math.min(115, speed * 0.38);
+  if (speed < 40) return contact;
+  const distance = Math.min(e.ai.flank ? 190 : 130, speed * (e.ai.flank ? 0.58 : 0.36));
   const heading = Math.atan2(vy, vx);
   const from = { x: contact.x, y: contact.y, r: e.r };
-  for (const offset of [e.ai.flankSide * 0.6, 0]) {
+  for (const offset of [e.ai.flankSide * 0.55, 0, -e.ai.flankSide * 0.9]) {
     const x = from.x + Math.cos(heading + offset) * distance;
     const y = from.y + Math.sin(heading + offset) * distance;
     if (M.canWalk(from, x, y)) return { x, y };
@@ -163,6 +163,14 @@ function planPosition(run: Operation, e: EnemyWithMind, target: Point | null | u
     if (value > high) { high = value; best = point; }
   }
   score(e.x, e.y, 0);
+  if (mode === 'cover' && target) {
+    const away = Math.atan2(e.y - target.y, e.x - target.x);
+    for (const dist of [46, 92]) {
+      score(e.x + Math.cos(away) * dist, e.y + Math.sin(away) * dist, dist);
+      score(e.x + Math.cos(away + 1.2) * dist, e.y + Math.sin(away + 1.2) * dist, dist);
+      score(e.x + Math.cos(away - 1.2) * dist, e.y + Math.sin(away - 1.2) * dist, dist);
+    }
+  }
   for (const radius of [42, 92, 158, 220]) {
     for (const dir of positionAngles) score(e.x + dir.x * radius, e.y + dir.y * radius, radius);
   }
@@ -202,8 +210,9 @@ export class EnemyTactics {
   thinkEnemy(e: Enemy, distance: number, sight: boolean, range: number, target: HostileTarget = this.run.player): void {
     if (!hasMind(e)) return;
     const ai = e.ai, now = this.run.time, tuning = tactics[this.run.diff.id];
-    if (now < ai.nextThink) return;
-    ai.nextThink = now + tuning.think * core.rand(0.8, 1.2);
+    const shocked = e.hit > 0.05;
+    if (now < ai.nextThink && !shocked) return;
+    ai.nextThink = now + tuning.think * (shocked ? 0.5 : core.rand(0.8, 1.2));
     const p = this.run.player;
     const visible = sight && canNotice(e, target, distance);
     if (visible) {
@@ -249,8 +258,15 @@ export class EnemyTactics {
       }
     }
     if (e.type === 'sapper' && e.target) {
-      ai.goal = null; ai.mode = 'plant';
-      return;
+      const hot = ai.contact && core.dist2(ai.contact.x, ai.contact.y, e.target.x, e.target.padY) < 180 ** 2
+        && clear(ai.contact, { x: e.target.x, y: e.target.padY });
+      if (hot && (ai.pressureUntil || 0) > now && e.hp / e.max < 0.55 && e.planting < 0.4) {
+        e.target = null;
+        ai.chooseAgainAt = now + 1.5;
+      } else {
+        ai.goal = null; ai.mode = 'plant';
+        return;
+      }
     }
     if (e.type === 'drone' || e.boss) {
       ai.goal = scout(e); ai.mode = 'search';
@@ -270,7 +286,9 @@ export class EnemyTactics {
     }
 
     const pressured = (ai.pressureUntil || 0) > now;
-    if (e.type === 'trooper' && !ai.flank && !anchor && visible && !pressured &&
+    const wounded = !e.boss && e.type !== 'breacher' && e.type !== 'shield' && e.type !== 'drone' && e.hp < e.max * 0.4;
+    if (wounded && visible) ai.coverUntil = Math.max(ai.coverUntil || 0, now + 1.4);
+    if (e.type === 'trooper' && !ai.flank && !anchor && visible && !pressured && !wounded &&
       now >= (ai.coverUntil || 0) && distance >= range * 0.55 && distance <= range * 1.15 &&
       nearbyAlly(this.run, e, (o, d) => {
         const goal = o.ai.goal;
@@ -288,7 +306,7 @@ export class EnemyTactics {
       ai.coverReadyAt = now + 2.9;
     }
     const mode = now < (ai.coverUntil || 0) ? 'cover' : 'fight';
-    const preferred = e.type === 'breacher' ? range * 0.73 : range * 0.86;
+    const preferred = (e.type === 'breacher' ? range * 0.73 : range * 0.86) * (wounded ? 1.3 : 1);
     ai.goal = planPosition(this.run, e, ai.contact, preferred, anchor, null, mode);
     ai.mode = mode;
     if (mode === 'fight' && visible && distance > range * 1.2 && core.dist2(e.x, e.y, ai.goal.x, ai.goal.y) < 12 ** 2) {
@@ -331,9 +349,9 @@ export class EnemyTactics {
 
   enemyAim(e: Enemy, p: Point & { vx?: number; vy?: number }, speed: number, distance: number): number {
     const tuning = tactics[this.run.diff.id];
-    const lead = Math.min(0.4, distance / speed) * tuning.lead;
-    const x = p.x + core.clamp((p.vx || 0) * lead, -68, 68);
-    const y = p.y + core.clamp((p.vy || 0) * lead, -68, 68);
+    const lead = Math.min(0.55, distance / speed) * tuning.lead;
+    const x = p.x + core.clamp((p.vx || 0) * lead, -96, 96);
+    const y = p.y + core.clamp((p.vy || 0) * lead, -96, 96);
     if (clear(p, { x, y }) && clear(e, { x, y })) return Math.atan2(y - e.y, x - e.x);
     return Math.atan2(p.y - e.y, p.x - e.x);
   }

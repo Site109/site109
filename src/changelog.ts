@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.8',
+    date: '2026-12-05',
+    title: {
+      en: 'Sharper hostile and squad tactics',
+      zh: '敌我战术更聪明',
+    },
+    items: {
+      en: [
+        'Hostiles chase your last heading, step off the line when hurt, drop a hot plant, and troopers tap the corner you just left',
+        'They finish wounded targets and switch onto a defusing ally',
+        'Squadmates focus one priority, vanguards step between you and a close threat, and marksmen lead a moving target from cover',
+      ],
+      zh: [
+        '敌人会沿你最后的走向追、受伤时侧身脱离射线、放弃正在被守住的安装，步兵还会朝你刚离开的拐角点射',
+        '他们会补刀残血目标，并转火正在拆弹的队友',
+        '小队会集火同一优先目标，先锋挡在你和近身威胁之间，神射手从掩体后对移动目标提前量射击',
+      ],
+    },
+  },
+  {
     version: '0.4.7',
     date: '2026-12-05',
     title: {
