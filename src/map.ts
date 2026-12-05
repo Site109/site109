@@ -40,9 +40,6 @@ export interface SiteMap {
   los(x1: number, y1: number, x2: number, y2: number, blockFn?: TileQuery): boolean;
   visPoly(x: number, y: number, radius: number, a0: number, a1: number, rays: number, includeCenter: boolean): number[];
   large: TileQuery;
-  field(targets: readonly Point[], large: boolean): Float32Array;
-  fieldDir(field: Float32Array, x: number, y: number, large: boolean): (Point & { v: number }) | null;
-  fieldValue(field: Float32Array, x: number, y: number): number;
   randomFloorNear(x: number, y: number, rmin: number, rmax: number, needLos?: boolean): Point | null;
   loadArtwork(signal: AbortSignal): void;
   renderFloor(): void;
@@ -53,8 +50,9 @@ export interface SiteMap {
   bakeLamps(): void;
   open(x: number, y: number, r?: number): boolean;
   trace(x: number, y: number, tx: number, ty: number, padding?: number): number;
+  canWalk(unit: CollisionBody, x: number, y: number): boolean;
   routeCost(unit: CollisionBody, x: number, y: number): number;
-  direction(unit: CollisionBody, x: number, y: number): number;
+  waypoint(unit: CollisionBody, x: number, y: number): Point | null;
 }
 
 /* Floor finishes */
@@ -319,23 +317,51 @@ export const map: SiteMap = (() => {
     return pts;
   };
 
-  /* Dijkstra flow field on 8-neighbour grid; walls nearby cost more */
-  const penalty = new Float32Array(W * H);
-  function buildPenalty() {
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      let p = 0;
-      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (M.solid(x + i, y + j)) p = 0.7;
-      penalty[idx(x, y)] = p;
-    }
-  }
   const large: SiteMap['large'] = (tx, ty) => {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (M.solid(tx + i, ty + j)) return false;
     return true;
   };
-  const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
-  const field: SiteMap['field'] = function (targets, large) {
-    const dist = new Float32Array(W * H).fill(1e9);
-    const pass: TileQuery = large ? M.large : (x, y) => !M.solid(x, y);
+  // Half-tile spacing gives larger bodies a path down the middle of even-width passages.
+  const spacing = T / 2, navW = W * 2, navH = H * 2;
+  const neighbors = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+  const navPoint = (i: number): Point => ({ x: (i % navW) * spacing, y: Math.floor(i / navW) * spacing });
+  const graphs = new Map<number, { pass: Uint8Array; links: Uint8Array }>();
+  const routes = new Map<string, { dist: Float32Array; next: Int32Array }>();
+
+  function navGraph(radius: number) {
+    if (M.dirty) { graphs.clear(); routes.clear(); M.dirty = false; }
+    const existing = graphs.get(radius);
+    if (existing) return existing;
+    const pass = new Uint8Array(navW * navH), links = new Uint8Array(pass.length);
+    for (let i = 0; i < pass.length; i++) {
+      const { x, y } = navPoint(i);
+      if (M.open(x, y, radius + 0.5)) pass[i] = 1;
+    }
+    for (let i = 0; i < pass.length; i++) {
+      if (!pass[i]) continue;
+      const point = navPoint(i);
+      for (let n = 0; n < neighbors.length; n += 2) {
+        const [ox, oy] = neighbors[n], j = i + ox + oy * navW;
+        // The map border keeps all passable nodes at least one step from the grid edges.
+        if (!pass[j]) continue;
+        const goal = navPoint(j);
+        if (M.canWalk({ ...point, r: radius }, goal.x, goal.y)) {
+          links[i] |= 1 << n;
+          links[j] |= 1 << (n + 1);
+        }
+      }
+    }
+    const graph = { pass, links };
+    graphs.set(radius, graph);
+    return graph;
+  }
+
+  function routeField(goal: number, radius: number, links: Uint8Array) {
+    const key = `${goal}/${radius}`;
+    const existing = routes.get(key);
+    if (existing) return existing;
+    const dist = new Float32Array(links.length).fill(Infinity);
+    const next = new Int32Array(links.length).fill(-1);
     const heap: [number, number][] = [];
     const push = (d: number, i: number) => {
       heap.push([d, i]);
@@ -356,56 +382,27 @@ export const map: SiteMap = (() => {
       }
       return top;
     };
-    for (const t of targets) {
-      const tx = Math.floor(t.x / T), ty = Math.floor(t.y / T);
-      if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue;
-      dist[idx(tx, ty)] = 0; push(0, idx(tx, ty));
-    }
+    dist[goal] = 0;
+    push(0, goal);
     while (heap.length) {
       const [d, i] = pop();
       if (d > dist[i]) continue;
-      const x = i % W, y = (i / W) | 0;
-      for (const [ox, oy, c] of NB) {
-        const nx = x + ox, ny = y + oy;
-        if (!pass(nx, ny)) continue;
-        if (ox && oy && (!pass(x + ox, y) || !pass(x, y + oy))) continue;
-        const ni = idx(nx, ny);
+      for (let n = 0; n < neighbors.length; n++) {
+        if (!(links[i] & (1 << n))) continue;
+        const [ox, oy] = neighbors[n], j = i + ox + oy * navW;
         // Compare the same precision stored in the field when discarding stale heap entries.
-        const nd = Math.fround(d + c + (large ? 0 : penalty[ni]));
-        if (nd < dist[ni]) { dist[ni] = nd; push(nd, ni); }
+        const nd = Math.fround(d + (ox && oy ? Math.SQRT2 : 1) * spacing);
+        if (nd < dist[j]) { dist[j] = nd; next[j] = i; push(nd, j); }
       }
     }
-    return dist;
-  };
-
-  /* Direction from a field at a world point, or null when at target or unreachable */
-  const fieldDir: SiteMap['fieldDir'] = function (field, x, y, large) {
-    const tx = Math.floor(x / T), ty = Math.floor(y / T);
-    if (tx < 0 || ty < 0 || tx >= W || ty >= H) return null;
-    const pass: TileQuery = large ? M.large : (a, b) => !M.solid(a, b);
-    let best = field[idx(tx, ty)], bx = -1, by = -1;
-    if (best >= 1e9) {
-      // standing somewhere odd: find any neighbour with a valid value
-      best = 1e9;
+    if (routes.size >= 48) {
+      const oldest = routes.keys().next();
+      if (!oldest.done) routes.delete(oldest.value);
     }
-    for (const [ox, oy] of NB) {
-      const nx = tx + ox, ny = ty + oy;
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-      if (!pass(nx, ny)) continue;
-      if (ox && oy && (!pass(tx + ox, ty) || !pass(tx, ty + oy))) continue;
-      const v = field[idx(nx, ny)];
-      if (v < best) { best = v; bx = nx; by = ny; }
-    }
-    if (bx < 0) return null;
-    const gx = bx * T + T / 2 - x, gy = by * T + T / 2 - y;
-    const d = Math.hypot(gx, gy) || 1;
-    return { x: gx / d, y: gy / d, v: best };
-  };
-  const fieldValue: SiteMap['fieldValue'] = (field, x, y) => {
-    const tx = Math.floor(x / T), ty = Math.floor(y / T);
-    if (tx < 0 || ty < 0 || tx >= W || ty >= H) return 1e9;
-    return field[idx(tx, ty)];
-  };
+    const field = { dist, next };
+    routes.set(key, field);
+    return field;
+  }
 
   const randomFloorNear: SiteMap['randomFloorNear'] = function (x, y, rmin, rmax, needLos) {
     for (let k = 0; k < 40; k++) {
@@ -991,7 +988,6 @@ export const map: SiteMap = (() => {
     const scale = window.matchMedia('(pointer: coarse)').matches ? 1 : 1.5;
     M.floor = new ChunkLayer(M.pw, M.ph, 512, scale, paintFloor, 1);
     buildWallGeometry();
-    buildPenalty();
     M.renderMini();
   };
   const drawFloor: SiteMap['drawFloor'] = (ctx, x0, y0, x1, y1) => M.floor?.draw(ctx, x0, y0, x1, y1);
@@ -1088,6 +1084,25 @@ export const map: SiteMap = (() => {
     return best >= d ? 1 : best / d;
   };
 
+  const canWalk: SiteMap['canWalk'] = function (unit, tx, ty) {
+    const { x, y } = unit;
+    // Allow tangent contact, including rounding error from collision resolution.
+    const r = unit.r - 1e-6;
+    if (!M.open(x, y, r) || !M.open(tx, ty, r) || M.trace(x, y, tx, ty) < 1) return false;
+    const x0 = Math.floor((Math.min(x, tx) - r) / T), x1 = Math.floor((Math.max(x, tx) + r) / T);
+    const y0 = Math.floor((Math.min(y, ty) - r) / T), y1 = Math.floor((Math.max(y, ty) + r) / T);
+    // With clear endpoints and center ray, only the tile corners can intersect the swept circle.
+    for (let row = y0; row <= y1; row++) for (let col = x0; col <= x1; col++) {
+      if (!M.solid(col, row)) continue;
+      const left = col * T, top = row * T;
+      if (core.pointSegDist(left, top, x, y, tx, ty) < r ||
+        core.pointSegDist(left + T, top, x, y, tx, ty) < r ||
+        core.pointSegDist(left, top + T, x, y, tx, ty) < r ||
+        core.pointSegDist(left + T, top + T, x, y, tx, ty) < r) return false;
+    }
+    return true;
+  };
+
   const move: SiteMap['move'] = function (unit, dx, dy, phase) {
     if (phase) {
       unit.x = core.clamp(unit.x + dx, T + unit.r, M.pw - T - unit.r);
@@ -1097,35 +1112,52 @@ export const map: SiteMap = (() => {
     return moveColliding(unit, dx, dy);
   };
 
-  const routes = new Map<number, Float32Array>();
-  function routeField(x: number, y: number, large: boolean) {
-    if (M.dirty) { routes.clear(); buildPenalty(); M.dirty = false; }
-    const gx = core.clamp(Math.floor(x / T), 0, W - 1), gy = core.clamp(Math.floor(y / T), 0, H - 1);
-    const key = (gy * W + gx) * 2 + (large ? 1 : 0);
-    let field = routes.get(key);
-    if (!field) {
-      if (routes.size >= 48) {
-        const oldest = routes.keys().next();
-        if (!oldest.done) routes.delete(oldest.value);
+  function route(unit: CollisionBody, x: number, y: number) {
+    if (M.canWalk(unit, x, y)) return { point: { x, y }, cost: core.dist(unit.x, unit.y, x, y) };
+    const { pass, links } = navGraph(unit.r);
+    const gx = Math.round(x / spacing), gy = Math.round(y / spacing);
+    const goalOpen = M.open(x, y, unit.r);
+    let goal = -1, goalDistance = Infinity;
+    for (let ny = Math.max(0, gy - 4); ny <= Math.min(navH - 1, gy + 4); ny++) {
+      for (let nx = Math.max(0, gx - 4); nx <= Math.min(navW - 1, gx + 4); nx++) {
+        const i = ny * navW + nx;
+        if (!pass[i]) continue;
+        const point = navPoint(i), distance = core.dist2(x, y, point.x, point.y);
+        if (distance >= goalDistance || (goalOpen && !M.canWalk({ x, y, r: unit.r }, point.x, point.y))) continue;
+        goal = i;
+        goalDistance = distance;
       }
-      field = M.field([{ x: (gx + 0.5) * T, y: (gy + 0.5) * T }], large);
-      routes.set(key, field);
     }
-    return field;
+    if (goal < 0) return null;
+    const { dist, next } = routeField(goal, unit.r, links);
+    const sx = Math.round(unit.x / spacing), sy = Math.round(unit.y / spacing);
+    let start = -1, cost = Infinity;
+    for (let ny = Math.max(0, sy - 2); ny <= Math.min(navH - 1, sy + 2); ny++) {
+      for (let nx = Math.max(0, sx - 2); nx <= Math.min(navW - 1, sx + 2); nx++) {
+        const i = ny * navW + nx;
+        if (!Number.isFinite(dist[i])) continue;
+        const point = navPoint(i), travel = dist[i] + core.dist(unit.x, unit.y, point.x, point.y);
+        if (travel >= cost || !M.canWalk(unit, point.x, point.y)) continue;
+        start = i;
+        cost = travel;
+      }
+    }
+    if (start < 0) return null;
+    let point = navPoint(start);
+    // Skip corners only when the actual body has a clear path to the later waypoint.
+    for (let i = next[start]; i >= 0; i = next[i]) {
+      const candidate = navPoint(i);
+      if (core.dist2(unit.x, unit.y, candidate.x, candidate.y) > (2 * T) ** 2 ||
+        !M.canWalk(unit, candidate.x, candidate.y)) break;
+      point = candidate;
+    }
+    return { point, cost: cost + Math.sqrt(goalDistance) };
   }
-  const routeCost: SiteMap['routeCost'] = function (unit, x, y) {
-    if (M.trace(unit.x, unit.y, x, y, unit.r + 1) === 1) return core.dist(unit.x, unit.y, x, y);
-    return M.fieldValue(routeField(x, y, false), unit.x, unit.y) * T;
-  };
-  const direction: SiteMap['direction'] = function (unit, x, y) {
-    const straight = Math.atan2(y - unit.y, x - unit.x);
-    if (M.trace(unit.x, unit.y, x, y, unit.r + 1) === 1) return straight;
-    let dir;
-    if (unit.r > 19 && M.large(Math.floor(unit.x / T), Math.floor(unit.y / T))) {
-      dir = M.fieldDir(routeField(x, y, true), unit.x, unit.y, true);
-    }
-    if (!dir) dir = M.fieldDir(routeField(x, y, false), unit.x, unit.y, false);
-    return dir ? Math.atan2(dir.y, dir.x) : straight;
+
+  const routeCost: SiteMap['routeCost'] = (unit, x, y) => route(unit, x, y)?.cost ?? Infinity;
+  const waypoint: SiteMap['waypoint'] = function (unit, x, y) {
+    const point = route(unit, x, y)?.point;
+    return point && core.dist2(unit.x, unit.y, point.x, point.y) > 0.01 ? point : null;
   };
 
   M = {
@@ -1133,8 +1165,8 @@ export const map: SiteMap = (() => {
     tiles, ftype, props, labels, cells, doorOpen, entries, start, lockers, lamps, beacons, patrol, surface: 19 * T,
     dirty: false, leds, miniScale: 3, floor: null, miniCanvas: null, wallEdges: [],
     setDoor, reset, tileAt, solid, opaque, solidAt, opaqueAt, collide, raycast, los,
-    visPoly, large, field, fieldDir, fieldValue, randomFloorNear, loadArtwork, renderFloor, drawFloor, warmFloor,
-    drawWalls, renderMini, bakeLamps, open, trace, move, routeCost, direction,
+    visPoly, large, randomFloorNear, loadArtwork, renderFloor, drawFloor, warmFloor,
+    drawWalls, renderMini, bakeLamps, open, trace, move, canWalk, routeCost, waypoint,
   };
   M.reset();
   return M;

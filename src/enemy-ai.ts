@@ -10,7 +10,6 @@ import type { Contact, ContainmentCell, Enemy, EnemyMind, EnemyMode, Player, Thr
 type EnemyWithMind = Enemy & { ai: EnemyMind };
 function hasMind(e: Enemy): e is EnemyWithMind { return e.ai !== undefined; }
 const M = siteMap;
-const T = M.tile;
 const tactics = {
   safe: { think: 0.34, react: 0.34, memory: 3, lead: 0.28 },
   euclid: { think: 0.24, react: 0.21, memory: 4.4, lead: 0.62 },
@@ -33,13 +32,15 @@ function canNotice(e: EnemyWithMind, p: Player, distance: number): boolean {
 function scout(e: EnemyWithMind): Point {
   const ai = e.ai;
   const contact = ai.contact;
+  const arrived = (goal: Point, range: number) => core.dist2(e.x, e.y, goal.x, goal.y) < range ** 2 ||
+    (e.type !== 'drone' && !M.waypoint(e, goal.x, goal.y));
   if (contact) {
     if (ai.searchContact !== contact) {
       ai.searchContact = contact;
       ai.searchStep = -1;
       ai.searchGoal = contact;
     }
-    if (!ai.searchGoal || core.dist(e.x, e.y, ai.searchGoal.x, ai.searchGoal.y) < 24) {
+    if (!ai.searchGoal || arrived(ai.searchGoal, 24)) {
       const bearing = contact.vx || contact.vy ? Math.atan2(contact.vy ?? 0, contact.vx ?? 0) : e.angle;
       ai.searchGoal = null;
       while (++ai.searchStep < 4) {
@@ -53,7 +54,7 @@ function scout(e: EnemyWithMind): Point {
     }
     if (ai.searchGoal) return ai.searchGoal;
   }
-  if (core.dist(e.x, e.y, patrol[ai.patrol].x, patrol[ai.patrol].y) < 28) {
+  if (arrived(patrol[ai.patrol], 28)) {
     ai.patrol = (ai.patrol + e.swing + patrol.length) % patrol.length;
   }
   return patrol[ai.patrol];
@@ -115,7 +116,7 @@ function planPosition(run: Operation, e: EnemyWithMind, target: Point | null | u
   let best: Point = e, high = -Infinity;
   function score(x: number, y: number, travel: number): void {
     const point = { x, y };
-    if (travel && (!M.open(x, y, e.r + 1) || !clear(e, point, e.r))) return;
+    if (travel && (!M.open(x, y, e.r + 1) || !M.canWalk(e, x, y))) return;
     let value = -travel * 0.23;
     if (target && range) {
       const d = core.dist(x, y, target.x, target.y);
@@ -244,7 +245,7 @@ export class EnemyTactics {
     if (e.type === 'adept') this.wardNearby(e);
     if (!visible && (!ai.contact || !ai.coverUntil || now >= ai.coverUntil)) {
       if (anchor) {
-        ai.goal = clear(e, anchor, e.r) ? planPosition(this.run, e, null, 0, anchor, null, 'escort') : anchor;
+        ai.goal = M.canWalk(e, anchor.x, anchor.y) ? planPosition(this.run, e, null, 0, anchor, null, 'escort') : anchor;
         ai.mode = 'escort';
       } else {
         ai.goal = scout(e);

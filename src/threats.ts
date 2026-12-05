@@ -33,8 +33,9 @@ export class ThreatSystem {
     return e;
   }
 
-  steer(e: Enemy, angle: number, dt: number, speed = 1, flying = false): void {
-    let dx = Math.cos(angle), dy = Math.sin(angle);
+  steer(e: Enemy, angle: number, dt: number, speed = 1, flying = false, waypoint?: Point): void {
+    const forwardX = Math.cos(angle), forwardY = Math.sin(angle);
+    let dx = forwardX, dy = forwardY;
     for (const o of this.run.enemies) {
       if (o === e || o.dead) continue;
       const x = e.x - o.x, y = e.y - o.y, d = Math.hypot(x, y), gap = e.r + o.r + 5;
@@ -45,7 +46,18 @@ export class ThreatSystem {
       }
     }
     const pace = e.speed * speed * (e.elite ? 1.12 : 1);
-    siteMap.move(e, dx * pace * dt, dy * pace * dt, flying);
+    let step = pace * dt;
+    if (waypoint) {
+      const remaining = core.dist(e.x, e.y, waypoint.x, waypoint.y);
+      // Separation must leave enough forward motion and clearance to round the corner.
+      if (remaining <= step * 2 || dx * forwardX + dy * forwardY < 0.5 ||
+        !siteMap.canWalk(e, e.x + dx * step, e.y + dy * step)) {
+        dx = forwardX;
+        dy = forwardY;
+      }
+      step = Math.min(step, remaining);
+    }
+    siteMap.move(e, dx * step, dy * step, flying);
     e.step += dt * pace * 0.055;
   }
 
@@ -98,11 +110,16 @@ export class ThreatSystem {
     if (e.type === 'zombie') {
       const target = this.run.enemies.filter(o => o !== e && !o.dead && o.type !== 'zombie' && o.type !== 'pylon')
         .reduce<Enemy | Player>((nearest, o) => core.dist2(e.x, e.y, o.x, o.y) < core.dist2(e.x, e.y, nearest.x, nearest.y) ? o : nearest, p);
-      e.angle = siteMap.direction(e, target.x, target.y);
       e.step += dt * 4;
       if (core.dist(e.x, e.y, target.x, target.y) > e.r + target.r + 6 ||
-        siteMap.trace(e.x, e.y, target.x, target.y) < 1) this.steer(e, e.angle, dt);
-      else if (e.cd <= 0) {
+        siteMap.trace(e.x, e.y, target.x, target.y) < 1) {
+        const waypoint = siteMap.waypoint(e, target.x, target.y);
+        if (waypoint) {
+          e.angle = Math.atan2(waypoint.y - e.y, waypoint.x - e.x);
+          this.steer(e, e.angle, dt, 1, false, waypoint);
+        }
+      } else if (e.cd <= 0) {
+        e.angle = Math.atan2(target.y - e.y, target.x - e.x);
         e.cd = 0.8;
         if (target === p) this.run.damage(20, e.x, e.y);
         else if ('type' in target) this.run.combat.strike(target, 33, e.x, e.y, true);
@@ -201,14 +218,13 @@ export class ThreatSystem {
   }
 
   moveEnemyTo(e: Enemy, goal: Point | null | undefined, dt: number, aim: number, visible: boolean): void {
-    const remaining = goal ? core.dist(e.x, e.y, goal.x, goal.y) : 0;
-    const moving = goal && remaining > 12;
-    const heading = moving ? siteMap.direction(e, goal.x, goal.y) : e.angle;
+    const waypoint = goal && core.dist2(e.x, e.y, goal.x, goal.y) > 12 ** 2 ? siteMap.waypoint(e, goal.x, goal.y) : null;
+    const heading = waypoint ? Math.atan2(waypoint.y - e.y, waypoint.x - e.x) : e.angle;
     const turnRate = data.ENEMY[e.type]?.frontGuard?.turnRate ?? (e.type === 'exo' ? 1.75 : 7);
     e.angle = core.turnTo(e.angle, visible ? aim : heading, dt * turnRate);
-    if (!moving) return;
+    if (!waypoint) return;
     const pace = e.ai?.mode === 'cover' || e.ai?.mode === 'evade' || !visible ? 1 : e.type === 'shield' ? 0.93 : 0.78;
-    this.steer(e, heading, dt, pace);
+    this.steer(e, heading, dt, pace, false, waypoint);
   }
 
   sapper(e: Enemy, dt: number): boolean {
@@ -218,11 +234,13 @@ export class ThreatSystem {
       if (e.ai) e.ai.nextThink = this.run.time;
     }
     if (!e.target) return false;
-    const c = e.target, angle = siteMap.direction(e, c.x, c.padY);
+    const c = e.target;
+    const waypoint = siteMap.waypoint(e, c.x, c.padY);
+    const angle = waypoint ? Math.atan2(waypoint.y - e.y, waypoint.x - e.x) : e.angle;
     e.angle = core.turnTo(e.angle, angle, dt * 8);
     if (core.dist(e.x, e.y, c.x, c.padY) > 26 || siteMap.trace(e.x, e.y, c.x, c.padY) < 1) {
       e.planting = 0;
-      this.steer(e, angle, dt);
+      if (waypoint) this.steer(e, angle, dt, 1, false, waypoint);
       return true;
     }
     if (!e.planting) audio.play('alert', { x: e.x, y: e.y });
@@ -302,21 +320,23 @@ export class ThreatSystem {
     if (a.kind === 'scp173' && watched) { a.hop = 0; return; }
     const reach = core.dist(a.x, a.y, prey.x, prey.y) <= a.r + prey.r + 7 && siteMap.trace(a.x, a.y, prey.x, prey.y) === 1;
     if (!reach) {
+      if (a.kind === 'scp173' && (a.hop -= dt) > 0) return;
+      const phase = a.kind === 'scp106';
+      const waypoint = phase ? prey : siteMap.waypoint(a, prey.x, prey.y);
+      if (!waypoint) return;
+      a.angle = Math.atan2(waypoint.y - a.y, waypoint.x - a.x);
+      const remaining = core.dist(a.x, a.y, waypoint.x, waypoint.y);
       if (a.kind === 'scp173') {
-        // moves in abrupt hops while nobody is looking
-        a.hop -= dt;
-        if (a.hop <= 0) {
-          a.hop = 0.12;
-          a.angle = siteMap.direction(a, prey.x, prey.y);
-          siteMap.move(a, Math.cos(a.angle) * 46, Math.sin(a.angle) * 46);
-          effects.dust(a.x, a.y, 1, '#8f8676');
-          audio.play('scrape', { x: a.x, y: a.y, vol: 0.7 });
-        }
+        a.hop = 0.12;
+        const step = Math.min(remaining, 46);
+        siteMap.move(a, Math.cos(a.angle) * step, Math.sin(a.angle) * step);
+        effects.dust(a.x, a.y, 1, '#8f8676');
+        audio.play('scrape', { x: a.x, y: a.y, vol: 0.7 });
         return;
       }
-      a.angle = a.kind === 'scp106' ? Math.atan2(prey.y - a.y, prey.x - a.x) : siteMap.direction(a, prey.x, prey.y);
       const speed = { scp049: 99, scp106: 80 }[a.kind];
-      siteMap.move(a, Math.cos(a.angle) * speed * dt, Math.sin(a.angle) * speed * dt, a.kind === 'scp106');
+      const step = Math.min(remaining, speed * dt);
+      siteMap.move(a, Math.cos(a.angle) * step, Math.sin(a.angle) * step, phase);
       a.step += dt * 5;
       if (a.kind === 'scp106' && Math.random() < dt * 3) effects.corrosion(a.x + core.rand(-8, 8), a.y + core.rand(-8, 8), core.rand(10, 20));
       return;
