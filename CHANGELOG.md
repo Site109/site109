@@ -2,6 +2,11 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.10] - 2026-12-05
+
+### Fixed
+- Typecheck failed on the 0.4.8 and 0.4.9 deploys (`e.type !== 'drone'` was already excluded, and `targetScore` did not narrow `Player` away from `Ally`), so those builds never reached Cloudflare. The comparisons are fixed.
+
 ## [0.4.9] - 2026-12-05
 
 ### Fixed

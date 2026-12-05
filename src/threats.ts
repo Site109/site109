@@ -68,7 +68,7 @@ export class ThreatSystem {
   private targetScore(e: Enemy, t: Player | Ally): number {
     let score = core.dist(e.x, e.y, t.x, t.y);
     if (siteMap.trace(e.x, e.y, t.x, t.y) === 1) score -= 210;
-    if (t === this.run.player) {
+    if (!('type' in t)) {
       const noise = this.run.enemyNoise;
       if (noise && this.run.time - noise.at < 0.7) score -= 90;
       if (t.hp > 0) score -= (1 - t.hp / this.run.healthLimit) * 120;

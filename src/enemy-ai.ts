@@ -286,7 +286,7 @@ export class EnemyTactics {
     }
 
     const pressured = (ai.pressureUntil || 0) > now;
-    const wounded = !e.boss && e.type !== 'breacher' && e.type !== 'shield' && e.type !== 'drone' && e.hp < e.max * 0.4;
+    const wounded = !e.boss && e.type !== 'breacher' && e.type !== 'shield' && e.hp < e.max * 0.4;
     if (wounded && visible) ai.coverUntil = Math.max(ai.coverUntil || 0, now + 1.4);
     if (e.type === 'trooper' && !ai.flank && !anchor && visible && !pressured && !wounded &&
       now >= (ai.coverUntil || 0) && distance >= range * 0.55 && distance <= range * 1.15 &&

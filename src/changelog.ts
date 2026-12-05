@@ -7,6 +7,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.10',
+    date: '2026-12-05',
+    title: {
+      en: 'Deploy of the tactic and airdrop fixes',
+      zh: '战术与空投修复得以发布',
+    },
+    items: {
+      en: [
+        'Fixed the type errors that stopped 0.4.8 and 0.4.9 from building, so the sharper tactics and the containment airdrop fix can ship',
+      ],
+      zh: [
+        '修好了挡住 0.4.8 和 0.4.9 构建的类型错误，更聪明的战术和收容间空投修复得以发布',
+      ],
+    },
+  },
+  {
     version: '0.4.9',
     date: '2026-12-05',
     title: {
