@@ -7,6 +7,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.7',
+    date: '2026-12-05',
+    title: {
+      en: 'Forced update for crashed installs',
+      zh: '崩溃安装强制更新',
+    },
+    items: {
+      en: [
+        'The new service worker activates itself and reloads every open client, so a build that died before the update button can still be replaced',
+      ],
+      zh: [
+        '新的 Service Worker 会自行激活并刷新所有已打开的页面，更新按钮来不及出现的崩溃版本也会被换掉',
+      ],
+    },
+  },
+  {
     version: '0.4.6',
     date: '2026-12-05',
     title: {

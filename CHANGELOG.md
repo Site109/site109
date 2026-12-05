@@ -2,6 +2,11 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.7] - 2026-12-05
+
+### Fixed
+- The service worker now calls `skipWaiting()` as soon as its cache is filled and reloads every open window on activate. Crashed clients never post `APPLY_UPDATE`, so a waiting worker would stay stuck; `sw.js` and `version.json` are also sent with `Cache-Control: no-cache`.
+
 ## [0.4.6] - 2026-12-05
 
 ### Fixed

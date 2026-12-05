@@ -18,9 +18,9 @@ worker.addEventListener('install', event => {
     await cache.addAll(Array.from(assets, url => new Request(url, {
       cache: 'reload', redirect: url === scope ? 'error' : 'follow',
     })));
-    // Repair earlier installs whose broken navigation prevents reaching the update button.
-    const oldEntry = await caches.match(indexPath).catch(() => undefined);
-    if (oldEntry?.redirected) await worker.skipWaiting();
+    // A crashed page never reaches the update button, so waiting for APPLY_UPDATE
+    // would leave that install stuck. Take over as soon as this build is cached.
+    await worker.skipWaiting();
   })());
 });
 
@@ -28,7 +28,16 @@ worker.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const outdated = (await caches.keys()).filter(name => name.startsWith(prefix) && name !== cacheName);
     await Promise.all(outdated.map(name => caches.delete(name)));
+    const openPages = await worker.clients.matchAll({ type: 'window', includeUncontrolled: true });
     await worker.clients.claim();
+    // Reload pages the previous worker was serving, including ones whose script died
+    // before it could ask for an update. A first install has no open controlled page
+    // yet; matchAll above still sees that tab, and one reload lands it on this cache.
+    await Promise.all(openPages.map(client => {
+      if (client.type !== 'window' || !client.url.startsWith(scope)) return undefined;
+      const page = client as WindowClient;
+      return page.navigate(page.url).catch(() => null);
+    }));
   })());
 });
 

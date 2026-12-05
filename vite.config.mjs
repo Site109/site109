@@ -20,7 +20,7 @@ function offlineBuild(version) {
     async writeBundle({ dir }) {
       if (this.environment.name !== 'client') return;
       const source = await readFile(new URL('./src/worker/sw.ts', import.meta.url), 'utf8');
-      const paths = (await listFiles(dir)).filter(path => path !== 'sw.js' && path !== 'version.json').sort();
+      const paths = (await listFiles(dir)).filter(path => path !== 'sw.js' && path !== 'version.json' && path !== '_headers').sort();
       const revision = createHash('sha256').update(source);
       for (const path of paths) {
         const bytes = await readFile(resolve(dir, path));
