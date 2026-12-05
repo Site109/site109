@@ -6,13 +6,20 @@ const worker = self as unknown as ServiceWorkerGlobalScope;
 const scope = worker.registration.scope;
 const prefix = 'site109-offline:' + encodeURIComponent(scope) + ':';
 const cacheName = prefix + __SITE109_REVISION__;
-const entry = new URL('index.html', scope).href;
-const assets = new Set(__SITE109_ASSETS__.map(path => new URL(path, scope).href));
+const indexPath = new URL('index.html', scope).href;
+// Static hosts can redirect index.html to the scope URL. A redirected response
+// is unusable for navigations that the browser dispatches with redirect: manual.
+const assets = new Set(__SITE109_ASSETS__.map(path => path === 'index.html' ? scope : new URL(path, scope).href));
 
 worker.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    await cache.addAll(Array.from(assets, url => new Request(url, { cache: 'reload' })));
+    await cache.addAll(Array.from(assets, url => new Request(url, {
+      cache: 'reload', redirect: url === scope ? 'error' : 'follow',
+    })));
+    // Repair earlier installs whose broken navigation prevents reaching the update button.
+    const oldEntry = await caches.match(indexPath).catch(() => undefined);
+    if (oldEntry?.redirected) await worker.skipWaiting();
   })());
 });
 
@@ -40,8 +47,8 @@ worker.addEventListener('fetch', event => {
   if (url.origin !== worker.location.origin) return;
   url.search = '';
   url.hash = '';
-  if (request.mode === 'navigate' && (url.href === scope || url.href === entry)) {
-    event.respondWith(serve(entry, request));
+  if (request.mode === 'navigate' && (url.href === scope || url.href === indexPath)) {
+    event.respondWith(serve(scope, request));
   } else if (assets.has(url.href)) {
     event.respondWith(serve(url.href, request));
   }
