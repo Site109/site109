@@ -1,4 +1,4 @@
-name: Deploy game to GitHub Pages
+name: Deploy Site-109
 
 on:
   push:
@@ -23,6 +23,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - uses: actions/upload-artifact@v6
+        with:
+          name: site109-worker-assets
+          path: dist/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
@@ -39,3 +43,25 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  cloudflare:
+    name: Deploy to Cloudflare Workers
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: cloudflare-worker
+      url: https://site109.click
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26.12.1
+      - uses: actions/download-artifact@v7
+        with:
+          name: site109-worker-assets
+          path: dist/
+      - name: Deploy Worker
+        run: npm exec --yes --package=cf@1.0.0-rc.2 -- cf deploy dist
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
