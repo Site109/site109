@@ -132,14 +132,18 @@ export const map: SiteMap = (() => {
   carve(43, 49, 10, 9, FL.cell);
   carve(61, 49, 10, 9, FL.rot);
 
-  // Service loop behind the cells. Both shafts connect to the containment corridor.
+  // Service loop behind the cells. Outer shafts and inner airlocks connect to the containment corridor.
   carve(11, 48, 5, 3, FL.grate);
   carve(5, 51, 19, 14, FL.utility);
-  carve(12, 52, 3, 13, FL.grate);
+  carve(12, 51, 3, 12, FL.grate);
+  carve(15, 60, 9, 3, FL.grate);
   carve(24, 59, 13, 5, FL.grate);
+  carve(37, 48, 3, 11, FL.grate);
+  carve(56, 48, 3, 11, FL.grate);
   carve(37, 59, 22, 14, FL.decon);
   carve(59, 65, 14, 5, FL.grate);
   carve(73, 51, 18, 20, FL.depot);
+  carve(82, 51, 3, 6, FL.grate);
   carve(81, 48, 5, 3, FL.grate);
 
   // Plaza and lobby
@@ -186,13 +190,14 @@ export const map: SiteMap = (() => {
   prop(47, 51, 2, 1, PR.desk);
   // Pump station, decontamination hall and transfer dock
   prop(5, 53, 1, 2, PR.locker);
-  prop(6, 57, 4, 4, PR.pump); prop(17, 55, 4, 4, PR.pump);
-  prop(17, 62, 3, 2, PR.generator);
+  prop(7, 57, 4, 4, PR.pump); prop(17, 55, 4, 4, PR.pump);
+  prop(17, 63, 3, 2, PR.generator);
+  prop(47, 61, 2, 1, PR.barrier);
   prop(42, 64, 2, 3, PR.deconPod); prop(52, 64, 2, 3, PR.deconPod);
-  prop(39, 68, 3, 1, PR.bench2); prop(52, 71, 4, 1, PR.desk);
-  prop(74, 54, 4, 2, PR.container); prop(74, 59, 4, 2, PR.container);
-  prop(79, 61, 2, 2, PR.pallet); prop(87, 58, 3, 4, PR.container);
-  prop(86, 67, 2, 2, PR.pallet); prop(90, 54, 1, 2, PR.locker);
+  prop(39, 69, 3, 1, PR.bench2); prop(53, 72, 4, 1, PR.desk);
+  prop(73, 53, 4, 2, PR.container); prop(75, 58, 4, 2, PR.container);
+  prop(75, 62, 2, 2, PR.pallet); prop(87, 59, 4, 3, PR.container);
+  prop(86, 65, 2, 2, PR.pallet); prop(90, 54, 1, 2, PR.locker);
 
   /* x and padY mark the charge point outside the blast door, y is the cell interior */
   const DOOR_ROW = 48;
@@ -248,6 +253,7 @@ export const map: SiteMap = (() => {
     [30, 53.5, 210, '#e8e2d0', 0.7], [48, 53.5, 210, '#c8f0d0', 0.6], [66, 53.5, 210, '#c09070', 0.5, 1],
     [13.5, 49.5, 136, '#ffaf69', 0.65], [9, 55.5, 210, '#ffd29b', 0.8], [20, 60.5, 233, '#ffb36f', 0.77, 1],
     [29.5, 61.5, 150, '#e9b77f', 0.72], [39.5, 61.5, 175, '#b8e8e8', 0.8],
+    [38.5, 53.5, 165, '#9ad4d9', 0.6], [57.5, 53.5, 165, '#9ad4d9', 0.6],
     [48, 65.5, 254, '#a1dadf', 0.85], [55.5, 69, 192, '#d3edff', 0.73], [65.5, 67.5, 162, '#bacde1', 0.7],
     [77, 66, 206, '#ffc080', 0.77], [86, 64, 219, '#ffb575', 0.8], [82, 54.5, 220, '#e5e3cf', 0.8],
     [83.5, 49.5, 136, '#ffaf69', 0.65],
@@ -658,8 +664,12 @@ export const map: SiteMap = (() => {
       add(x * T, 48 * T, (x + 5) * T, 48 * T + 10, g => stripes(g, x * T, 48 * T, 5 * T, 10, 0.68));
       chevrons((x + 2.5) * T, 48.65 * T, 2, 31);
     }
+    for (const x of [37, 56]) {
+      add(x * T, 48 * T, (x + 3) * T, 48 * T + 8, g => stripes(g, x * T, 48 * T, 3 * T, 8, 0.58));
+      add(x * T, 59 * T - 8, (x + 3) * T, 59 * T, g => stripes(g, x * T, 59 * T - 8, 3 * T, 8, 0.58));
+    }
     // Painted surrounds and standing water in the pump station
-    for (const [x, y] of [[6, 57], [17, 55]]) {
+    for (const [x, y] of [[7, 57], [17, 55]]) {
       add(x * T - 7, y * T - 7, (x + 4) * T + 7, (y + 4) * T + 9, g => {
         g.strokeStyle = '#d2a16875'; g.lineWidth = 2;
         g.strokeRect(x * T - 6, y * T - 6, 4 * T + 12, 4 * T + 12);
