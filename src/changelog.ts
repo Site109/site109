@@ -7,6 +7,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.11',
+    date: '2026-12-05',
+    title: {
+      en: 'Assaults avoid a held gate',
+      zh: '敌军避开守住的入侵点',
+    },
+    items: {
+      en: [
+        'In Collective Ops, each breach is scored by the player, nearby allies, and sentries that can see it. Hostiles keep pushing a softer gate and leave a held one',
+      ],
+      zh: [
+        '集体作战中，敌军会按玩家、附近友军和能看见入口的哨戒炮给各入侵点打分，成股从较弱的一侧突入，避开已经被守住的入口',
+      ],
+    },
+  },
+  {
     version: '0.4.10',
     date: '2026-12-05',
     title: {

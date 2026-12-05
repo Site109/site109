@@ -9,7 +9,7 @@ import { audio } from './audio';
 import * as core from './core';
 import type { Point } from './core';
 import * as data from './data';
-import type { Difficulty, EnemyType, ItemId, ShopEntry, UpgradeId, Wave, Weapon } from './data';
+import type { Difficulty, EnemyType, EntrySide, ItemId, ShopEntry, UpgradeId, Wave, Weapon } from './data';
 import { fx as effects } from './fx';
 import { haptics } from './haptics';
 import * as translations from './i18n';
@@ -86,6 +86,8 @@ export class Operation {
   private airdropDelay = 0;
   private airdropThreshold = 0;
   private airdropTelegraph = 0;
+  private invasionSide: EntrySide | null = null;
+  private invasionUntil = 0;
   banner?: Banner;
   message?: RadioLine & { until: number };
   interaction: Interaction | null = null;
@@ -317,6 +319,8 @@ export class Operation {
       : false;
     this.airdropDelay = core.rand(5.0, 9.5);
     this.airdropThreshold = Math.max(4, Math.ceil(this.queue.length * 0.5));
+    this.invasionSide = null;
+    this.invasionUntil = 0;
     this.spawnIn = 2.6;
     this.banner = { title: this.wave === data.FINAL_WAVE && !this.endless ? 'wave_final' : 'wave_title',
       subtitle: 'wave_sub_' + (this.wave <= 10 ? this.wave : 'x'), vars: { n: this.wave }, until: this.time + 3.1 };
@@ -556,7 +560,7 @@ export class Operation {
     const activeCap = this.collective ? 68 : 32;
     if (!this.result && this.spawnIn <= 0 && this.queue.length && this.enemies.length < activeCap) {
       const type = this.queue.shift()!;
-      this.threats.spawn(type, core.pick(siteMap.entries[core.pick(this.def.spawns)]), {
+      this.threats.spawn(type, this.pickInvasionPoint(this.def.spawns), {
         elite: !data.ENEMY[type].boss && core.chance(this.def.elite || 0),
       });
       this.spawnIn = this.collective
@@ -571,7 +575,7 @@ export class Operation {
     const reinforceCap = this.collective ? 80 : 38;
     if (!this.result && this.reinforceIn <= 0 && this.reinforceQueue.length && this.enemies.length < reinforceCap) {
       const type = this.reinforceQueue.shift()!;
-      const point = core.pick(siteMap.entries[core.pick(['N', 'W', 'E'] as const)]);
+      const point = this.pickInvasionPoint(['N', 'W', 'E']);
       this.threats.spawn(type, point, {
         elite: !data.ENEMY[type].boss && core.chance((this.def.elite || 0) + 0.12),
       });
@@ -658,6 +662,51 @@ export class Operation {
     if (this.collective && !this.waveAirdropped && this.waveTime < this.airdropDelay) {
       this.airdropArmed = armed;
     }
+  }
+
+  /* Collective assaults score each breach and keep pushing the soft one until it is clearly held. */
+  private entryDefense(side: EntrySide): number {
+    const pts = siteMap.entries[side];
+    const cover = (x: number, y: number, reach: number, weight: number, needSight: boolean) => {
+      let nearest = pts[0];
+      let best = core.dist2(x, y, nearest.x, nearest.y);
+      for (let i = 1; i < pts.length; i++) {
+        const d2 = core.dist2(x, y, pts[i].x, pts[i].y);
+        if (d2 < best) { best = d2; nearest = pts[i]; }
+      }
+      const dist = Math.sqrt(best);
+      if (dist >= reach) return 0;
+      const seen = siteMap.trace(x, y, nearest.x, nearest.y) === 1;
+      if (needSight && !seen) return 0;
+      return (1 - dist / reach) * weight * (seen ? 1.85 : 1);
+    };
+    let defense = 0;
+    const p = this.player;
+    if (p.hp > 0) defense += cover(p.x, p.y, 780, 1.45, false);
+    for (const a of this.allies) if (!a.dead) defense += cover(a.x, a.y, 640, 1, false);
+    for (const d of this.devices) {
+      if (d.type === 'sentry' && d.life > 0) defense += cover(d.x, d.y, 410, 1.7, true);
+    }
+    return defense;
+  }
+
+  private pickInvasionPoint(sides: readonly EntrySide[]): Point {
+    if (!this.collective || sides.length < 2) return core.pick(siteMap.entries[core.pick(sides)]);
+    const scored = sides.map(side => ({ side, defense: this.entryDefense(side) }));
+    let best = scored[0].defense;
+    for (const row of scored) if (row.defense < best) best = row.defense;
+    const held = this.invasionSide && this.invasionUntil > this.time
+      ? scored.find(row => row.side === this.invasionSide)
+      : undefined;
+    // Stay with the current push unless another breach is clearly softer.
+    const side = held && held.defense <= best + 0.7
+      ? held.side
+      : core.pick(scored.filter(row => row.defense <= best + 0.35)).side;
+    if (side !== this.invasionSide || this.invasionUntil <= this.time) {
+      this.invasionSide = side;
+      this.invasionUntil = this.time + 6.5;
+    }
+    return core.pick(siteMap.entries[side]);
   }
 
   private findWeakestDefenseZones(): Point[] {

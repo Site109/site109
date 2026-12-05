@@ -2,6 +2,11 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.11] - 2026-12-05
+
+### Changed
+- In Collective Ops, wave spawns and reinforcements score the north, west, and east breaches from the player, allies, and sentries with a shot. They commit to a softer gate for a few seconds and abandon it once that gate is clearly held.
+
 ## [0.4.10] - 2026-12-05
 
 ### Fixed
