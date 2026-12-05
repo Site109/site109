@@ -13,26 +13,22 @@ const positionAngles = Array.from({ length: 10 }, (_, i) => ({
   y: Math.sin(i * core.TAU / 10),
 }));
 
-const STAGING_ANCHORS: readonly Point[] = [
-  { x: 48 * 32, y: 24 * 32 },
-  { x: 38 * 32, y: 28 * 32 },
-  { x: 58 * 32, y: 28 * 32 },
-  { x: 25 * 32, y: 31 * 32 },
-  { x: 74 * 32, y: 27 * 32 },
-  { x: 48 * 32, y: 34 * 32 },
-];
+const patrol = siteMap.patrol;
 
 function clear(a: Point, b: Point, padding = 0): boolean {
   return siteMap.trace(a.x, a.y, b.x, b.y, padding) === 1;
 }
 
 export class AllySystem {
+  private nextPatrolSeed = 0;
+
   constructor(private readonly run: Operation) {}
 
   spawn(type: AllyUnitType, point: Point, elite = false): Ally {
     const def = data.ALLY[type];
     const mul = elite ? 1.2 : 1;
     const spot = siteMap.collide(point.x, point.y, def.r);
+    const patrolIdx = this.nextPatrolSeed++ % patrol.length;
     const ally: Ally = {
       x: spot.x,
       y: spot.y,
@@ -56,6 +52,7 @@ export class AllySystem {
       ai: {
         nextThink: this.run.time + core.rand(0, 0.14),
         mode: 'rally',
+        patrolIdx,
       },
     };
     this.run.allies.push(ally);
@@ -91,8 +88,7 @@ export class AllySystem {
     const existingTypes = alive.map(a => a.type);
     const additions = data.buildAllyReinforcements(wave, existingTypes);
     if (!additions.length) return 0;
-    const p = this.run.player;
-    const anchor = siteMap.open(siteMap.start.x, siteMap.start.y, 20) ? siteMap.start : p;
+    const anchor = siteMap.open(siteMap.start.x, siteMap.start.y, 20) ? siteMap.start : this.run.player;
     additions.forEach((type, idx) => {
       const spot = this.findDeploySpot(anchor.x, anchor.y, idx, additions.length);
       this.spawn(type, spot, wave >= 4);
@@ -168,8 +164,12 @@ export class AllySystem {
   }
 
   update(dt: number): void {
+    for (const cell of this.run.cells) {
+      if (cell.charge) cell.charge.allyDefusing = false;
+    }
     const alive = this.run.allies.filter(a => !a.dead);
     if (!alive.length) return;
+
     const activeCells = this.run.cells.filter(c => c.charge);
     const dangerAllies = new Map<Ally, Threat | null>();
     const defuseAssignments = new Map<Ally, ContainmentCell>();
@@ -177,7 +177,6 @@ export class AllySystem {
 
     for (const a of alive) dangerAllies.set(a, this.dangerAt(a));
 
-    // Coordinate charge defusal and vanguard escort protection across the squad.
     const taken = new Set<Ally>();
     for (const cell of activeCells) {
       let bestDefuser: Ally | null = null;
@@ -205,7 +204,7 @@ export class AllySystem {
     }
 
     const targets = this.collectTargets();
-    const sharedEnemy = this.findSharedEnemy(alive, targets);
+    const visibleContacts = this.collectVisibleContacts(alive, targets);
 
     for (const a of alive) {
       this.updateOne(
@@ -213,7 +212,7 @@ export class AllySystem {
         dt,
         alive,
         targets,
-        sharedEnemy,
+        visibleContacts,
         dangerAllies.get(a) ?? null,
         defuseAssignments.get(a) ?? null,
         escortAssignments.get(a) ?? null,
@@ -229,23 +228,14 @@ export class AllySystem {
     ];
   }
 
-  private findSharedEnemy(alive: readonly Ally[], targets: readonly (Enemy | Anomaly)[]): Point | null {
-    let best: Point | null = null;
-    let bestWeight = -Infinity;
+  private collectVisibleContacts(alive: readonly Ally[], targets: readonly (Enemy | Anomaly)[]): Point[] {
+    const spots: Point[] = [];
     for (const t of targets) {
-      const visibleByAny = alive.some(a => core.dist2(a.x, a.y, t.x, t.y) < 820 ** 2 && clear(a, t));
-      if (!visibleByAny) continue;
-      let weight = 0;
-      if ('type' in t) {
-        if (t.type === 'sapper') weight += 300;
-        else if (t.type === 'pylon') weight += 220;
-        else if (t.boss) weight += 160;
+      if (alive.some(a => core.dist2(a.x, a.y, t.x, t.y) < 920 ** 2 && clear(a, t))) {
+        spots.push({ x: t.x, y: t.y });
       }
-      const d = core.dist(this.run.player.x, this.run.player.y, t.x, t.y);
-      weight -= d * 0.25;
-      if (weight > bestWeight) { bestWeight = weight; best = { x: t.x, y: t.y }; }
     }
-    return best;
+    return spots;
   }
 
   private dangerAt(a: Ally): Threat | null {
@@ -266,7 +256,7 @@ export class AllySystem {
     dt: number,
     alive: readonly Ally[],
     targets: readonly (Enemy | Anomaly)[],
-    sharedEnemy: Point | null,
+    visibleContacts: readonly Point[],
     danger: Threat | null,
     defuseCell: ContainmentCell | null,
     escortUnit: Ally | null,
@@ -287,7 +277,7 @@ export class AllySystem {
     const now = this.run.time;
     const combat = this.run.phase === 'combat' && !this.run.result;
 
-    // Medics actively treat nearby wounded allies or the operative.
+    // Medics treat wounded squadmates and the player independently.
     if (combat && a.type === 'medic' && a.healCd <= 0) {
       const patient = this.pickPatient(a, alive);
       if (patient && core.dist(a.x, a.y, patient.x, patient.y) <= 275 && clear(a, patient)) {
@@ -319,86 +309,98 @@ export class AllySystem {
     if (bestTarget) {
       a.ai.contact = { x: bestTarget.x, y: bestTarget.y, at: now };
       a.ai.lastContactAt = now;
-    } else if (sharedEnemy) {
-      a.ai.contact = { x: sharedEnemy.x, y: sharedEnemy.y, at: now };
-    } else if (a.ai.contact && now - a.ai.contact.at > 4) {
+    } else if (combat) {
+      const advancePoint = this.pickAdvanceTarget(a, targets, visibleContacts);
+      if (advancePoint) a.ai.contact = { x: advancePoint.x, y: advancePoint.y, at: now };
+      else if (a.ai.contact && now - a.ai.contact.at > 4) a.ai.contact = null;
+    } else {
       a.ai.contact = null;
     }
 
-    if (combat && now >= a.ai.nextThink) {
+    // Immediate reaction to charges and grenade dangers without waiting for nextThink.
+    if (combat && defuseCell?.charge) {
+      a.ai.mode = 'defuse';
+      a.ai.defuseCell = defuseCell;
+      a.ai.goal = { x: defuseCell.charge.x, y: defuseCell.charge.y };
+    } else if (combat && (now >= a.ai.nextThink || danger)) {
       a.ai.nextThink = now + core.rand(0.18, 0.28);
       if (danger) {
         a.ai.mode = 'evade';
-        a.ai.goal = this.planSpot(a, alive, null, 0, danger, 'evade');
-      } else if (defuseCell) {
-        a.ai.mode = 'defuse';
-        a.ai.defuseCell = defuseCell;
-        a.ai.goal = defuseCell.charge ? { x: defuseCell.charge.x, y: defuseCell.charge.y } : { x: defuseCell.x, y: defuseCell.padY };
+        a.ai.goal = this.planSpot(a, alive, null, 0, danger);
       } else if (escortUnit && bestTarget) {
         a.ai.mode = 'escort';
         a.ai.escortUnit = escortUnit;
         const blockAngle = Math.atan2(bestTarget.y - escortUnit.y, bestTarget.x - escortUnit.x);
-        const anchor = { x: escortUnit.x + Math.cos(blockAngle) * 44, y: escortUnit.y + Math.sin(blockAngle) * 44 };
+        const anchor = { x: escortUnit.x + Math.cos(blockAngle) * 48, y: escortUnit.y + Math.sin(blockAngle) * 48 };
         a.ai.goal = siteMap.open(anchor.x, anchor.y, a.r + 1) ? anchor : { x: escortUnit.x, y: escortUnit.y };
-      } else if (a.type === 'medic') {
+      } else if (a.type === 'medic' && !bestTarget) {
         const patient = this.pickPatient(a, alive);
         if (patient && core.dist(a.x, a.y, patient.x, patient.y) > 210) {
           a.ai.mode = 'heal';
           a.ai.healTarget = patient;
-          a.ai.goal = this.planSpot(a, alive, patient, 150, null, 'heal');
-        } else if (bestTarget || a.ai.contact) {
+          a.ai.goal = this.planSpot(a, alive, patient, 150, null);
+        } else if (a.ai.contact) {
           a.ai.mode = 'engage';
-          a.ai.goal = this.planSpot(a, alive, bestTarget ?? a.ai.contact!, def.range * 0.88, null, 'engage');
+          a.ai.goal = a.ai.contact;
         } else {
           a.ai.mode = 'rally';
-          a.ai.goal = this.rallyPoint(a);
+          a.ai.goal = this.patrolPoint(a);
         }
-      } else if (bestTarget || a.ai.contact) {
+      } else if (bestTarget) {
         a.ai.mode = 'engage';
         const preferred = a.type === 'vanguard' ? def.range * 0.65
           : a.type === 'marksman' ? def.range * 0.88
             : def.range * 0.78;
-        a.ai.goal = this.planSpot(a, alive, bestTarget ?? a.ai.contact!, preferred, null, 'engage');
+        a.ai.goal = this.planSpot(a, alive, bestTarget, preferred, null);
+      } else if (a.ai.contact) {
+        // Advance aggressively toward the closest enemy or active firefight on the map.
+        a.ai.mode = 'engage';
+        a.ai.goal = a.ai.contact;
       } else {
         a.ai.mode = 'rally';
-        a.ai.goal = this.rallyPoint(a);
+        a.ai.goal = this.patrolPoint(a);
       }
     } else if (!combat && now >= a.ai.nextThink) {
       a.ai.nextThink = now + 0.35;
       a.ai.mode = 'rally';
-      a.ai.goal = this.rallyPoint(a);
+      a.ai.goal = this.patrolPoint(a);
     }
 
-    // Execute defusal when right next to an active demolition charge.
-    if (combat && defuseCell?.charge && core.dist(a.x, a.y, defuseCell.charge.x, defuseCell.charge.y) <= 42 && clear(a, defuseCell.charge)) {
+    // Active charge defusal when within reach.
+    if (combat && defuseCell?.charge) {
       const charge = defuseCell.charge;
-      a.angle = core.turnTo(a.angle, Math.atan2(charge.y - a.y, charge.x - a.x), dt * 9);
-      charge.progress += dt * 0.82;
-      if (charge.progress >= 1.55) {
-        defuseCell.charge = null;
-        this.run.fx(charge.x, charge.y, { type: 'ring', radius: 64, color: '#7ee0a0', duration: 0.45, bright: true });
-        this.run.notify('alert_ally_defuse', { c: defuseCell.label });
-        audio.play('defuse', charge);
+      const d = core.dist(a.x, a.y, charge.x, charge.y);
+      if (d <= 60 && (d <= 48 || clear(a, charge))) {
+        charge.allyDefusing = true;
+        a.angle = core.turnTo(a.angle, Math.atan2(charge.y - a.y, charge.x - a.x), dt * 9);
+        charge.progress += dt * 0.9;
+        if (charge.progress >= 1.55) {
+          defuseCell.charge = null;
+          this.run.fx(charge.x, charge.y, { type: 'ring', radius: 64, color: '#7ee0a0', duration: 0.45, bright: true });
+          this.run.notify('alert_ally_defuse', { c: defuseCell.label });
+          audio.play('defuse', charge);
+        }
+        return;
       }
-      return;
     }
 
     // Movement steering.
     const goal = a.ai.goal;
-    const waypoint = goal && core.dist2(a.x, a.y, goal.x, goal.y) > 12 ** 2 ? siteMap.waypoint(a, goal.x, goal.y) : null;
+    const stopDist = a.ai.mode === 'defuse' ? 14 : 18;
+    const waypoint = goal && core.dist2(a.x, a.y, goal.x, goal.y) > stopDist ** 2 ? siteMap.waypoint(a, goal.x, goal.y) : null;
     const moveAngle = waypoint ? Math.atan2(waypoint.y - a.y, waypoint.x - a.x) : a.angle;
     const aimAngle = bestTarget ? Math.atan2(bestTarget.y - a.y, bestTarget.x - a.x) : moveAngle;
     const turnRate = def.frontGuard?.turnRate ?? 8.5;
-    a.angle = core.turnTo(a.angle, a.ai.mode === 'evade' ? moveAngle : aimAngle, dt * turnRate);
+    a.angle = core.turnTo(a.angle, a.ai.mode === 'evade' || !bestTarget ? moveAngle : aimAngle, dt * turnRate);
     if (waypoint) {
-      const pace = a.ai.mode === 'defuse' || a.ai.mode === 'evade' ? 1.05 : bestTarget ? 0.86 : 1;
+      const pace = a.ai.mode === 'defuse' || a.ai.mode === 'evade' ? 1.08 : bestTarget ? 0.88 : 1.02;
       this.steer(a, moveAngle, dt, pace, alive, waypoint);
     }
 
-    // Combat firing.
+    // Combat firing (even while advancing to a charge or patrolling).
     if (!combat || !bestTarget || a.cd > 0 || a.ai.mode === 'evade') return;
     const dist = core.dist(a.x, a.y, bestTarget.x, bestTarget.y);
-    if (dist > def.range * 1.12 || Math.abs(core.angDiff(a.angle, aimAngle)) > 0.42) return;
+    if (dist > def.range * 1.15 || Math.abs(core.angDiff(a.angle, aimAngle)) > 0.42) return;
     this.fire(a, bestTarget, dist);
   }
 
@@ -407,6 +409,7 @@ export class AllySystem {
     const fy = Math.sin(angle);
     let dx = fx;
     let dy = fy;
+    const sepWeight = a.ai.mode === 'defuse' ? 0.2 : 0.85;
     for (const o of alive) {
       if (o === a) continue;
       const vx = a.x - o.x;
@@ -414,7 +417,7 @@ export class AllySystem {
       const d = Math.hypot(vx, vy);
       const gap = a.r + o.r + 8;
       if (d > 0.1 && d < gap) {
-        const push = 0.85 * (1 - d / gap);
+        const push = sepWeight * (1 - d / gap);
         dx += vx / d * push;
         dy += vy / d * push;
       }
@@ -431,7 +434,7 @@ export class AllySystem {
     a.step += dt * pace * 0.065;
   }
 
-  private planSpot(a: Ally, alive: readonly Ally[], target: Point | null, preferred: number, danger: Threat | null, mode: Ally['ai']['mode']): Point {
+  private planSpot(a: Ally, alive: readonly Ally[], target: Point | null, preferred: number, danger: Threat | null): Point {
     let best: Point = a;
     let high = -Infinity;
     const p = this.run.player;
@@ -449,17 +452,13 @@ export class AllySystem {
         val += Math.min(d - danger.r - a.r, 60) * 1.4;
         if (!clear({ x, y }, danger)) val += 120;
       }
-      // Keep formation spacing from player & fellow allies.
+      // Slight personal-space check so allies don't overlap bodies without clinging to player.
       const pd = core.dist(x, y, p.x, p.y);
-      if (pd < 42) val -= (42 - pd) * 1.2;
+      if (pd < 34) val -= (34 - pd);
       for (const o of alive) {
         if (o === a) continue;
         const od = core.dist(x, y, o.x, o.y);
         if (od < 46) val -= (46 - od) * 1.5;
-      }
-      if (a.type === 'vanguard' && mode === 'engage' && target) {
-        // Prefer slightly forward screening angle near nearby allies.
-        val += 18;
       }
       if (val > high) { high = val; best = { x, y }; }
     };
@@ -470,18 +469,12 @@ export class AllySystem {
     return best;
   }
 
-  private rallyPoint(a: Ally): Point {
-    const alive = this.run.allies.filter(u => !u.dead);
-    const idx = Math.max(0, alive.indexOf(a));
-    if (this.run.phase === 'armory' || this.run.wave === 0) {
-      const p = this.run.player;
-      const ang = -Math.PI + ((idx % 6) / 5) * Math.PI;
-      const x = p.x + Math.cos(ang) * 76;
-      const y = p.y + Math.sin(ang) * 76;
-      if (siteMap.open(x, y, a.r + 2)) return { x, y };
+  private patrolPoint(a: Ally): Point {
+    const target = patrol[a.ai.patrolIdx % patrol.length];
+    if (core.dist2(a.x, a.y, target.x, target.y) < 52 ** 2 || !siteMap.waypoint(a, target.x, target.y)) {
+      a.ai.patrolIdx = (a.ai.patrolIdx + a.swing + patrol.length) % patrol.length;
     }
-    const anchor = STAGING_ANCHORS[idx % STAGING_ANCHORS.length];
-    return siteMap.open(anchor.x, anchor.y, a.r + 2) ? anchor : { x: this.run.player.x, y: this.run.player.y };
+    return patrol[a.ai.patrolIdx % patrol.length];
   }
 
   private pickCombatTarget(a: Ally, targets: readonly (Enemy | Anomaly)[]): Enemy | Anomaly | null {
@@ -504,18 +497,34 @@ export class AllySystem {
     return best;
   }
 
+  private pickAdvanceTarget(a: Ally, targets: readonly (Enemy | Anomaly)[], visibleContacts: readonly Point[]): Point | null {
+    let best: Point | null = null;
+    let bestDist = Infinity;
+    // Prefer closest live hostile so every ally seeks and pushes into active threats autonomously.
+    for (const t of targets) {
+      const d = core.dist(a.x, a.y, t.x, t.y) - ('type' in t && t.type === 'sapper' ? 180 : 0);
+      if (d < bestDist) { bestDist = d; best = { x: t.x, y: t.y }; }
+    }
+    if (best) return best;
+    for (const pt of visibleContacts) {
+      const d = core.dist(a.x, a.y, pt.x, pt.y);
+      if (d < bestDist) { bestDist = d; best = pt; }
+    }
+    return best;
+  }
+
   private pickPatient(medic: Ally, alive: readonly Ally[]): Ally | Player | null {
     let worst: Ally | Player | null = null;
     let lowestRatio = 0.88;
     const p = this.run.player;
-    if (p.hp > 0) {
+    if (p.hp > 0 && core.dist(medic.x, medic.y, p.x, p.y) <= 460) {
       const ratio = p.hp / this.run.healthLimit;
       if (ratio < lowestRatio) { lowestRatio = ratio; worst = p; }
     }
     for (const a of alive) {
       if (a === medic && a.hp / a.max > 0.65) continue;
       const d = core.dist(medic.x, medic.y, a.x, a.y);
-      if (d > 480) continue;
+      if (d > 520) continue;
       const ratio = a.hp / a.max;
       if (ratio < lowestRatio) { lowestRatio = ratio; worst = a; }
     }
@@ -580,7 +589,6 @@ export class AllySystem {
       a.cd = 0.34;
       return;
     }
-    // rifleman 3-round burst
     a.burst = (a.burst || 0) + 1;
     this.shotBullet(a, aim, 1560, 18 * dmgScale, 0.055, '#ffd780', 21, 1.0);
     audio.play('rifle', { x: a.x, y: a.y, vol: 0.28 });

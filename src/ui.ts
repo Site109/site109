@@ -464,6 +464,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('result-endless', current.endless ? t('end_endless_d', { n: current.wave }) : '');
     $('new-record').hidden = !newBest;
     $('continue').hidden = current.result !== 'win' || current.endless;
+    $('report-leaderboard').hidden = !account.online || current.collective;
     stats('result-stats', [
       ['end_score', core.fmt(current.score)], ['end_wave', current.wave], ['end_kills', current.kills],
       ['end_acc', current.accuracy + '%'], ['end_cells', current.intact + ' / 3'], ['end_time', core.fmtTime(current.time)],
@@ -857,8 +858,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
           if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
           saveCheckpointLocal(null);
           const key = selectRecord(run.endless, run.collective, run.diff.id);
+          const isCollective = run.collective;
           const rankEl = $('report-rank');
-          rankEl.hidden = true;
+          rankEl.hidden = !isCollective;
+          if (isCollective) text('report-rank', t('report_unranked_collective'));
           if (account.online && account.username !== null) {
             const myNonce = runNonce;
             const finishPayload = {
@@ -917,7 +920,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
               record[key] = Math.floor(run.score);
               core.store.set('records', record);
             }
-            if (account.online) {
+            if (account.online && !isCollective) {
               rankEl.hidden = false;
               text('report-rank', t('report_guest_rank'));
             }

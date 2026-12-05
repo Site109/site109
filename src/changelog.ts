@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.1',
+    date: '2026-12-05',
+    title: {
+      en: 'Collective Ops Fixes and Unranked Isolation',
+      zh: '集体作战 AI 修复与排行榜隔离',
+    },
+    items: {
+      en: [
+        'Excluded Collective Operations runs from global leaderboard brackets and submissions',
+        'Fixed allied defusal progress being reset when the player was away from the door',
+        'Separated ally kills from player score credits and combos and made allies patrol and push hostiles autonomously',
+      ],
+      zh: [
+        '集体作战暂不计入全球排行榜 并在结算页与榜单页做隔离提示',
+        '修复玩家不在收容门旁时友军拆弹进度被每帧清零导致无法完成拆弹的问题',
+        '友军击杀的敌军不再计入玩家分数 金币与连击 并优化友军按全图巡逻线自主索敌交火 不再跟随玩家',
+      ],
+    },
+  },
+  {
     version: '0.4.0',
     date: '2026-12-05',
     title: {

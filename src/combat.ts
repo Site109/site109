@@ -126,20 +126,20 @@ export class CombatSystem {
     e.dead = true;
     const def = data.ENEMY[e.type];
     if (def && e.type !== 'pylon') {
-      this.run.combo++;
-      this.run.comboT = 3.2;
-      this.run.best = Math.max(this.run.best, this.run.combo);
-      const reward = Math.round(def.reward * this.run.diff.reward * (e.elite ? 1.4 : 1));
-      const pts = Math.round(def.score * this.run.diff.score * (e.elite ? 1.4 : 1) * this.run.mult);
-      this.run.addKillGain(pts, reward);
-      this.run.fx(e.x, e.y - e.r - 20, { type: 'text', vy: -26, vx: 0, text: '+' + pts, color: this.run.mult > 1 ? '#ffb547' : '#c9d1d8', duration: 0.9 });
-      if (!e.boss && core.chance(0.26)) this.run.drops.push({ x: e.x, y: e.y, kind: core.pick(['ammo', 'ammo', 'plate', 'med']), life: 20 });
       if (!byAlly) {
+        this.run.combo++;
+        this.run.comboT = 3.2;
+        this.run.best = Math.max(this.run.best, this.run.combo);
+        const reward = Math.round(def.reward * this.run.diff.reward * (e.elite ? 1.4 : 1));
+        const pts = Math.round(def.score * this.run.diff.score * (e.elite ? 1.4 : 1) * this.run.mult);
+        this.run.addKillGain(pts, reward);
+        this.run.fx(e.x, e.y - e.r - 20, { type: 'text', vy: -26, vx: 0, text: '+' + pts, color: this.run.mult > 1 ? '#ffb547' : '#c9d1d8', duration: 0.9 });
         this.run.killMarker = this.run.time + 0.2;
         this.run.hitMarker = this.run.time + 0.2;
         this.run.hitMarkerKind = 'kill';
         audio.play('hitmarker', { ui: true, p: 3 });
       }
+      if (!e.boss && core.chance(byAlly ? 0.14 : 0.26)) this.run.drops.push({ x: e.x, y: e.y, kind: core.pick(['ammo', 'ammo', 'plate', 'med']), life: 20 });
     }
     if (e.type === 'drone' || e.type === 'pylon') {
       effects.explosion(e.x, e.y, e.type === 'pylon' ? 40 : 30);

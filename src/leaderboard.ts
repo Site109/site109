@@ -1,4 +1,4 @@
-import { DIFFICULTY_KEYS, GAME_MODES } from './account-contract';
+import { DIFFICULTY_KEYS, isRankedMode, LEADERBOARD_MODES } from './account-contract';
 import type {
   DifficultyKey,
   GameMode,
@@ -67,7 +67,7 @@ export function mountLeaderboard(
   }
 
   function render(): void {
-    renderTabs(modeTabs, GAME_MODES, activeMode, m => t('lb_' + m), m => {
+    renderTabs(modeTabs, LEADERBOARD_MODES, activeMode, m => t('lb_' + m), m => {
       if (activeMode !== m) { activeMode = m; void load(); }
     });
     renderTabs(diffTabs, DIFFICULTY_KEYS, activeDiff, d => t('diff_' + d), d => {
@@ -175,7 +175,7 @@ export function mountLeaderboard(
 
   return {
     setFilter(mode: GameMode, difficulty: DifficultyKey) {
-      activeMode = mode;
+      activeMode = isRankedMode(mode) ? mode : (mode === 'collective_endless' ? 'endless' : 'operation');
       activeDiff = difficulty;
     },
     load() { void load(); },

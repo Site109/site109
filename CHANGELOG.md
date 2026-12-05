@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.1] - 2026-12-05
+
+### Fixed
+- Excluded `collective` and `collective_endless` from global leaderboard brackets (`LEADERBOARD_MODES`) and backend `leaderboard_entries` writes.
+- Fixed `updateInteract` wiping allied charge defusal progress when the player was not standing next to the containment door (`charge.allyDefusing` guard + relaxed `60 px` defuse reach).
+- Prevented ally kills from adding player `score`, `credits`, `kills`, or `combo`.
+- Reworked `AllySystem` so allies patrol `siteMap.patrol` across all sectors and push toward active enemies autonomously rather than trailing the player.
+
 ## [0.4.0] - 2026-12-05
 
 ### Added

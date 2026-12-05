@@ -9,6 +9,7 @@ export type DifficultyKey = 'safe' | 'euclid' | 'keter';
 export type RunOutcome = 'win' | 'kia' | 'lost';
 
 export const GAME_MODES: readonly GameMode[] = ['operation', 'endless', 'collective', 'collective_endless'];
+export const LEADERBOARD_MODES: readonly GameMode[] = ['operation', 'endless'];
 export const DIFFICULTY_KEYS: readonly DifficultyKey[] = ['safe', 'euclid', 'keter'];
 export const RECORD_KEYS: readonly string[] = [
   'operation_safe', 'operation_euclid', 'operation_keter',
@@ -23,6 +24,10 @@ export function isCollectiveMode(mode: GameMode): boolean {
 
 export function isEndlessMode(mode: GameMode): boolean {
   return mode === 'endless' || mode === 'collective_endless';
+}
+
+export function isRankedMode(mode: GameMode): boolean {
+  return mode === 'operation' || mode === 'endless';
 }
 
 export function toGameMode(endless: boolean, collective: boolean): GameMode {
@@ -479,7 +484,7 @@ export function sanitizeCheckpoint(raw: unknown): RunCheckpoint | null {
 
 export function sanitizeLeaderboardSubmission(raw: unknown): LeaderboardSubmission | null {
   const input = asRecord(raw);
-  if (!input || !isGameMode(input.mode) || !isDifficultyKey(input.difficulty) || !isRunOutcome(input.outcome)) return null;
+  if (!input || !isGameMode(input.mode) || !isRankedMode(input.mode) || !isDifficultyKey(input.difficulty) || !isRunOutcome(input.outcome)) return null;
   const maxWave = input.mode === 'operation' || input.mode === 'collective' ? 10 : 9999;
   const wave = asInt(input.wave, 1, maxWave);
   const score = asInt(input.score, 0, 100_000_000);

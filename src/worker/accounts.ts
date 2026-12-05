@@ -3,6 +3,7 @@ import {
   isDifficultyKey,
   isEndlessMode,
   isGameMode,
+  isRankedMode,
   isRunOutcome,
   normalizedUsername,
   sanitizeCheckpoint,
@@ -440,7 +441,7 @@ async function getLeaderboard(request: Request, db: D1Database): Promise<Respons
   const url = new URL(request.url);
   const modeParam = url.searchParams.get('mode') ?? 'operation';
   const diffParam = url.searchParams.get('difficulty') ?? 'euclid';
-  if (!isGameMode(modeParam) || !isDifficultyKey(diffParam)) return failure('invalid_request', 400);
+  if (!isGameMode(modeParam) || !isRankedMode(modeParam) || !isDifficultyKey(diffParam)) return failure('invalid_request', 400);
 
   const user = await sessionUser(request, db);
   const [rowsResult, totalResult, selfRow] = await Promise.all([
@@ -933,7 +934,7 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
   ];
 
   let leaderboard: Extract<LeaderboardSubmitResponse, { entry: LeaderboardEntry }> | null = null;
-  if (score > 0) {
+  if (score > 0 && isRankedMode(session.mode)) {
     const upsert = await db.prepare(`
       INSERT INTO leaderboard_entries (user_id, mode, difficulty, score, wave, kills, accuracy, intact, duration_sec, outcome, achieved_at)
       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)

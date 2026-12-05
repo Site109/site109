@@ -11,6 +11,7 @@ export type AllyMode = 'defuse' | 'escort' | 'heal' | 'engage' | 'rally' | 'evad
 export interface AllyMind {
   nextThink: number;
   mode: AllyMode;
+  patrolIdx: number;
   goal?: Point | null;
   lastContactAt?: number;
   contact?: Contact | null;
@@ -52,7 +53,7 @@ export interface Player extends CollisionBody {
   step: number; flash: number; hit: number; vx?: number; vy?: number; hurtAngle?: number; warned?: boolean;
   crossKick?: number; dryFire?: number;
 }
-export interface Charge extends Point { fuse: number; max: number; progress: number; nextBeep: number }
+export interface Charge extends Point { fuse: number; max: number; progress: number; nextBeep: number; allyDefusing?: boolean }
 export interface ContainmentCell extends MapCell { hp: number; charge: Charge | null }
 export interface Locker extends Point { cd: number }
 export interface Anomaly extends CollisionBody {

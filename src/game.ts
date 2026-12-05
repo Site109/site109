@@ -485,8 +485,10 @@ export class Operation {
       if (this.beatT <= 0) { this.beatT = 0.95; audio.play('heartbeat', { ui: true, vol: 0.8 }); }
     }
     if (p.hp > 0) this.updatePlayer(dt, input);
-    if (!this.result) this.updateInteract(dt, input);
-    if (this.phase !== 'combat') return;
+    if (this.phase !== 'combat') {
+      if (!this.result) this.updateInteract(dt, input);
+      return;
+    }
 
     this.spawnIn -= dt;
     const activeCap = this.collective ? 68 : 32;
@@ -518,6 +520,7 @@ export class Operation {
     }
     this.tactics.updateEnemyIntelligence();
     if (this.collective) this.alliesSystem.update(dt);
+    if (!this.result) this.updateInteract(dt, input);
     for (const e of this.enemies) if (!e.dead) this.threats.updateEnemy(e, dt);
     for (const a of this.anomalies) this.threats.updateAnomaly(a, dt);
     this.combat.updateProjectiles(dt);
@@ -663,7 +666,8 @@ export class Operation {
       const charge = c.charge;
       if (!charge) continue;
       if (near(charge, 68)) {
-        charge.progress = input.interact ? charge.progress + dt : Math.max(0, charge.progress - dt * 0.5);
+        if (input.interact) charge.progress += dt;
+        else if (!charge.allyDefusing) charge.progress = Math.max(0, charge.progress - dt * 0.5);
         this.interaction = { key: 'w_defuse', progress: charge.progress / 1.55 };
         if (charge.progress >= 1.55) {
           c.charge = null;
@@ -673,7 +677,9 @@ export class Operation {
           audio.play('defuse', charge);
           continue;
         }
-      } else charge.progress = 0;
+      } else if (!charge.allyDefusing) {
+        charge.progress = 0;
+      }
       charge.fuse -= dt;
       if (charge.fuse <= 0) {
         c.charge = null;
