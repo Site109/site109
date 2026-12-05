@@ -8,7 +8,7 @@ import type { Operation } from './game';
 import { map as siteMap } from './map';
 import type { Anomaly, Enemy, Player, ProjectileOptions } from './simulation';
 
-const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 270, breacher: 145, sapper: 220, marksman: 470, shield: 200, adept: 330, exo: 355, archon: 300 };
+const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 480, breacher: 290, sapper: 410, marksman: 880, shield: 380, adept: 600, exo: 660, archon: 580 };
 
 export class ThreatSystem {
   constructor(private readonly run: Operation) {}
@@ -164,7 +164,7 @@ export class ThreatSystem {
 
     switch (e.type) {
       case 'breacher':
-        this.volley(e, this.run.tactics.enemyAim(e, p, 600, distance), 6, 0.56, 600, 8, 'eshotgun', { life: 0.62 });
+        this.volley(e, this.run.tactics.enemyAim(e, p, 600, distance), 6, 0.56, 600, 8, 'eshotgun', { life: 0.85 });
         e.cd = 1.38 * this.run.diff.fireRecovery;
         break;
       case 'marksman':
@@ -174,7 +174,7 @@ export class ThreatSystem {
         break;
       case 'adept':
         if (distance < 155 && this.blink(e, p, 160)) { e.cd = 0.7; break; }
-        this.volley(e, direct, 1, 0.12, 223, 25, 'orb', { life: 3, homing: 1.35, color: '#8ae6ff' });
+        this.volley(e, direct, 1, 0.12, 223, 25, 'orb', { life: 4.3, homing: 1.35, color: '#8ae6ff' });
         e.cd = 1.7;
         break;
       case 'archon':
@@ -193,14 +193,14 @@ export class ThreatSystem {
           e.cd = 1.4;
         } else {
           this.volley(e, direct, e.warded ? 3 : 5, e.warded ? 0.7 : 1.1, 275, 24, 'orb',
-            { life: 3.15, homing: 0.82, color: '#8ae6ff' });
+            { life: 3.6, homing: 0.82, color: '#8ae6ff' });
           e.cd = e.warded ? 1.44 : 1.03;
         }
         break;
       case 'exo':
         e.burst = (e.burst || 0) + 1;
         if (e.burst >= 9) {
-          this.volley(e, direct, 3, 0.52, 435, 38, 'missile', { life: 1.75, homing: 0.8, blast: 64, color: '#ffc17d' });
+          this.volley(e, direct, 3, 0.52, 435, 38, 'missile', { life: 2.5, homing: 0.8, blast: 64, color: '#ffc17d' });
           e.burst = 0;
           e.cd = 1.12;
         } else {

@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.3.3] - 2026-12-05
+
+### Changed
+- Greatly increased `enemyRanges` across all Coalition infantry and bosses (`trooper: 480`, `breacher: 290`, `sapper: 410`, `marksman: 880`, `shield: 380`, `adept: 600`, `exo: 660`, `archon: 580`).
+- Expanded `enemySight` (to `1350`) and gunshot detection radii (to `980`/`480`) along with hostile projectile lifetimes (`breacher`, `adept`, `archon`, `exo` missiles) so long-range fire remains effective.
+
 ## [0.3.2] - 2026-12-05
 
 ### Fixed

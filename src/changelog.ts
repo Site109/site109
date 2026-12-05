@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.3.3',
+    date: '2026-12-05',
+    title: {
+      en: 'Extended Hostile Engagement Range',
+      zh: '敌军作战射程大幅提升',
+    },
+    items: {
+      en: [
+        'Greatly extended attack ranges across all Coalition units and bosses including marksmen at 880 px',
+        'Expanded hostile sight and gunfire detection radius along with projectile lifetimes to match long-range fire',
+      ],
+      zh: [
+        '大幅提升联盟全兵种与首领单位的交战射程 狙击手基础射程提升至 880 像素',
+        '同步扩大敌军视野与枪声警戒半径 并延长各弹种飞行寿命以匹配远距火力投送',
+      ],
+    },
+  },
+  {
     version: '0.3.2',
     date: '2026-12-05',
     title: {

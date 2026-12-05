@@ -240,7 +240,7 @@ export class EnemyTactics {
         other.ai.report.at > (ai.contact?.at ?? -Infinity)) ai.contact = other.ai.report;
       const shot = this.run.enemyNoise;
       if (p.hp > 0 && shot && now - shot.at < 1 && shot.at > (ai.contact?.at ?? -Infinity) &&
-        core.dist2(e.x, e.y, shot.x, shot.y) < (clear(e, shot) ? 660 : 370) ** 2) ai.contact = shot;
+        core.dist2(e.x, e.y, shot.x, shot.y) < (clear(e, shot) ? 980 : 480) ** 2) ai.contact = shot;
     }
     ai.visible = visible;
     const danger = !e.boss && e.type !== 'drone' ? dangerAt(this.run, e) : null;
@@ -344,6 +344,6 @@ export class EnemyTactics {
   }
 
   enemySight(e: Enemy, p: Player, distance: number): boolean {
-    return p.hp > 0 && distance <= 730 && !M.solidAt(e.x, e.y) && clear(e, p);
+    return p.hp > 0 && distance <= 1350 && !M.solidAt(e.x, e.y) && clear(e, p);
   }
 }
