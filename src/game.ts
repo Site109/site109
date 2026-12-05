@@ -115,67 +115,13 @@ export class Operation {
     this.diff = data.DIFFS[difficulty] || data.DIFFS[1];
     this.lockers = siteMap.lockers.map(locker => ({ ...locker, cd: 0 }));
     if (saved) {
-      this.runId = saved.runId;
-      this.endless = saved.endless;
-      this.collective = Boolean(saved.collective);
-      this.wave = saved.wave;
-      this.score = saved.score;
-      this.credits = saved.credits;
-      this.time = saved.time;
-      this.kills = saved.kills;
-      this.shots = saved.shots;
-      this.hits = saved.hits;
-      this.best = saved.best;
-      this.bonus = saved.bonus;
-      this.restored = saved.restored;
-      this.waveKills = saved.waveKills;
-      this.waveShots = saved.waveShots;
-      this.waveHits = saved.waveHits;
+      this.applySavedScalars(saved);
       this.up = { ...saved.up };
       this.inventory = { ...saved.inventory };
       this.guard = new RunGuard(this.score, this.credits, this.kills, this.up);
       this.cells = siteMap.cells.map((cell, i) => ({ ...cell, hp: saved.cells[i] ?? 100, charge: null }));
-      for (const c of this.cells) {
-        if (c.hp > 0) continue;
-        siteMap.setDoor(c.index, false);
-        const a = saved.anomalies.find(entry => entry.cell === c.index);
-        this.anomalies.push(a ? {
-          kind: c.anomaly, cell: c, x: a.x, y: a.y, r: 15, angle: a.angle,
-          health: a.health, dormant: a.dormant, cd: a.cd, step: 0, hop: 0,
-        } : {
-          kind: c.anomaly, cell: c, x: c.x, y: c.y, r: 15, angle: -Math.PI / 2,
-          health: 560, dormant: 0, cd: 1.2, step: 0, hop: 0,
-        });
-      }
-      this.devices = saved.devices.map(d => ({
-        type: 'sentry', x: d.x, y: d.y, angle: d.angle, life: d.life, duration: d.duration, cd: 0,
-      }));
-      this.def = data.buildWave(this.wave, this.endless, this.collective);
-      this.player = {
-        x: saved.player.x, y: saved.player.y, r: 13, angle: saved.player.angle, aim: saved.player.angle,
-        hp: core.clamp(saved.player.hp, 1, this.healthLimit),
-        armor: core.clamp(saved.player.armor, 0, this.armorLimit),
-        weapon: saved.player.weapon, kick: 0, bloom: 0,
-        arms: data.WEAPONS.map((w, i) => {
-          const sa = saved.player.arms[i];
-          const limit = this.reserveLimit(i);
-          return {
-            owned: sa?.owned ?? (i < 2),
-            mag: sa ? core.clamp(sa.mag, 0, w.mag) : w.mag,
-            reserve: !Number.isFinite(w.reserve) ? Infinity : sa ? core.clamp(sa.reserve < 0 ? limit : sa.reserve, 0, limit) : w.reserve,
-            cd: 0,
-            reload: 0,
-          };
-        }),
-        dash: 0, dashTime: 0, dashAngle: 0, invulnerable: 0, cola: saved.player.cola,
-        step: 0, flash: 0, hit: 0, warned: saved.player.warned,
-      };
-      if (this.collective) {
-        this.alliesSystem.deployInitialSquad();
-        const extraWaves = Math.min(3, Math.floor(this.wave / 2));
-        for (let w = 0; w < extraWaves; w++) this.alliesSystem.reinforceAfterWave(w + 1);
-      }
-      this.phase = 'armory';
+      this.player = this.buildSavedPlayer(saved);
+      this.restoreSavedWorld(saved);
       return;
     }
     this.cells = siteMap.cells.map(cell => ({ ...cell, hp: 100, charge: null }));
@@ -189,6 +135,72 @@ export class Operation {
     };
     if (this.collective) this.alliesSystem.deployInitialSquad();
     this.nextWave(initialReinforceArmed, initialAirdropArmed);
+  }
+
+  private applySavedScalars(saved: RunCheckpoint) {
+    this.runId = saved.runId;
+    this.endless = saved.endless;
+    this.collective = Boolean(saved.collective);
+    this.wave = saved.wave;
+    this.score = saved.score;
+    this.credits = saved.credits;
+    this.time = saved.time;
+    this.kills = saved.kills;
+    this.shots = saved.shots;
+    this.hits = saved.hits;
+    this.best = saved.best;
+    this.bonus = saved.bonus;
+    this.restored = saved.restored;
+    this.waveKills = saved.waveKills;
+    this.waveShots = saved.waveShots;
+    this.waveHits = saved.waveHits;
+    this.def = data.buildWave(this.wave, this.endless, this.collective);
+  }
+
+  private buildSavedPlayer(saved: RunCheckpoint): Player {
+    return {
+      x: saved.player.x, y: saved.player.y, r: 13, angle: saved.player.angle, aim: saved.player.angle,
+      hp: core.clamp(saved.player.hp, 1, this.healthLimit),
+      armor: core.clamp(saved.player.armor, 0, this.armorLimit),
+      weapon: saved.player.weapon, kick: 0, bloom: 0,
+      arms: data.WEAPONS.map((w, i) => {
+        const sa = saved.player.arms[i];
+        const limit = this.reserveLimit(i);
+        return {
+          owned: sa?.owned ?? (i < 2),
+          mag: sa ? core.clamp(sa.mag, 0, w.mag) : w.mag,
+          reserve: !Number.isFinite(w.reserve) ? Infinity : sa ? core.clamp(sa.reserve < 0 ? limit : sa.reserve, 0, limit) : w.reserve,
+          cd: 0,
+          reload: 0,
+        };
+      }),
+      dash: 0, dashTime: 0, dashAngle: 0, invulnerable: 0, cola: saved.player.cola,
+      step: 0, flash: 0, hit: 0, warned: saved.player.warned,
+    };
+  }
+
+  private restoreSavedWorld(saved: RunCheckpoint) {
+    for (const c of this.cells) {
+      if (c.hp > 0) continue;
+      siteMap.setDoor(c.index, false);
+      const a = saved.anomalies.find(entry => entry.cell === c.index);
+      this.anomalies.push(a ? {
+        kind: c.anomaly, cell: c, x: a.x, y: a.y, r: 15, angle: a.angle,
+        health: a.health, dormant: a.dormant, cd: a.cd, step: 0, hop: 0,
+      } : {
+        kind: c.anomaly, cell: c, x: c.x, y: c.y, r: 15, angle: -Math.PI / 2,
+        health: 560, dormant: 0, cd: 1.2, step: 0, hop: 0,
+      });
+    }
+    this.devices = saved.devices.map(d => ({
+      type: 'sentry', x: d.x, y: d.y, angle: d.angle, life: d.life, duration: d.duration, cd: 0,
+    }));
+    if (this.collective) {
+      this.alliesSystem.deployInitialSquad();
+      const extraWaves = Math.min(3, Math.floor(this.wave / 2));
+      for (let w = 0; w < extraWaves; w++) this.alliesSystem.reinforceAfterWave(w + 1);
+    }
+    this.phase = 'armory';
   }
 
   toCheckpoint(): RunCheckpoint {
@@ -471,6 +483,32 @@ export class Operation {
     }
     this.time += dt;
     this.waveTime += dt;
+    this.stepEffectsAndAudio(dt);
+    const p = this.player;
+    if (p.hp > 0) this.updatePlayer(dt, input);
+    if (this.collective && p.hp > 0) {
+      if (input.orderNext) this.cycleSquadOrder();
+      if (input.orderRally) this.placeRallyBeacon(input.aimX, input.aimY);
+    }
+    if (this.phase !== 'combat') {
+      if (!this.result) this.updateInteract(dt, input);
+      return;
+    }
+
+    this.stepWaveSpawners(dt);
+    this.tactics.updateEnemyIntelligence();
+    if (this.collective) this.alliesSystem.update(dt);
+    if (!this.result) this.updateInteract(dt, input);
+    for (const e of this.enemies) if (!e.dead) this.threats.updateEnemy(e, dt);
+    for (const a of this.anomalies) this.threats.updateAnomaly(a, dt);
+    this.combat.updateProjectiles(dt);
+    this.combat.updateDevices(dt);
+    this.combat.updateDrops(dt);
+    this.enemies = this.enemies.filter(e => !e.dead);
+    this.checkWaveClear(dt);
+  }
+
+  private stepEffectsAndAudio(dt: number) {
     const p = this.player;
     const settle = Math.exp(-19 * dt);
     this.kickX *= settle;
@@ -511,16 +549,9 @@ export class Operation {
       this.beatT = (this.beatT || 0) - dt;
       if (this.beatT <= 0) { this.beatT = 0.95; audio.play('heartbeat', { ui: true, vol: 0.8 }); }
     }
-    if (p.hp > 0) this.updatePlayer(dt, input);
-    if (this.collective && p.hp > 0) {
-      if (input.orderNext) this.cycleSquadOrder();
-      if (input.orderRally) this.placeRallyBeacon(input.aimX, input.aimY);
-    }
-    if (this.phase !== 'combat') {
-      if (!this.result) this.updateInteract(dt, input);
-      return;
-    }
+  }
 
+  private stepWaveSpawners(dt: number) {
     this.spawnIn -= dt;
     const activeCap = this.collective ? 68 : 32;
     if (!this.result && this.spawnIn <= 0 && this.queue.length && this.enemies.length < activeCap) {
@@ -576,15 +607,9 @@ export class Operation {
         this.airdropIn = 0.095;
       }
     }
-    this.tactics.updateEnemyIntelligence();
-    if (this.collective) this.alliesSystem.update(dt);
-    if (!this.result) this.updateInteract(dt, input);
-    for (const e of this.enemies) if (!e.dead) this.threats.updateEnemy(e, dt);
-    for (const a of this.anomalies) this.threats.updateAnomaly(a, dt);
-    this.combat.updateProjectiles(dt);
-    this.combat.updateDevices(dt);
-    this.combat.updateDrops(dt);
-    this.enemies = this.enemies.filter(e => !e.dead);
+  }
+
+  private checkWaveClear(dt: number) {
     if (!this.result && !this.hostiles && !this.cells.some(c => c.charge)) {
       if (!this.clearIn) {
         this.clearIn = 1.9;
@@ -703,7 +728,12 @@ export class Operation {
 
   updatePlayer(dt: number, input: InputSnapshot) {
     const p = this.player;
-    const x = p.x, y = p.y;
+    this.stepPlayerTimers(p, dt, input);
+    this.stepPlayerMovement(p, dt, input);
+    this.stepPlayerCombat(p, input);
+  }
+
+  private stepPlayerTimers(p: Player, dt: number, input: InputSnapshot) {
     p.aim = Math.atan2(input.aimY - p.y, input.aimX - p.x);
     if (input.padAim) p.aim = this.combat.assist(p.aim);
     // The body faces the aim while shooting or throwing and for a beat after, otherwise it turns toward the walk
@@ -737,11 +767,14 @@ export class Operation {
       const equipped = p.arms.flatMap((arm, i) => arm.owned ? [i] : []);
       this.equip(equipped[(equipped.indexOf(p.weapon) + input.weaponDelta + equipped.length) % equipped.length]);
     }
-    const move = Math.hypot(input.mx, input.my), norm = Math.max(1, move);
-    const w = data.WEAPONS[p.weapon], arm = p.arms[p.weapon];
-    // Presses shortly before an action is ready still count.
     this.dashBuffer = input.dash ? 0.15 : Math.max(0, this.dashBuffer - dt);
     this.fireBuffer = input.firePressed ? 0.14 : Math.max(0, this.fireBuffer - dt);
+  }
+
+  private stepPlayerMovement(p: Player, dt: number, input: InputSnapshot) {
+    const x = p.x, y = p.y;
+    const move = Math.hypot(input.mx, input.my), norm = Math.max(1, move);
+    const w = data.WEAPONS[p.weapon];
     if (this.dashBuffer && !p.dash) {
       this.dashBuffer = 0;
       haptics.pulse(0, 0.3, 80);
@@ -772,6 +805,10 @@ export class Operation {
     p.vy = dt > 0 ? (p.y - y) / dt : 0;
     p.step += Math.min(1, Math.hypot(this.walkX, this.walkY) / speed) * dt * 12;
     if (move > 0.2) p.bloom = Math.min(0.09, p.bloom + dt * 0.05);
+  }
+
+  private stepPlayerCombat(p: Player, input: InputSnapshot) {
+    const w = data.WEAPONS[p.weapon], arm = p.arms[p.weapon];
     if (input.reload) this.reload(w, arm);
     if ((input.fire || this.fireBuffer) && !arm.cd && !arm.reload && !p.dashTime) {
       this.fireBuffer = 0;

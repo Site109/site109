@@ -7,7 +7,7 @@ import { fx as effects } from './fx';
 import type { Operation } from './game';
 import { map as siteMap } from './map';
 import type { Ally, Anomaly, Enemy, Player, ProjectileOptions } from './simulation';
-import { steerBody } from './tactics-shared';
+import { steerBody, strikeFriendly } from './tactics-shared';
 
 const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 480, breacher: 290, sapper: 410, marksman: 880, shield: 380, adept: 600, exo: 660, archon: 580 };
 
@@ -384,13 +384,8 @@ export class ThreatSystem {
         audio.play('servo', e);
         this.run.shake = Math.max(this.run.shake, 0.7);
         if (distance < 165 && siteMap.trace(e.x, e.y, p.x, p.y) === 1) {
-          if (p === this.run.player) {
-            this.run.damage(32, e.x, e.y);
-            siteMap.move(p, Math.cos(angle) * 60, Math.sin(angle) * 60);
-          } else if ('maxArmor' in p) {
-            this.run.alliesSystem.strikeAlly(p, 40, e.x, e.y, true);
-            siteMap.move(p, Math.cos(angle) * 60, Math.sin(angle) * 60);
-          }
+          strikeFriendly(this.run, p, p === this.run.player ? 32 : 40, e.x, e.y, true);
+          siteMap.move(p, Math.cos(angle) * 60, Math.sin(angle) * 60);
         }
         e.special = 2.2;
       }

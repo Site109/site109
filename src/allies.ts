@@ -244,16 +244,7 @@ export class AllySystem {
     return grenadeDangerAt(this.run.grenadeThreats, a);
   }
 
-  private updateOne(
-    a: Ally,
-    dt: number,
-    alive: readonly Ally[],
-    targets: readonly (Enemy | Anomaly)[],
-    visibleContacts: readonly Point[],
-    danger: Threat | null,
-    defuseCell: ContainmentCell | null,
-    escortUnit: Ally | null,
-  ): void {
+  private stepAllyTimers(a: Ally, dt: number): void {
     a.hit = Math.max(0, a.hit - dt);
     a.kick = Math.max(0, (a.kick || 0) - dt * 9);
     a.flash = Math.max(0, (a.flash || 0) - dt);
@@ -265,12 +256,128 @@ export class AllySystem {
       a.flinchX = (a.flinchX || 0) * decay;
       a.flinchY = (a.flinchY || 0) * decay;
     }
+  }
+
+  private stepMarksmanLock(a: Ally, dt: number): boolean {
+    if (a.lock <= 0) return false;
+    const t = a.lockTarget;
+    const valid = t && !('dead' in t && t.dead) && !('dormant' in t && t.dormant > 0) && clear(a, t);
+    if (!valid) {
+      a.lock = 0;
+      a.lockTarget = null;
+      return false;
+    }
+    if (a.lock > 0.08) a.lockAngle = Math.atan2(t.y - a.y, t.x - a.x);
+    a.angle = core.turnTo(a.angle, a.lockAngle, dt * 11);
+    a.lock -= dt;
+    if (a.lock <= 0) {
+      this.fireMarksmanBeam(a, a.lockAngle);
+      a.lockTarget = null;
+      a.cd = a.elite ? 1.35 : 1.65;
+    }
+    return true;
+  }
+
+  private planAllyGoal(
+    a: Ally,
+    alive: readonly Ally[],
+    bestTarget: Enemy | Anomaly | null,
+    danger: Threat | null,
+    defuseCell: ContainmentCell | null,
+    escortUnit: Ally | null,
+    combat: boolean,
+  ): void {
+    const now = this.run.time;
+    const def = data.ALLY[a.type];
+    if (combat && defuseCell?.charge) {
+      a.ai.mode = 'defuse';
+      a.ai.defuseCell = defuseCell;
+      a.ai.goal = { x: defuseCell.charge.x, y: defuseCell.charge.y };
+      return;
+    }
+    if (!combat) {
+      if (now >= a.ai.nextThink) {
+        a.ai.nextThink = now + 0.35;
+        a.ai.mode = 'rally';
+        a.ai.goal = this.patrolPoint(a);
+      }
+      return;
+    }
+    if (danger) {
+      a.ai.mode = 'evade';
+      a.ai.goal = this.planSpot(a, alive, null, 0, danger);
+      return;
+    }
+    if (now < a.ai.nextThink) return;
+    a.ai.nextThink = now + core.rand(0.18, 0.28);
+    if (escortUnit && bestTarget) {
+      a.ai.mode = 'escort';
+      a.ai.escortUnit = escortUnit;
+      const blockAngle = Math.atan2(bestTarget.y - escortUnit.y, bestTarget.x - escortUnit.x);
+      const anchor = { x: escortUnit.x + Math.cos(blockAngle) * 48, y: escortUnit.y + Math.sin(blockAngle) * 48 };
+      a.ai.goal = siteMap.open(anchor.x, anchor.y, a.r + 1) ? anchor : { x: escortUnit.x, y: escortUnit.y };
+    } else if (a.type === 'medic' && !bestTarget) {
+      const patient = this.pickPatient(a, alive);
+      if (patient && core.dist(a.x, a.y, patient.x, patient.y) > 210) {
+        a.ai.mode = 'heal';
+        a.ai.healTarget = patient;
+        a.ai.goal = this.planSpot(a, alive, patient, 150, null);
+      } else if (a.ai.contact) {
+        a.ai.mode = 'engage';
+        a.ai.goal = a.ai.contact;
+      } else {
+        a.ai.mode = 'rally';
+        a.ai.goal = this.patrolPoint(a);
+      }
+    } else if (bestTarget) {
+      a.ai.mode = 'engage';
+      const basePreferred = a.type === 'vanguard' ? def.range * 0.65
+        : a.type === 'marksman' ? def.range * 0.88
+          : def.range * 0.78;
+      const preferred = this.run.squadOrder === 'assault' ? basePreferred * 0.8 : basePreferred;
+      a.ai.goal = this.planSpot(a, alive, bestTarget, preferred, null);
+    } else if (a.ai.contact) {
+      a.ai.mode = 'engage';
+      a.ai.goal = a.ai.contact;
+    } else {
+      a.ai.mode = 'rally';
+      a.ai.goal = this.patrolPoint(a);
+    }
+  }
+
+  private tryDefuseCharge(a: Ally, dt: number, defuseCell: ContainmentCell | null): boolean {
+    if (!defuseCell?.charge) return false;
+    const charge = defuseCell.charge;
+    const d = core.dist(a.x, a.y, charge.x, charge.y);
+    if (d > 60 || (d > 48 && !clear(a, charge))) return false;
+    charge.allyDefusing = true;
+    a.angle = core.turnTo(a.angle, Math.atan2(charge.y - a.y, charge.x - a.x), dt * 9);
+    charge.progress += dt * 0.9;
+    if (charge.progress >= 1.55) {
+      defuseCell.charge = null;
+      this.run.fx(charge.x, charge.y, { type: 'ring', radius: 64, color: '#7ee0a0', duration: 0.45, bright: true });
+      this.run.notify('alert_ally_defuse', { c: defuseCell.label });
+      audio.play('defuse', charge);
+    }
+    return true;
+  }
+
+  private updateOne(
+    a: Ally,
+    dt: number,
+    alive: readonly Ally[],
+    targets: readonly (Enemy | Anomaly)[],
+    visibleContacts: readonly Point[],
+    danger: Threat | null,
+    defuseCell: ContainmentCell | null,
+    escortUnit: Ally | null,
+  ): void {
+    this.stepAllyTimers(a, dt);
 
     const def = data.ALLY[a.type];
     const now = this.run.time;
     const combat = this.run.phase === 'combat' && !this.run.result;
 
-    // Medics treat wounded squadmates and the player independently.
     if (combat && a.type === 'medic' && a.healCd <= 0) {
       const patient = this.pickPatient(a, alive);
       if (patient && core.dist(a.x, a.y, patient.x, patient.y) <= 275 && clear(a, patient)) {
@@ -278,25 +385,7 @@ export class AllySystem {
       }
     }
 
-    // Marksman laser-lock burst resolution.
-    if (combat && a.lock > 0) {
-      const t = a.lockTarget;
-      const valid = t && !('dead' in t && t.dead) && !('dormant' in t && t.dormant > 0) && clear(a, t);
-      if (!valid) {
-        a.lock = 0;
-        a.lockTarget = null;
-      } else {
-        if (a.lock > 0.08) a.lockAngle = Math.atan2(t.y - a.y, t.x - a.x);
-        a.angle = core.turnTo(a.angle, a.lockAngle, dt * 11);
-        a.lock -= dt;
-        if (a.lock <= 0) {
-          this.fireMarksmanBeam(a, a.lockAngle);
-          a.lockTarget = null;
-          a.cd = a.elite ? 1.35 : 1.65;
-        }
-        return;
-      }
-    }
+    if (combat && this.stepMarksmanLock(a, dt)) return;
 
     const bestTarget = combat ? this.pickCombatTarget(a, targets) : null;
     if (bestTarget) {
@@ -310,73 +399,9 @@ export class AllySystem {
       a.ai.contact = null;
     }
 
-    // Immediate reaction to charges and grenade dangers without waiting for nextThink.
-    if (combat && defuseCell?.charge) {
-      a.ai.mode = 'defuse';
-      a.ai.defuseCell = defuseCell;
-      a.ai.goal = { x: defuseCell.charge.x, y: defuseCell.charge.y };
-    } else if (combat && (now >= a.ai.nextThink || danger)) {
-      a.ai.nextThink = now + core.rand(0.18, 0.28);
-      if (danger) {
-        a.ai.mode = 'evade';
-        a.ai.goal = this.planSpot(a, alive, null, 0, danger);
-      } else if (escortUnit && bestTarget) {
-        a.ai.mode = 'escort';
-        a.ai.escortUnit = escortUnit;
-        const blockAngle = Math.atan2(bestTarget.y - escortUnit.y, bestTarget.x - escortUnit.x);
-        const anchor = { x: escortUnit.x + Math.cos(blockAngle) * 48, y: escortUnit.y + Math.sin(blockAngle) * 48 };
-        a.ai.goal = siteMap.open(anchor.x, anchor.y, a.r + 1) ? anchor : { x: escortUnit.x, y: escortUnit.y };
-      } else if (a.type === 'medic' && !bestTarget) {
-        const patient = this.pickPatient(a, alive);
-        if (patient && core.dist(a.x, a.y, patient.x, patient.y) > 210) {
-          a.ai.mode = 'heal';
-          a.ai.healTarget = patient;
-          a.ai.goal = this.planSpot(a, alive, patient, 150, null);
-        } else if (a.ai.contact) {
-          a.ai.mode = 'engage';
-          a.ai.goal = a.ai.contact;
-        } else {
-          a.ai.mode = 'rally';
-          a.ai.goal = this.patrolPoint(a);
-        }
-      } else if (bestTarget) {
-        a.ai.mode = 'engage';
-        const basePreferred = a.type === 'vanguard' ? def.range * 0.65
-          : a.type === 'marksman' ? def.range * 0.88
-            : def.range * 0.78;
-        const preferred = this.run.squadOrder === 'assault' ? basePreferred * 0.8 : basePreferred;
-        a.ai.goal = this.planSpot(a, alive, bestTarget, preferred, null);
-      } else if (a.ai.contact) {
-        // Advance aggressively toward the closest enemy or active firefight on the map.
-        a.ai.mode = 'engage';
-        a.ai.goal = a.ai.contact;
-      } else {
-        a.ai.mode = 'rally';
-        a.ai.goal = this.patrolPoint(a);
-      }
-    } else if (!combat && now >= a.ai.nextThink) {
-      a.ai.nextThink = now + 0.35;
-      a.ai.mode = 'rally';
-      a.ai.goal = this.patrolPoint(a);
-    }
+    this.planAllyGoal(a, alive, bestTarget, danger, defuseCell, escortUnit, combat);
 
-    // Active charge defusal when within reach.
-    if (combat && defuseCell?.charge) {
-      const charge = defuseCell.charge;
-      const d = core.dist(a.x, a.y, charge.x, charge.y);
-      if (d <= 60 && (d <= 48 || clear(a, charge))) {
-        charge.allyDefusing = true;
-        a.angle = core.turnTo(a.angle, Math.atan2(charge.y - a.y, charge.x - a.x), dt * 9);
-        charge.progress += dt * 0.9;
-        if (charge.progress >= 1.55) {
-          defuseCell.charge = null;
-          this.run.fx(charge.x, charge.y, { type: 'ring', radius: 64, color: '#7ee0a0', duration: 0.45, bright: true });
-          this.run.notify('alert_ally_defuse', { c: defuseCell.label });
-          audio.play('defuse', charge);
-        }
-        return;
-      }
-    }
+    if (combat && this.tryDefuseCharge(a, dt, defuseCell)) return;
 
     // Movement steering.
     const goal = a.ai.goal;

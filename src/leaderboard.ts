@@ -43,32 +43,19 @@ export function mountLeaderboard(
     return td;
   }
 
-  function renderTabs<K extends string>(
-    container: HTMLElement,
-    keys: readonly K[],
-    active: K,
-    labelFor: (key: K) => string,
-    onSelect: (key: K) => void,
-  ): void {
-    const focused = container.contains(document.activeElement);
-    container.replaceChildren(...keys.map(key => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = labelFor(key);
-      btn.setAttribute('aria-pressed', String(key === active));
-      btn.addEventListener('click', () => { onSelect(key); });
-      return btn;
-    }));
-    if (focused) container.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
-  }
-
   function render(): void {
-    renderTabs(modeTabs, LEADERBOARD_MODES, activeMode, m => t('lb_' + m), m => {
-      if (activeMode !== m) { activeMode = m; void load(); }
-    });
-    renderTabs(diffTabs, DIFFICULTY_KEYS, activeDiff, d => t('diff_' + d), d => {
-      if (activeDiff !== d) { activeDiff = d; void load(); }
-    });
+    core.renderTabStrip(
+      modeTabs,
+      LEADERBOARD_MODES.map(m => [m, t('lb_' + m)] as const),
+      activeMode,
+      m => { if (activeMode !== m) { activeMode = m; void load(); } },
+    );
+    core.renderTabStrip(
+      diffTabs,
+      DIFFICULTY_KEYS.map(d => [d, t('diff_' + d)] as const),
+      activeDiff,
+      d => { if (activeDiff !== d) { activeDiff = d; void load(); } },
+    );
     refreshBtn.disabled = loading;
 
     if (loading && !lastData) {

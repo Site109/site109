@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.5',
+    date: '2026-12-05',
+    title: {
+      en: 'Modular Architecture & Decoupling Refactor',
+      zh: '模块化重构与核心系统解耦',
+    },
+    items: {
+      en: [
+        'Separated static floor, wall, prop, and label rendering from map geometry/pathfinding into map-render.ts',
+        'Decomposed Operation, AllySystem, and UI screens (ui-views.ts) into smaller single-purpose modules and helpers',
+        'Unified hostile/friendly damage dispatch and entity type guards across combat and threat systems',
+      ],
+      zh: [
+        '将静态地板、墙体、道具与标签绘制从 map.ts 拆离至 map-render.ts，实现地图渲染与几何寻路解耦',
+        '拆解 Operation、AllySystem 与 UI 视图渲染（ui-views.ts）中的过长函数，提升模块内聚度',
+        '统一战斗与威胁系统中的三向伤害分发与实体类型守卫',
+      ],
+    },
+  },
+  {
     version: '0.4.4',
     date: '2026-12-05',
     title: {

@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.5] - 2026-12-05
+
+### Changed
+- Split static tile, wall, prop, decor, and label rendering out of `src/map.ts` into `src/map-render.ts` (`createMapPainter`), separating procedural Canvas rendering from map geometry, collision, and Dijkstra navigation.
+- Decomposed `Operation` (`constructor`, `update`, `updatePlayer`) in `src/game.ts` and `AllySystem.updateOne` in `src/allies.ts` into focused single-purpose helper methods.
+- Extracted `src/ui-views.ts` (`renderManualView`, `renderChangelogView`, `renderStatsGrid`) and `core.renderTabStrip` / `core.createEl` to decouple view rendering from `src/ui.ts` and `src/leaderboard.ts`.
+- Added `isAllyTarget`, `isHostileEntity`, and `strikeFriendly` in `src/tactics-shared.ts` to unify team-branched damage dispatch across `combat.ts` and `threats.ts`.
+
 ## [0.4.4] - 2026-12-05
 
 ### Changed

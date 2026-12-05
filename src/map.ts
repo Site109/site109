@@ -3,22 +3,21 @@ import type { Point } from './core';
 import * as data from './data';
 import type { CellDefinition, EntrySide } from './data';
 import { ChunkLayer } from './layer';
+import { createMapPainter } from './map-render';
 
 export const TILE = 32;
 export interface CollisionBody extends Point { r: number }
 export interface MapCell extends Point, CellDefinition {
   index: number; door: [number, number]; doorRow: number; padY: number; rect: [number, number, number, number]; label: string;
 }
-interface MapProp extends Point { w: number; h: number; type: number }
-interface MapLabel extends Point { t: string; s: number; rot?: number; color?: string }
+export interface MapProp extends Point { w: number; h: number; type: number }
 interface Lamp extends CollisionBody { color: string; i: number; flicker: boolean; poly: null; path?: Path2D; grad?: CanvasGradient | null }
-interface Decor { x0: number; y0: number; x1: number; y1: number; draw(g: CanvasRenderingContext2D): void }
 type WallEdge = [axis: 'h' | 'v', line: number, start: number, end: number, side: number];
 type TileQuery = (x: number, y: number) => boolean;
 export interface SiteMap {
   W: number; H: number; T: number; pw: number; ph: number;
   width: number; height: number; tile: number;
-  tiles: Uint8Array; ftype: Uint8Array; props: MapProp[]; labels: MapLabel[];
+  tiles: Uint8Array; ftype: Uint8Array; props: MapProp[];
   cells: MapCell[]; doorOpen: boolean[]; entries: Record<EntrySide, Point[]>;
   start: Point; lockers: Point[]; lamps: Lamp[]; beacons: Point[];
   /* Coalition patrol ring, and the y below which units count as inside the facility */
@@ -56,17 +55,17 @@ export interface SiteMap {
 }
 
 /* Floor finishes */
-const FL = { concrete: 0, grate: 1, lobby: 2, lab: 3, cell: 4, rot: 5, server: 6, med: 7, depot: 8, office: 9, yard: 10,
+export const FL = { concrete: 0, grate: 1, lobby: 2, lab: 3, cell: 4, rot: 5, server: 6, med: 7, depot: 8, office: 9, yard: 10,
   utility: 11, decon: 12 } as const;
 /* Props block movement like walls but never sight */
-const PR = {
+export const PR = {
   crate: 1, barrier: 2, desk: 3, rack: 4, locker: 5, bench: 6, cubicle: 7, bed: 8, shelf: 9,
   truck: 10, container: 11, planter: 12, generator: 13, bench2: 14, counter: 15, pallet: 16,
   pump: 17, deconPod: 18,
 } as const;
 
 /* Stable per-tile noise, so any chunk can be painted alone and still match its neighbours */
-function hash(x: number, y: number, k = 0) {
+export function hash(x: number, y: number, k = 0) {
   let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(k, 1442695041);
   n = Math.imul(n ^ (n >>> 13), 1274126177);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
@@ -454,669 +453,32 @@ export const map: SiteMap = (() => {
     return null;
   };
 
-  /* Static decoration */
-  const labels: MapLabel[] = [
-    { t: 'SITE-109  MAIN GATE', x: 48, y: 6.9, s: 15 },
-    { t: 'SURFACE ACCESS', x: 48, y: 18.3, s: 14 },
-    { t: 'VEHICLE BAY', x: 12, y: 14.4, s: 13 },
-    { t: 'FREIGHT DOCK', x: 81, y: 14.4, s: 13 },
-    { t: 'MAINTENANCE', x: 10, y: 22, s: 10, rot: -Math.PI / 2 },
-    { t: 'MAINTENANCE', x: 86, y: 22, s: 10, rot: Math.PI / 2 },
-    { t: 'ATRIUM  SECTOR 2', x: 48, y: 36.4, s: 13 },
-    { t: 'ADMINISTRATION', x: 24, y: 31.4, s: 11 },
-    { t: 'ARMORY', x: 9.5, y: 42.4, s: 14 },
-    { t: 'MEDICAL', x: 25, y: 42.4, s: 12 },
-    { t: 'RESEARCH LAB 4', x: 71, y: 31.4, s: 12 },
-    { t: 'SERVER HALL', x: 86, y: 42.4, s: 12 },
-    { t: 'RECORDS', x: 71, y: 35.6, s: 12 },
-    { t: 'CONTAINMENT WING', x: 48, y: 46.4, s: 14 },
-    { t: 'SCP-173', x: 30, y: 56.4, s: 18 },
-    { t: 'SCP-049', x: 48, y: 56.4, s: 18 },
-    { t: 'SCP-106', x: 66, y: 56.4, s: 18 },
-    { t: 'CELL A', x: 30, y: 49.8, s: 11 },
-    { t: 'CELL B', x: 48, y: 49.8, s: 11 },
-    { t: 'CELL C', x: 66, y: 49.8, s: 11 },
-    { t: 'SOUTH ACCESS', x: 13.5, y: 47.25, s: 9, color: '#e9a76c70' },
-    { t: 'SOUTH ACCESS', x: 83.5, y: 47.25, s: 9, color: '#e9a76c70' },
-    { t: 'PUMP STATION', x: 14.5, y: 53, s: 14, color: '#edc39680' },
-    { t: 'DECONTAMINATION', x: 48, y: 62, s: 15, color: '#a9e8e880' },
-    { t: 'TRANSFER DOCK', x: 83.5, y: 56.5, s: 14, color: '#edc39680' },
-  ];
+  /* Static floor and wall painter (lazily initialized on first render/artwork load) */
+  let painter: ReturnType<typeof createMapPainter> | null = null;
+  const getPainter = () => (painter ??= createMapPainter({ W, H, tiles, ftype, props, cells, tileAt }, LOGO));
 
-  function stripes(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, a: number) {
-    core.drawHazardStripes(g, x, y, w, h, `rgba(20,18,12,${a})`, `rgba(214,164,52,${a})`);
-  }
-  const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
-  const floorTile = (x: number, y: number) => {
-    const tx = Math.floor(x / T), ty = Math.floor(y / T);
-    return tx >= 0 && ty >= 0 && tx < W && ty < H && tiles[idx(tx, ty)] !== 1;
-  };
-  const inRoom = (x: number, y: number, f: number) => floorTile(x, y) && ftype[idx(Math.floor(x / T), Math.floor(y / T))] === f;
-
-  /* Floor decoration, generated once from a fixed seed so every chunk paints the same scene */
-  const decor: Decor[] = [];
-  function add(x0: number, y0: number, x1: number, y1: number, draw: (g: CanvasRenderingContext2D) => void) {
-    decor.push({ x0, y0, x1, y1, draw });
-  }
-  function stain(x: number, y: number, r: number, squash: number, rot: number, color: string) {
-    add(x - r, y - r, x + r, y + r, g => {
-      const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r, r * squash, rot, 0, core.TAU); g.fill();
-    });
-  }
-  function crack(x: number, y: number, len: number, rnd: () => number) {
-    const pts: number[] = [x, y];
-    let a = rnd() * core.TAU, cx = x, cy = y;
-    for (let i = 0; i < 5; i++) {
-      a += (rnd() - 0.5) * 1.2;
-      cx += Math.cos(a) * len / 5; cy += Math.sin(a) * len / 5;
-      pts.push(cx, cy);
-    }
-    add(x - len, y - len, x + len, y + len, g => {
-      g.strokeStyle = 'rgba(0,0,0,0.38)'; g.lineWidth = 1.1; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(pts[0], pts[1]);
-      for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
-      g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,0.04)';
-      g.beginPath(); g.moveTo(pts[0] + 1, pts[1] + 1);
-      for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i] + 1, pts[i + 1] + 1);
-      g.stroke();
-    });
-  }
-  function puddle(x: number, y: number, r: number) {
-    add(x - r, y - r, x + r, y + r, g => {
-      g.fillStyle = 'rgba(8,12,18,0.42)';
-      g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0.2, 0, core.TAU); g.fill();
-      g.strokeStyle = 'rgba(200,220,255,0.08)'; g.lineWidth = 1.5;
-      g.beginPath(); g.ellipse(x, y, r * 0.86, r * 0.45, 0.2, Math.PI * 1.1, Math.PI * 1.7); g.stroke();
-    });
-  }
-  function paintBox(x: number, y: number, w: number, h: number, color: string) {
-    add(x, y, x + w, y + h, g => { g.fillStyle = color; g.fillRect(x, y, w, h); });
-  }
-  function drain(x: number, y: number) {
-    add(x - 14, y - 14, x + 14, y + 14, g => {
-      g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(x, y, 12, 0, core.TAU); g.fill();
-      g.fillStyle = '#2a2d31'; g.beginPath(); g.arc(x, y, 10, 0, core.TAU); g.fill();
-      g.fillStyle = 'rgba(0,0,0,0.6)';
-      for (let k = -6; k <= 6; k += 3) g.fillRect(x - 7, y + k - 0.7, 14, 1.4);
-    });
-  }
-  function chevrons(cx: number, cy: number, n: number, gap: number) {
-    add(cx - 40, cy - 4, cx + 40, cy + n * gap + 30, g => {
-      g.fillStyle = 'rgba(214,164,52,0.24)';
-      for (let k = 0; k < n; k++) {
-        const y = cy + k * gap;
-        g.beginPath(); g.moveTo(cx - 34, y); g.lineTo(cx, y + 18); g.lineTo(cx + 34, y); g.lineTo(cx + 34, y + 8); g.lineTo(cx, y + 26); g.lineTo(cx - 34, y + 8); g.closePath(); g.fill();
-      }
-    });
-  }
-
-  (() => {
-    const rnd = core.seeded(109);
-    // grime everywhere, heavier in service areas
-    for (let i = 0; i < W * H * 0.07; i++) {
-      const x = rnd() * W * T, y = rnd() * H * T;
-      if (!floorTile(x, y)) continue;
-      stain(x, y, 10 + rnd() * 42, 0.5 + rnd() * 0.5, rnd() * 3, 'rgba(0,0,0,0.13)');
-    }
-    for (let i = 0; i < H + 10; i++) {
-      const x = rnd() * W * T, y = rnd() * H * T;
-      if (inRoom(x, y, FL.concrete) || inRoom(x, y, FL.yard) || inRoom(x, y, FL.depot) || inRoom(x, y, FL.cell) ||
-        inRoom(x, y, FL.utility)) crack(x, y, 26 + rnd() * 50, rnd);
-    }
-    // exterior plaza: crosswalk, bays, puddles
-    add(44 * T, 7 * T, 52 * T, 8 * T, g => {
-      g.fillStyle = 'rgba(230,230,220,0.2)';
-      for (let x = 44 * T + 6; x < 52 * T - 4; x += 16) g.fillRect(x, 7 * T + 4, 8, T - 8);
-    });
-    for (const x of [35, 39, 56, 60]) paintBox(x * T, 1 * T + 6, 2, 2 * T, 'rgba(230,230,220,0.16)');
-    add(44 * T, 1 * T, 52 * T, 1 * T + 10, g => stripes(g, 44 * T, 1 * T, 8 * T, 10, 0.5));
-    for (let i = 0; i < 7; i++) puddle((35 + rnd() * 26) * T, (1.5 + rnd() * 5) * T, 18 + rnd() * 26);
-    // lobby: entrance mat and polished reflections
-    add(44 * T, 8 * T, 52 * T, 10.5 * T, g => {
-      g.fillStyle = 'rgba(14,16,20,0.55)'; g.fillRect(44 * T + 4, 8 * T + 4, 8 * T - 8, 2.2 * T);
-      g.fillStyle = 'rgba(255,255,255,0.03)';
-      for (let x = 44 * T + 8; x < 52 * T - 8; x += 6) g.fillRect(x, 8 * T + 8, 2, 2 * T - 6);
-    });
-    add(36 * T, 9 * T, 60 * T, 19 * T, g => {
-      const gr = g.createLinearGradient(36 * T, 9 * T, 60 * T, 19 * T);
-      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.035)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.06)');
-      gr.addColorStop(0.55, 'rgba(255,255,255,0.035)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.fillRect(36 * T, 9 * T, 24 * T, 10 * T);
-    });
-    // vehicle bay and freight dock: lanes, bays, tyre marks and oil
-    for (const [x0, x1] of [[3, 21], [75, 93]]) {
-      add(x0 * T, 3 * T, x1 * T, 15 * T, g => {
-        g.fillStyle = 'rgba(214,164,52,0.3)';
-        g.fillRect(x0 * T + 8, 7 * T, (x1 - x0) * T - 16, 3);
-        g.fillStyle = 'rgba(230,230,220,0.14)';
-        for (let x = x0 + 1; x < x1 - 1; x += 4) g.fillRect(x * T, 7.6 * T, 2, 6 * T);
-      });
-      add(x0 * T, 3 * T, x1 * T, 3 * T + 12, g => stripes(g, x0 * T + 4, 3 * T + 2, (x1 - x0) * T - 8, 10, 0.55));
-      for (let i = 0; i < 9; i++) stain((x0 + 1 + rnd() * (x1 - x0 - 2)) * T, (4 + rnd() * 10) * T, 8 + rnd() * 18, 0.6, rnd() * 3, 'rgba(6,6,4,0.45)');
-      for (let i = 0; i < 4; i++) {
-        const sx = (x0 + 3 + rnd() * (x1 - x0 - 6)) * T, sy = (6 + rnd() * 6) * T, a = rnd() * 3, r = 70 + rnd() * 90;
-        add(sx - r, sy - r, sx + r, sy + r, g => {
-          g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 5;
-          for (const o of [-14, 14]) { g.beginPath(); g.arc(sx, sy, r + o, a, a + 1.1); g.stroke(); }
-        });
-      }
-    }
-    // atrium inlay ring around the seal
-    add(LOGO.x - 130, LOGO.y - 130, LOGO.x + 130, LOGO.y + 130, g => {
-      g.fillStyle = '#a6b5c009'; g.beginPath(); g.arc(LOGO.x, LOGO.y, 117, 0, core.TAU); g.fill();
-      g.strokeStyle = '#bec5cb32'; g.lineWidth = 3;
-      g.beginPath(); g.arc(LOGO.x, LOGO.y, 118, 0, core.TAU); g.stroke();
-      g.strokeStyle = '#13171e88'; g.lineWidth = 2;
-      g.beginPath(); g.arc(LOGO.x, LOGO.y, 124, 0, core.TAU); g.stroke();
-      g.fillStyle = '#d6aa645c';
-      for (let i = 0; i < 8; i++) {
-        g.save(); g.translate(LOGO.x, LOGO.y); g.rotate(i * Math.PI / 4);
-        g.fillRect(111, -2, 15, 4); g.restore();
-      }
-    });
-    // wayfinding stripes
-    add(18 * T, 35 * T, 31 * T, 43 * T, g => { g.fillStyle = 'rgba(80,200,170,0.22)'; g.fillRect(18 * T + 6, 42 * T + 20, 13 * T - 12, 3); });
-    add(65 * T, 22 * T, 78 * T, 32 * T, g => { g.fillStyle = 'rgba(90,170,255,0.2)'; g.fillRect(65 * T + 6, 31 * T + 20, 13 * T - 12, 3); });
-    // server cable trays
-    add(80 * T, 29 * T, 93 * T, 43 * T, g => {
-      g.fillStyle = 'rgba(0,0,0,0.3)';
-      for (const x of [84, 88]) g.fillRect(x * T + 10, 30 * T, 12, 12 * T);
-      g.fillStyle = 'rgba(255,190,90,0.08)';
-      for (const x of [84, 88]) for (let y = 30 * T + 8; y < 42 * T; y += 24) g.fillRect(x * T + 11, y, 10, 2);
-    });
-    // containment corridor edge lines, arrows and door hazards
-    add(6 * T, 44 * T, 90 * T, 48 * T, g => {
-      g.fillStyle = 'rgba(214,164,52,0.35)';
-      g.fillRect(6 * T + 6, 44 * T + 5, 84 * T - 12, 3);
-      g.fillRect(6 * T + 6, 48 * T - 8, 84 * T - 12, 3);
-    });
-    chevrons(48 * T, 37.6 * T, 4, 40);
-    for (const c of cells) {
-      add(c.door[0] * T - 16, (c.doorRow - 1) * T + 14, c.door[1] * T + T + 16, c.doorRow * T, g => stripes(g, c.door[0] * T - 16, (c.doorRow - 1) * T + 14, 2 * T + 32, 18, 0.55));
-      drain(c.x, c.y + 1.5 * T);
-    }
-    // cell interiors: stains in 173, corrosion in 106
-    for (let i = 0; i < 12; i++) {
-      const x = (26 + rnd() * 8) * T, y = (50 + rnd() * 7) * T, r = 6 + rnd() * 18;
-      stain(x, y, r, 0.6, rnd() * 3, `rgba(${70 + rnd() * 30},${30 + rnd() * 10},20,0.32)`);
-    }
-    for (let i = 0; i < 30; i++) {
-      const x = (61 + rnd() * 10) * T, y = (49 + rnd() * 9) * T, r = 10 + rnd() * 34;
-      add(x - r, y - r, x + r, y + r, g => {
-        const gr = g.createRadialGradient(x, y, 0, x, y, r);
-        gr.addColorStop(0, 'rgba(16,10,6,0.75)'); gr.addColorStop(0.7, 'rgba(30,18,10,0.4)'); gr.addColorStop(1, 'rgba(30,18,10,0)');
-        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, core.TAU); g.fill();
-      });
-    }
-    // entry hazard bands for the shafts
-    for (const x of [8, 84]) add(x * T, 15 * T, (x + 4) * T, 15 * T + 10, g => stripes(g, x * T, 15 * T, 4 * T, 10, 0.5));
-    for (const x of [11, 81]) {
-      add(x * T, 48 * T, (x + 5) * T, 48 * T + 10, g => stripes(g, x * T, 48 * T, 5 * T, 10, 0.68));
-      chevrons((x + 2.5) * T, 48.65 * T, 2, 31);
-    }
-    for (const x of [37, 56]) {
-      add(x * T, 48 * T, (x + 3) * T, 48 * T + 8, g => stripes(g, x * T, 48 * T, 3 * T, 8, 0.58));
-      add(x * T, 59 * T - 8, (x + 3) * T, 59 * T, g => stripes(g, x * T, 59 * T - 8, 3 * T, 8, 0.58));
-    }
-    // Painted surrounds and standing water in the pump station
-    for (const [x, y] of [[7, 57], [17, 55]]) {
-      add(x * T - 7, y * T - 7, (x + 4) * T + 7, (y + 4) * T + 9, g => {
-        g.strokeStyle = '#d2a16875'; g.lineWidth = 2;
-        g.strokeRect(x * T - 6, y * T - 6, 4 * T + 12, 4 * T + 12);
-      });
-      puddle((x + 4.4) * T, (y + 3.6) * T, 35);
-    }
-    for (const [x, y, w] of [[24, 59, 13], [59, 65, 14]]) {
-      paintBox(x * T + 3, y * T + 6, w * T - 6, 2, '#c096545e');
-      paintBox(x * T + 3, (y + 5) * T - 8, w * T - 6, 2, '#c096545e');
-    }
-    // Recessed wash deck with floor drains and caution strips at each end
-    add(45.5 * T, 63 * T, 50.5 * T, 69 * T, g => {
-      const x = 45.5 * T, y = 63 * T, w = 5 * T, h = 6 * T;
-      g.fillStyle = '#172b38a8'; g.fillRect(x, y, w, h);
-      g.fillStyle = '#101a25a0';
-      for (let dy = 16; dy < h - 12; dy += 8) g.fillRect(x + 10, y + dy, w - 20, 2);
-      g.strokeStyle = '#9ad4d990'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
-      stripes(g, x + 8, y + 3, w - 16, 9, 0.64);
-      stripes(g, x + 8, y + h - 12, w - 16, 9, 0.64);
-    });
-    drain(48 * T, 66 * T);
-    // Recessed cargo rails and wheel stops in the transfer dock
-    add(81.5 * T, 57 * T, 85.5 * T, 70 * T, g => {
-      const y = 57 * T, h = 13 * T;
-      for (const x of [82.3 * T, 84.7 * T]) {
-        g.fillStyle = '#23241f'; g.fillRect(x - 3, y, 6, h);
-        g.fillStyle = '#8c8e7d'; g.fillRect(x, y, 1.5, h);
-      }
-      g.fillStyle = '#1c201b7a';
-      for (let dy = 12; dy < h - 12; dy += 22) g.fillRect(82 * T, y + dy, 3 * T, 3);
-      stripes(g, 82 * T, y + h - 8, 3 * T, 8, 0.7);
-    });
-  })();
-
-  // Official SCP Wiki vector shared with the masthead and app icons
-  let logoStamp: HTMLCanvasElement | null = null;
   const loadArtwork: SiteMap['loadArtwork'] = signal => {
     const foundationLogo = new Image();
     foundationLogo.addEventListener('load', () => {
-      logoStamp = document.createElement('canvas');
+      const logoStamp = document.createElement('canvas');
       logoStamp.width = logoStamp.height = 256;
       const stamp = core.canvasContext(logoStamp);
       stamp.drawImage(foundationLogo, 0, 0, 256, 256);
       stamp.globalCompositeOperation = 'source-in';
       stamp.fillStyle = '#fff';
       stamp.fillRect(0, 0, 256, 256);
+      getPainter().setLogoStamp(logoStamp);
       // The floor can be painted before the image finishes loading
       M.floor?.invalidate(LOGO.x - LOGO.r, LOGO.y - LOGO.r, LOGO.x + LOGO.r, LOGO.y + LOGO.r);
     }, { once: true, signal });
     foundationLogo.src = new URL('icons/seal.svg', document.baseURI).href;
   };
 
-  /* Floor finishes, one tile at a time */
-  function paintTile(g: CanvasRenderingContext2D, x: number, y: number, f: number) {
-    const px = x * T, py = y * T, n = hash(x, y), v = n * 6 - 3;
-    if (f === FL.concrete) {
-      const tone = 54 + hash(x >> 1, y >> 1, 2) * 9 + v * 0.5;
-      g.fillStyle = rgb(tone, tone + 3, tone + 8); g.fillRect(px, py, T, T);
-      g.fillStyle = 'rgba(0,0,0,0.32)';
-      if (!(x & 1)) g.fillRect(px, py, 1, T);
-      if (!(y & 1)) g.fillRect(px, py, T, 1);
-      g.fillStyle = 'rgba(255,255,255,0.04)';
-      if (x & 1) g.fillRect(px + T - 1, py, 1, T);
-      if (y & 1) g.fillRect(px, py + T - 1, T, 1);
-    } else if (f === FL.grate) {
-      g.fillStyle = rgb(44 + v, 48 + v, 54 + v); g.fillRect(px, py, T, T);
-      g.fillStyle = 'rgba(0,0,0,0.42)';
-      for (let k = 4; k < T - 3; k += 5) g.fillRect(px + 3, py + k, T - 6, 2.4);
-      g.fillStyle = 'rgba(255,255,255,0.05)';
-      for (let k = 6.4; k < T - 3; k += 5) g.fillRect(px + 3, py + k, T - 6, 0.8);
-      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(px, py, T, 1.5); g.fillRect(px, py, 1.5, T);
-      g.fillStyle = 'rgba(255,255,255,0.08)';
-      for (const [bx, by] of [[3, 3], [T - 5, 3], [3, T - 5], [T - 5, T - 5]]) g.fillRect(px + bx, py + by, 2, 2);
-    } else if (f === FL.lobby) {
-      const b = ((x + y) & 1 ? 72 : 62) + v * 0.4;
-      g.fillStyle = rgb(b, b + 2, b + 6); g.fillRect(px, py, T, T);
-      g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
-      g.fillStyle = 'rgba(255,255,255,0.045)';
-      g.beginPath(); g.moveTo(px + 1, py + T); g.lineTo(px + 11, py + T); g.lineTo(px + T, py + 11); g.lineTo(px + T, py + 1); g.closePath(); g.fill();
-    } else if (f === FL.lab) {
-      g.fillStyle = rgb(76 + v * 0.5, 82 + v * 0.5, 92 + v * 0.5); g.fillRect(px, py, T, T);
-      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-        const k = hash(x * 2 + i, y * 2 + j, 7);
-        if (k < 0.18) { g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(px + i * 16, py + j * 16, 16, 16); }
-        else if (k > 0.9) { g.fillStyle = 'rgba(0,10,30,0.07)'; g.fillRect(px + i * 16, py + j * 16, 16, 16); }
-      }
-      g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
-      g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(px + 16, py, 1, T); g.fillRect(px, py + 16, T, 1);
-    } else if (f === FL.cell) {
-      const b = 54 + v;
-      g.fillStyle = rgb(b + 3, b + 1, b - 1); g.fillRect(px, py, T, T);
-      g.fillStyle = 'rgba(0,0,0,0.2)';
-      if (x % 3 === 0) g.fillRect(px, py, 1, T);
-      if (y % 3 === 0) g.fillRect(px, py, T, 1);
-    } else if (f === FL.rot) {
-      const b = 44 + v;
-      g.fillStyle = rgb(b + 6, b + 1, b - 4); g.fillRect(px, py, T, T);
-      if (n < 0.5) {
-        g.fillStyle = 'rgba(20,12,6,0.3)';
-        g.beginPath(); g.ellipse(px + hash(x, y, 5) * T, py + hash(x, y, 6) * T, 6 + n * 18, 4 + n * 10, n * 6, 0, core.TAU); g.fill();
-      }
-    } else if (f === FL.server) {
-      g.fillStyle = rgb(34 + v * 0.5, 39 + v * 0.5, 48 + v * 0.5); g.fillRect(px, py, T, T);
-      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(px, py, T, 1.5); g.fillRect(px, py, 1.5, T);
-      g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(px + 1.5, py + 1.5, T - 3, 1);
-      if (hash(x, y, 8) < 0.35) {
-        g.fillStyle = 'rgba(0,0,0,0.45)';
-        for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) g.fillRect(px + 5 + i * 4, py + 5 + j * 4, 2, 2);
-      } else {
-        g.fillStyle = 'rgba(255,255,255,0.08)';
-        for (const [bx, by] of [[4, 4], [T - 6, 4], [4, T - 6], [T - 6, T - 6]]) g.fillRect(px + bx, py + by, 2, 2);
-      }
-    } else if (f === FL.med) {
-      const b = 92 + v * 0.4;
-      g.fillStyle = rgb(b - 4, b + 4, b + 2); g.fillRect(px, py, T, T);
-      g.fillStyle = 'rgba(0,30,25,0.14)';
-      g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T); g.fillRect(px + 16, py, 1, T); g.fillRect(px, py + 16, T, 1);
-      g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(px + 2, py + 2, 12, 2);
-    } else if (f === FL.depot) {
-      const tone = 58 + hash(x >> 2, y >> 2, 9) * 6 + v * 0.6;
-      g.fillStyle = rgb(tone, tone + 5, tone + 2); g.fillRect(px, py, T, T);
-      g.fillStyle = 'rgba(0,0,0,0.25)';
-      if (x % 4 === 0) g.fillRect(px, py, 1, T);
-      if (y % 4 === 0) g.fillRect(px, py, T, 1);
-      if (n < 0.3) {
-        g.fillStyle = 'rgba(0,0,0,0.06)';
-        g.beginPath(); g.ellipse(px + 16, py + 16, 14, 9, n * 9, 0, core.TAU); g.fill();
-      }
-    } else if (f === FL.office) {
-      const alt = (x + y) & 1, b = 50 + v * 0.4 + alt * 2;
-      g.fillStyle = rgb(b, b + 4, b + 14); g.fillRect(px, py, T, T);
-      g.fillStyle = 'rgba(0,0,0,0.12)';
-      for (let k = 2; k < T; k += 4) alt ? g.fillRect(px, py + k, T, 1) : g.fillRect(px + k, py, 1, T);
-      g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
-    } else if (f === FL.utility || f === FL.decon) {
-      g.fillStyle = f === FL.utility ? rgb(58 + v, 63 + v, 60 + v) : rgb(67 + v, 83 + v, 89 + v);
-      g.fillRect(px, py, T, T);
-      g.fillStyle = '#10182065'; g.fillRect(px, py, T, 1.5); g.fillRect(px, py, 1.5, T);
-      g.fillStyle = '#e1f5f514'; g.fillRect(px + 2, py + 2, T - 4, 1);
-      if (f === FL.utility) {
-        g.fillStyle = '#242d30';
-        for (const bx of [4, T - 6]) for (const by of [4, T - 6]) g.fillRect(px + bx, py + by, 2, 2);
-      }
-    } else {
-      const b = 42 + v;
-      g.fillStyle = rgb(b, b + 1, b + 3); g.fillRect(px, py, T, T);
-      g.fillStyle = 'rgba(255,255,255,0.035)';
-      for (let k = 0; k < 6; k++) g.fillRect(px + hash(x, y, 50 + k) * T, py + hash(x, y, 60 + k) * T, 1.5, 1.5);
-    }
-    for (let k = 0; k < 4; k++) {
-      const a = hash(x, y, 20 + k), b = hash(x, y, 30 + k);
-      g.fillStyle = hash(x, y, 40 + k) < 0.5 ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.045)';
-      g.fillRect(px + a * T, py + b * T, 1 + a * 2, 1 + b * 2);
-    }
-  }
-
-  /* Soft shadow where floor meets a wall */
-  function paintOcclusion(g: CanvasRenderingContext2D, x: number, y: number) {
-    const px = x * T, py = y * T;
-    for (const [ox, oy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-      if (M.tileAt(x + ox, y + oy) !== 1) continue;
-      // The wall face already shades the floor in front of it, so the shadow below a wall is longer
-      const reach = oy === -1 ? 22 : 14;
-      let gr;
-      if (oy === -1) gr = g.createLinearGradient(0, py, 0, py + reach);
-      else if (oy === 1) gr = g.createLinearGradient(0, py + T, 0, py + T - reach);
-      else if (ox === -1) gr = g.createLinearGradient(px, 0, px + reach, 0);
-      else gr = g.createLinearGradient(px + T, 0, px + T - reach, 0);
-      gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(px, py, T, T);
-    }
-  }
-
-  /* Walls read as solid blocks: a dark top, a lit face toward the viewer and thin side bevels */
-  const FACE = 12;
-  const faceColor: Record<number, string> = {
-    [FL.concrete]: '#3b434d', [FL.grate]: '#373f48', [FL.lobby]: '#4f463a', [FL.lab]: '#4d5b6c', [FL.cell]: '#46413a', [FL.rot]: '#3f3329',
-    [FL.server]: '#2d3646', [FL.med]: '#4b5f5c', [FL.depot]: '#444b3d', [FL.office]: '#4e4a40', [FL.yard]: '#605f58',
-    [FL.utility]: '#4a5049', [FL.decon]: '#4a626b',
-  };
-  const topPatterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>();
-  let topTexture: HTMLCanvasElement | null = null;
-  function topPattern(g: CanvasRenderingContext2D) {
-    if (topPatterns.has(g)) return topPatterns.get(g) ?? null;
-    if (!topTexture) {
-      topTexture = document.createElement('canvas');
-      topTexture.width = topTexture.height = 64;
-      const t = core.canvasContext(topTexture);
-      t.strokeStyle = 'rgba(255,255,255,0.03)'; t.lineWidth = 1;
-      for (let k = -64; k < 128; k += 8) { t.beginPath(); t.moveTo(k, 64); t.lineTo(k + 64, 0); t.stroke(); }
-      const rnd = core.seeded(7);
-      for (let i = 0; i < 90; i++) { t.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.03)'; t.fillRect(rnd() * 64, rnd() * 64, 1.5, 1.5); }
-    }
-    const pattern = g.createPattern(topTexture, 'repeat');
-    topPatterns.set(g, pattern);
-    return pattern;
-  }
-  function paintWall(g: CanvasRenderingContext2D, x: number, y: number) {
-    const px = x * T, py = y * T;
-    g.fillStyle = '#12151a'; g.fillRect(px, py, T, T);
-    const pattern = topPattern(g);
-    if (pattern) { g.fillStyle = pattern; g.fillRect(px, py, T, T); }
-    g.fillStyle = 'rgba(0,0,0,0.4)';
-    if (!(x & 1)) g.fillRect(px, py, 1, T);
-    if (!(y & 1)) g.fillRect(px, py, T, 1);
-    if (!(x & 1) && !(y & 1)) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(px + 3, py + 3, 1.5, 1.5); }
-    const open = (i: number, j: number) => M.tileAt(i, j) !== 1;
-    if (open(x - 1, y)) {
-      g.fillStyle = '#1a1f25'; g.fillRect(px, py, 4, T);
-      g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(px, py, 1, T);
-    }
-    if (open(x + 1, y)) {
-      g.fillStyle = '#161a20'; g.fillRect(px + T - 4, py, 4, T);
-      g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(px + T - 1, py, 1, T);
-    }
-    if (open(x, y - 1)) {
-      g.fillStyle = '#232a32'; g.fillRect(px, py, T, 3);
-      g.fillStyle = 'rgba(255,255,255,0.09)'; g.fillRect(px, py, T, 1);
-    }
-    if (!open(x, y + 1)) return;
-    const f = ftype[idx(x, y + 1)], fy = py + T - FACE;
-    g.fillStyle = faceColor[f] ?? faceColor[FL.concrete]; g.fillRect(px, fy, T, FACE);
-    g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(px, fy, T, 1.5);
-    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(px, fy + 1.5, T, 1);
-    g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(px, py + T - 3, T, 3); g.fillRect(px, fy, 1, FACE);
-    if (f === FL.lab || f === FL.med || f === FL.office || f === FL.lobby) { g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(px + 16, fy, 1, FACE); }
-    if (f === FL.yard) { g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect(px, fy + 6, T, 1); }
-    if (f === FL.depot) stripes(g, px, py + T - 4, T, 3, 0.55);
-    const k = hash(x, y, 11);
-    if (k < 0.1) {
-      g.fillStyle = '#15191e'; g.fillRect(px + 9, fy + 3, 14, 6);
-      g.fillStyle = 'rgba(255,255,255,0.09)';
-      for (let i = 0; i < 3; i++) g.fillRect(px + 10, fy + 4 + i * 2, 12, 0.8);
-    } else if (k < 0.16) {
-      g.fillStyle = '#d8d2c0'; g.fillRect(px + 11, fy + 3, 10, 3);
-    } else if (k < 0.22 && f !== FL.yard && f !== FL.grate) {
-      g.fillStyle = f === FL.med ? '#2f7d6e' : f === FL.lab ? '#2a5a8a' : '#6b5a2a'; g.fillRect(px + 8, fy + 3, 16, 5);
-    }
-  }
-
-  /* Props: drop shadow, a side face toward the viewer, then the top */
-  function block(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, top: string, side: string, lift = 5, r = 3) {
-    g.fillStyle = 'rgba(0,0,0,0.42)'; core.rr(g, x + 3, y + 5, w, h, r); g.fill();
-    g.fillStyle = side; core.rr(g, x, y, w, h, r); g.fill();
-    g.fillStyle = top; core.rr(g, x, y, w, h - lift, r); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.09)'; g.fillRect(x + r, y + 1, Math.max(0, w - r * 2), 1.2);
-  }
-  function screen(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, glow: string) {
-    g.fillStyle = '#0f1216'; g.fillRect(x, y, w, h);
-    g.fillStyle = glow; g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
-    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x + 1.5, y + 1.5, w - 3, 1);
-  }
-  function paintProp(g: CanvasRenderingContext2D, p: MapProp) {
-    const x = p.x * T, y = p.y * T, w = p.w * T, h = p.h * T, k = hash(p.x, p.y, 13);
-    switch (p.type) {
-      case PR.crate:
-        for (let i = 0; i < p.w; i++) for (let j = 0; j < p.h; j++) {
-          const cx = x + i * T, cy = y + j * T;
-          block(g, cx + 2, cy + 2, T - 4, T - 4, '#5a6447', '#3c4430');
-          g.strokeStyle = 'rgba(0,0,0,0.32)'; g.lineWidth = 2;
-          g.beginPath(); g.moveTo(cx + 6, cy + 6); g.lineTo(cx + T - 6, cy + T - 11); g.moveTo(cx + T - 6, cy + 6); g.lineTo(cx + 6, cy + T - 11); g.stroke();
-          g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 1; g.strokeRect(cx + 4.5, cy + 4.5, T - 9, T - 14);
-          if (hash(p.x + i, p.y + j, 14) < 0.5) { g.fillStyle = 'rgba(230,220,190,0.35)'; g.fillRect(cx + 9, cy + 11, 14, 3); }
-        }
-        break;
-      case PR.barrier:
-        block(g, x + 1, y + 7, w - 2, h - 13, '#85857c', '#5c5c56', 6, 4);
-        g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 4, y + 11, w - 8, 2);
-        stripes(g, x + 5, y + h - 11, w - 10, 4, 0.85);
-        break;
-      case PR.desk:
-        block(g, x + 1, y + 3, w - 2, h - 6, '#3c3731', '#26221e');
-        for (let i = 0; i < p.w; i += 2) {
-          screen(g, x + i * T + 8, y + 6, 20, 10, 'rgba(110,190,255,0.45)');
-          g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x + i * T + 34, y + 10, 16, 6);
-        }
-        break;
-      case PR.rack:
-        block(g, x + 2, y + 1, w - 4, h - 2, '#1e2329', '#121519', 4);
-        g.fillStyle = 'rgba(0,0,0,0.6)';
-        for (let k2 = y + 7; k2 < y + h - 8; k2 += 5) g.fillRect(x + 6, k2, w - 16, 1.4);
-        g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x + 4, y + 3, 1, h - 10);
-        break;
-      case PR.locker:
-        block(g, x + 2, y + 1, w - 3, h - 2, '#2f4536', '#1f2e24');
-        g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x + w / 2 - 1, y + 5, 2, h - 14);
-        g.fillStyle = 'rgba(232,176,74,0.75)'; g.fillRect(x + 6, y + h / 2 - 9, 4, 16);
-        g.fillStyle = 'rgba(126,224,160,0.6)'; g.fillRect(x + w - 11, y + 8, 5, 5);
-        break;
-      case PR.bench:
-        block(g, x + 2, y + 8, w - 4, h - 15, '#55473a', '#33291f', 4);
-        g.fillStyle = 'rgba(0,0,0,0.25)';
-        for (let i = x + 8; i < x + w - 6; i += 7) g.fillRect(i, y + 9, 1.5, h - 20);
-        break;
-      case PR.cubicle:
-        block(g, x + 1, y + 2, w - 2, h - 5, '#4a463e', '#2f2c27');
-        g.fillStyle = '#2b2f36'; g.fillRect(x + 1, y + 2, w - 2, 4);
-        screen(g, x + 12, y + 9, 16, 9, 'rgba(120,200,255,0.4)');
-        screen(g, x + w - 26, y + 9, 12, 9, 'rgba(255,220,160,0.3)');
-        g.fillStyle = '#20242a'; g.beginPath(); g.arc(x + w / 2, y + h - 1, 6, 0, core.TAU); g.fill();
-        break;
-      case PR.bed:
-        block(g, x + 3, y + 1, w - 6, h - 2, '#c3ccce', '#848e91');
-        g.fillStyle = '#eef2f2'; core.rr(g, x + 6, y + 4, w - 12, 10, 3); g.fill();
-        g.fillStyle = k < 0.5 ? '#3f8a7c' : '#4f7fa8'; core.rr(g, x + 5, y + 18, w - 10, h - 28, 2); g.fill();
-        g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x + 6, y + 19, w - 12, 2);
-        break;
-      case PR.shelf:
-        block(g, x + 1, y + 3, w - 2, h - 6, '#3d4248', '#25282c');
-        for (let i = x + 4; i < x + w - 10; i += 11) {
-          const c = hash(i, p.y, 15);
-          g.fillStyle = c < 0.4 ? '#7a6a4a' : c < 0.7 ? '#52606e' : '#6b4a3a';
-          g.fillRect(i, y + 6, 9, h - 17);
-          g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(i, y + 6, 9, 1.5);
-        }
-        break;
-      case PR.truck: {
-        g.fillStyle = 'rgba(0,0,0,0.45)'; core.rr(g, x + 9, y + 9, w - 10, h - 6, 8); g.fill();
-        g.fillStyle = '#16191d';
-        for (const wy of [y + 20, y + h - 40]) { g.fillRect(x + 4, wy, 8, 24); g.fillRect(x + w - 12, wy, 8, 24); }
-        block(g, x + 9, y + 40, w - 18, h - 46, '#c8ccd0', '#8b9298', 6, 4);
-        g.fillStyle = 'rgba(0,0,0,0.12)';
-        for (let i = y + 48; i < y + h - 14; i += 8) g.fillRect(x + 12, i, w - 24, 1.5);
-        g.fillStyle = '#2f5d8f'; g.fillRect(x + 9, y + h - 34, w - 18, 4);
-        block(g, x + 12, y + 6, w - 24, 38, '#2c4a6c', '#1c3048', 5, 6);
-        g.fillStyle = '#10161d'; core.rr(g, x + 16, y + 9, w - 32, 12, 3); g.fill();
-        g.fillStyle = 'rgba(180,220,255,0.18)'; g.fillRect(x + 18, y + 10, w - 36, 2);
-        g.fillStyle = 'rgba(255,230,170,0.7)'; g.fillRect(x + 14, y + 6, 5, 3); g.fillRect(x + w - 19, y + 6, 5, 3);
-        break;
-      }
-      case PR.container: {
-        const body = k < 0.5 ? ['#7a3b2a', '#55281c'] : ['#2f5a78', '#1e3c52'];
-        block(g, x + 1, y + 2, w - 2, h - 4, body[0], body[1], 7, 2);
-        g.fillStyle = 'rgba(0,0,0,0.22)';
-        for (let i = x + 5; i < x + w - 4; i += 5) g.fillRect(i, y + 4, 1.5, h - 15);
-        g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + 1, y + 2, w - 2, 2);
-        break;
-      }
-      case PR.planter:
-        block(g, x + 3, y + 3, T - 6, T - 6, '#4c5157', '#33373c', 4);
-        g.fillStyle = '#1d1a16'; g.beginPath(); g.arc(x + 16, y + 14, 9, 0, core.TAU); g.fill();
-        for (let i = 0; i < 7; i++) {
-          const a = i / 7 * core.TAU + k * 3;
-          g.fillStyle = i & 1 ? '#3f6b3a' : '#56904c';
-          g.beginPath(); g.ellipse(x + 16 + Math.cos(a) * 6, y + 14 + Math.sin(a) * 6, 7, 3.2, a, 0, core.TAU); g.fill();
-        }
-        g.fillStyle = '#6aa85c'; g.beginPath(); g.arc(x + 16, y + 14, 3, 0, core.TAU); g.fill();
-        break;
-      case PR.generator:
-        block(g, x + 3, y + 3, w - 6, h - 6, '#4b4d42', '#30322a', 7);
-        g.fillStyle = 'rgba(0,0,0,0.4)';
-        for (let i = 0; i < 4; i++) g.fillRect(x + 10, y + 12 + i * 6, w - 34, 2.5);
-        g.fillStyle = '#23252a'; g.beginPath(); g.arc(x + w - 16, y + 16, 7, 0, core.TAU); g.fill();
-        g.fillStyle = '#111316'; g.beginPath(); g.arc(x + w - 16, y + 16, 4, 0, core.TAU); g.fill();
-        stripes(g, x + 6, y + h - 16, w - 12, 4, 0.8);
-        g.fillStyle = '#7ee0a0'; g.fillRect(x + w - 14, y + h - 26, 4, 3);
-        break;
-      case PR.pump: {
-        block(g, x + 4, y + 4, w - 8, h - 8, '#474a41', '#292d2c', 9, 5);
-        const cx = x + w / 2, cy = y + h / 2 - 12;
-        block(g, x + 9, cy - 12, w - 18, 25, '#81725b', '#3c352b', 6, 4);
-        for (const flange of [x + 17, x + w - 22]) {
-          g.fillStyle = '#b1a28a'; g.fillRect(flange, cy - 14, 5, 24);
-        }
-        g.fillStyle = '#272b2b'; g.beginPath(); g.arc(cx, cy + 3, 37, 0, core.TAU); g.fill();
-        const casing = g.createLinearGradient(cx - 33, cy - 31, cx + 30, cy + 31);
-        casing.addColorStop(0, '#a79470'); casing.addColorStop(0.55, '#5c6765'); casing.addColorStop(1, '#394346');
-        g.fillStyle = casing; g.beginPath(); g.arc(cx, cy, 34, 0, core.TAU); g.fill();
-        g.fillStyle = '#171d21'; g.beginPath(); g.arc(cx, cy, 22, 0, core.TAU); g.fill();
-        for (let i = 0; i < 8; i++) {
-          const angle = i * Math.PI / 4;
-          g.fillStyle = '#c2b9a7'; g.fillRect(cx + Math.cos(angle) * 28 - 1.5, cy + Math.sin(angle) * 28 - 1.5, 3, 3);
-          g.save(); g.translate(cx, cy); g.rotate(angle + 0.35);
-          g.fillStyle = '#586569'; g.fillRect(5, -1, 14, 4); g.restore();
-        }
-        g.fillStyle = '#939a8f'; g.beginPath(); g.arc(cx, cy, 7, 0, core.TAU); g.fill();
-        stripes(g, x + 12, y + h - 25, w - 24, 7, 0.69);
-        screen(g, cx - 12, y + h - 44, 24, 10, '#69c194');
-        break;
-      }
-      case PR.deconPod: {
-        block(g, x + 3, y + 3, w - 6, h - 6, '#83949b', '#3e4a54', 8, 5);
-        block(g, x + 9, y + 9, w - 18, h - 25, '#233844', '#202b31', 5, 8);
-        const glass = g.createLinearGradient(x + 13, y + 13, x + w - 13, y + h - 30);
-        glass.addColorStop(0, '#78a9b0'); glass.addColorStop(0.38, '#367989'); glass.addColorStop(1, '#152e3e');
-        g.fillStyle = glass; core.rr(g, x + 13, y + 13, w - 26, h - 38, 6); g.fill();
-        g.strokeStyle = '#beeef078'; g.lineWidth = 2;
-        g.beginPath(); g.moveTo(x + 18, y + 20); g.lineTo(x + 18, y + h - 33); g.stroke();
-        g.fillStyle = '#c7ecf096'; g.fillRect(x + 12, y + h - 27, w - 24, 2);
-        screen(g, x + w / 2 - 9, y + h - 18, 18, 8, '#85ecdc');
-        break;
-      }
-      case PR.bench2:
-        block(g, x + 1, y + 3, w - 2, h - 6, '#c2cad2', '#7b858e');
-        g.fillStyle = '#9aa4ad'; g.fillRect(x + 6, y + 7, 22, 10);
-        g.fillStyle = '#5a646e'; g.fillRect(x + 8, y + 9, 18, 6);
-        g.fillStyle = '#2a2f36'; g.beginPath(); g.arc(x + 46, y + 12, 5, 0, core.TAU); g.fill(); g.fillRect(x + 44, y + 12, 4, 8);
-        for (let i = 0; i < 3; i++) { g.fillStyle = ['rgba(90,200,230,0.8)', 'rgba(140,230,150,0.8)', 'rgba(230,150,90,0.8)'][i]; g.beginPath(); g.arc(x + 64 + i * 8, y + 12, 3, 0, core.TAU); g.fill(); }
-        break;
-      case PR.counter:
-        block(g, x + 1, y + 2, w - 2, h - 5, '#5c4834', '#3a2c20', 6);
-        g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x + 4, y + 5, w - 8, 3);
-        for (let i = 1; i < p.w; i += 3) screen(g, x + i * T + 2, y + 9, 18, 9, 'rgba(110,190,255,0.42)');
-        break;
-      case PR.pallet:
-        g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x + 6, y + 8, w - 6, h - 6);
-        g.fillStyle = '#6d5638'; g.fillRect(x + 3, y + 3, w - 6, h - 6);
-        g.fillStyle = 'rgba(0,0,0,0.3)';
-        for (let i = y + 9; i < y + h - 4; i += 9) g.fillRect(x + 3, i, w - 6, 2);
-        block(g, x + 9, y + 7, w - 22, h - 22, '#8a7350', '#62502f', 5, 2);
-        g.fillStyle = 'rgba(230,220,190,0.3)'; g.fillRect(x + w / 2 - 6, y + 7, 3, h - 27);
-        break;
-    }
-  }
-
-  /* Paints every static layer that touches a world rectangle: floors, decoration, props and walls */
-  function paintFloor(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
-    const tx0 = core.clamp(Math.floor(x0 / T), 0, W - 1), tx1 = core.clamp(Math.floor(x1 / T), 0, W - 1);
-    const ty0 = core.clamp(Math.floor(y0 / T), 0, H - 1), ty1 = core.clamp(Math.floor(y1 / T), 0, H - 1);
-    g.fillStyle = '#0c0e11';
-    g.fillRect(tx0 * T, ty0 * T, (tx1 - tx0 + 1) * T, (ty1 - ty0 + 1) * T);
-    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (tiles[idx(x, y)] !== 1) paintTile(g, x, y, ftype[idx(x, y)]);
-    for (const d of decor) if (d.x1 >= x0 && d.x0 <= x1 && d.y1 >= y0 && d.y0 <= y1) d.draw(g);
-    if (logoStamp && LOGO.x + LOGO.r >= x0 && LOGO.x - LOGO.r <= x1 && LOGO.y + LOGO.r >= y0 && LOGO.y - LOGO.r <= y1) {
-      g.globalAlpha = 0.075;
-      g.drawImage(logoStamp, LOGO.x - LOGO.r, LOGO.y - LOGO.r, LOGO.r * 2, LOGO.r * 2);
-      g.globalAlpha = 1;
-    }
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const l of M.labels) {
-      const reach = l.t.length * l.s * 0.75;
-      if (l.x * T + reach < x0 || l.x * T - reach > x1 || l.y * T + reach < y0 || l.y * T - reach > y1) continue;
-      g.save();
-      g.translate(l.x * T, l.y * T);
-      if (l.rot) g.rotate(l.rot);
-      g.font = `700 ${l.s}px ${core.FONT}`;
-      g.fillStyle = l.color ?? 'rgba(230,226,210,0.19)';
-      if (g.letterSpacing !== undefined) g.letterSpacing = '3px';
-      g.fillText(l.t, 0, 0);
-      g.restore();
-    }
-    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (tiles[idx(x, y)] !== 1) paintOcclusion(g, x, y);
-    for (const p of M.props) {
-      if ((p.x + p.w) * T + 12 < x0 || p.x * T - 4 > x1 || (p.y + p.h) * T + 12 < y0 || p.y * T - 4 > y1) continue;
-      paintProp(g, p);
-    }
-    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (tiles[idx(x, y)] === 1) paintWall(g, x, y);
-  }
-
   const renderFloor: SiteMap['renderFloor'] = function () {
     if (M.floor) { M.floor.invalidate(); return; }
     // Phones get a lighter floor cache. They never zoom in as far as desktop screens.
     const scale = window.matchMedia('(pointer: coarse)').matches ? 1 : 1.5;
-    M.floor = new ChunkLayer(M.pw, M.ph, 512, scale, paintFloor, 1);
+    M.floor = new ChunkLayer(M.pw, M.ph, 512, scale, getPainter().paintFloor, 1);
     buildWallGeometry();
     M.renderMini();
   };
@@ -1296,7 +658,7 @@ export const map: SiteMap = (() => {
 
   M = {
     W, H, T, pw: W * T, ph: H * T, width: W * T, height: H * T, tile: T,
-    tiles, ftype, props, labels, cells, doorOpen, entries, start, lockers, lamps, beacons, patrol, surface: 19 * T,
+    tiles, ftype, props, cells, doorOpen, entries, start, lockers, lamps, beacons, patrol, surface: 19 * T,
     dirty: false, leds, miniScale: 3, floor: null, miniCanvas: null, wallEdges: [],
     setDoor, reset, tileAt, solid, opaque, solidAt, opaqueAt, collide, raycast, los,
     visPoly, large, randomFloorNear, loadArtwork, renderFloor, drawFloor, warmFloor,

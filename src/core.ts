@@ -204,6 +204,34 @@ export function byId<T extends HTMLElement>(id: string, scope = 'element'): T {
   return node as T;
 }
 
+export function createEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  text?: string | number | null,
+  className?: string,
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  if (text != null) element.textContent = String(text);
+  if (className) element.className = className;
+  return element;
+}
+
+export function renderTabStrip<K extends string>(
+  container: HTMLElement,
+  entries: readonly (readonly [K, string])[],
+  active: K,
+  onSelect: (key: K) => void,
+): void {
+  const focused = container.contains(document.activeElement);
+  container.replaceChildren(...entries.map(([key, label]) => {
+    const button = createEl('button', label);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(key === active));
+    button.addEventListener('click', () => onSelect(key));
+    return button;
+  }));
+  if (focused) container.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
 export async function fetchJson<T>(
   url: URL | string,
   signal: AbortSignal,

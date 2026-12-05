@@ -9,7 +9,7 @@ import type { Operation } from './game';
 import type { InputSnapshot } from './input';
 import { map as siteMap } from './map';
 import type { Ally, Anomaly, Arm, Enemy, Player, ProjectileOptions, Shot, Team } from './simulation';
-import { closestIn, fireRailBeam, FRAG_DRAG } from './tactics-shared';
+import { closestIn, fireRailBeam, FRAG_DRAG, isAllyTarget, isHostileEntity, strikeFriendly } from './tactics-shared';
 
 export class CombatSystem {
   constructor(private readonly run: Operation) {}
@@ -271,9 +271,9 @@ export class CombatSystem {
       const x = core.lerp(b.x, tx, limit), y = core.lerp(b.y, ty, limit);
       if (limit < 1 || b.life <= 0) {
         if (b.blast) this.explode(x, y, b.blast, b.damage, b.team);
-        else if (target === p) this.run.damage(b.damage, b.x, b.y);
-        else if (target && 'maxArmor' in target) this.run.alliesSystem.strikeAlly(target, b.damage, b.x, b.y, b.kind === 'rail');
-        else if (target && ('type' in target || 'kind' in target)) {
+        else if (target === p || (target && isAllyTarget(target))) {
+          strikeFriendly(this.run, target, b.damage, b.x, b.y, b.kind === 'rail');
+        } else if (target && isHostileEntity(target)) {
           const damage = b.damage * (b.falloff ? Math.max(0.25, 1 - b.traveled / b.falloff * 0.75) : 1);
           this.strike(target, damage, b.x, b.y, b.kind === 'rail', b.knock, {
             hx: x, hy: y, shot: b.shot, heavy: b.kind === 'b12', byAlly: b.team === 'ally',

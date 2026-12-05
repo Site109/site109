@@ -3,7 +3,7 @@ import type { Point } from './core';
 import { fx as effects } from './fx';
 import type { Operation } from './game';
 import { map as siteMap } from './map';
-import type { Shot, Threat } from './simulation';
+import type { Ally, Anomaly, Enemy, Player, Shot, Threat } from './simulation';
 
 // Fraction of a frag's speed left after one second of sliding.
 export const FRAG_DRAG = 0.26;
@@ -93,6 +93,26 @@ export function closestIn<T extends Point>(
     }
   }
   return best;
+}
+
+export function isAllyTarget(target: object): target is Ally {
+  return 'maxArmor' in target;
+}
+
+export function isHostileEntity(target: object): target is Enemy | Anomaly {
+  return 'type' in target || 'kind' in target;
+}
+
+export function strikeFriendly(
+  run: Operation,
+  target: Player | Ally,
+  damage: number,
+  fromX: number,
+  fromY: number,
+  piercing = false,
+): void {
+  if (target === run.player) run.damage(damage, fromX, fromY);
+  else if (isAllyTarget(target)) run.alliesSystem.strikeAlly(target, damage, fromX, fromY, piercing);
 }
 
 export function absorbArmor(armor: number, amount: number): {
