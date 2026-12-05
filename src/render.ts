@@ -256,6 +256,11 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 14, 0, core.TAU); ctx.stroke();
       }
+      if (e.hunter) {
+        ctx.strokeStyle = `rgba(124,224,255,${0.45 + Math.sin(time * 9) * 0.22})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 9, 0, core.TAU); ctx.stroke();
+      }
       if (e.type === 'exo') F.drawGlow(ctx, e.x - Math.cos(e.angle) * 30, e.y - Math.sin(e.angle) * 30, 34, '#ff8a3a', 0.55);
     }
     for (const l of M.leds) {
@@ -428,7 +433,26 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
 
   function overlays(s: Scene, time: number) {
     for (const a of s.anomalies) {
-      if (a.kind !== 'scp173' || (a.dormant ?? 0) > 0 || !s.player) continue;
+      if ((a.dormant ?? 0) > 0) {
+        ctx.strokeStyle = `rgba(195,139,255,${0.48 + Math.sin(time * 7) * 0.22})`;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 12, 0, core.TAU); ctx.stroke();
+        ctx.setLineDash([]);
+        const p = Math.min(1, (a.recontain ?? 0) / 1.8);
+        if (p > 0) {
+          ctx.strokeStyle = '#7ee0a0';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 17, -Math.PI / 2, -Math.PI / 2 + core.TAU * p); ctx.stroke();
+        }
+        continue;
+      }
+      if (a.health !== undefined && a.health < 560) {
+        const w = 34;
+        ctx.fillStyle = 'rgba(8,10,12,0.78)'; ctx.fillRect(a.x - w / 2, a.y - a.r - 14, w, 4);
+        ctx.fillStyle = '#c38bff'; ctx.fillRect(a.x - w / 2, a.y - a.r - 14, w * Math.max(0, a.health / 560), 4);
+      }
+      if (a.kind !== 'scp173' || !s.player) continue;
       ctx.strokeStyle = a.watched ? 'rgba(242,239,228,0.55)' : `rgba(255,70,50,${0.4 + Math.sin(time * 14) * 0.25})`;
       ctx.lineWidth = 1.5;
       ctx.setLineDash(a.watched ? [3, 5] : []);
@@ -444,7 +468,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
           ctx.fillStyle = '#7ee8ff'; ctx.fillRect(a.x - w / 2, a.y - a.r - 15.5, w * Math.max(0, a.armor / a.maxArmor), 2);
         }
       }
-      if (a.ai.mode === 'defuse') {
+      if (a.ai.mode === 'defuse' || a.ai.mode === 'recontain') {
         ctx.strokeStyle = `rgba(126,224,160,${0.55 + Math.sin(time * 12) * 0.25})`;
         ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 7, 0, core.TAU); ctx.stroke();
@@ -618,8 +642,8 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     }
     for (const l of s.lockers || []) { mini.fillStyle = '#7ee0a0'; mini.fillRect(l.x - 24, l.y - 24, 48, 48); }
     for (const e of s.enemies) {
-      mini.fillStyle = e.type === 'pylon' ? '#8ae6ff' : e.type === 'sapper' ? '#ffb070' : '#ff5a4a';
-      mini.beginPath(); mini.arc(e.x, e.y, e.boss ? 46 : 26, 0, core.TAU); mini.fill();
+      mini.fillStyle = e.hunter ? '#7ce0ff' : e.type === 'pylon' ? '#8ae6ff' : e.type === 'sapper' ? '#ffb070' : '#ff5a4a';
+      mini.beginPath(); mini.arc(e.x, e.y, e.boss ? 46 : e.hunter ? 32 : 26, 0, core.TAU); mini.fill();
     }
     for (const a of s.allies || []) {
       mini.fillStyle = a.type === 'medic' ? '#5effa8' : a.type === 'vanguard' ? '#7ee8ff' : '#4ee4c2';
@@ -635,7 +659,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       mini.strokeStyle = Math.sin(time * 16) > 0 ? '#ff643c' : '#7ec8ff'; mini.lineWidth = 28;
       mini.beginPath(); mini.arc(z.x, z.y, z.radius, 0, core.TAU); mini.stroke();
     }
-    for (const a of s.anomalies) { mini.fillStyle = '#c38bff'; mini.beginPath(); mini.arc(a.x, a.y, 34, 0, core.TAU); mini.fill(); }
+    for (const a of s.anomalies) {
+      mini.fillStyle = (a.dormant ?? 0) > 0 && Math.sin(time * 8) > 0 ? '#7ee0a0' : '#c38bff';
+      mini.beginPath(); mini.arc(a.x, a.y, 34, 0, core.TAU); mini.fill();
+    }
     const p = s.player;
     mini.fillStyle = '#ffd27a';
     mini.save(); mini.translate(p.x, p.y); mini.rotate(p.angle);

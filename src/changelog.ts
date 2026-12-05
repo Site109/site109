@@ -7,6 +7,28 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.5.0',
+    date: '2026-12-05',
+    title: {
+      en: 'Field Recontainment and GOC Hunter Squads',
+      zh: '异常现场收容机制与 GOC 精锐猎杀小队',
+    },
+    items: {
+      en: [
+        'Fixed SCP-173 and SCP-049 damage immunity so all three breached anomalies can be suppressed into dormant containment state',
+        'Added combat field recontainment where players and autonomous Nu-7 allies can seal suppressed dormant anomalies back into their cells',
+        'Updated GOC combat AI so active breached anomalies become the absolute priority target for every hostile unit on site',
+        'Dispatched a full-elite GOC hunter-killer squad whenever containment breaches occur',
+      ],
+      zh: [
+        '修复 SCP-173 与 SCP-049 无法受击压制的缺陷 所有突破收容的异常均可被火力击入休眠状态',
+        '新增战地现场收容机制 玩家按住 E 与自主友军小队均可在异常休眠期间就地封印并恢复收容间',
+        '调整 GOC 敌军 AI 在异常未重新收容或压制前 全员敌军将异常设为绝对优先攻击目标',
+        '每次收容失效触发后 GOC 将从最近突破口紧急出动精锐猎杀小队前去消灭异常',
+      ],
+    },
+  },
+  {
     version: '0.4.15',
     date: '2026-12-05',
     title: {

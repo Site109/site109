@@ -169,17 +169,35 @@ export class AllySystem {
     for (const cell of this.run.cells) {
       if (cell.charge) cell.charge.allyDefusing = false;
     }
+    for (const anomaly of this.run.anomalies) {
+      anomaly.allyRecontaining = false;
+    }
     const alive = this.run.allies.filter(a => !a.dead);
     if (!alive.length) return;
 
     const activeCells = this.run.cells.filter(c => c.charge);
+    const dormantAnomalies = this.run.anomalies.filter(an => (an.dormant ?? 0) > 0);
     const dangerAllies = new Map<Ally, Threat | null>();
     const defuseAssignments = new Map<Ally, ContainmentCell>();
+    const recontainAssignments = new Map<Ally, Anomaly>();
     const escortAssignments = new Map<Ally, Ally>();
 
     for (const a of alive) dangerAllies.set(a, this.dangerAt(a));
 
     const taken = new Set<Ally>();
+    const pickEscort = (anchor: Ally, tx: number, ty: number) => {
+      let bestEscort: Ally | null = null;
+      let escortScore = Infinity;
+      for (const a of alive) {
+        if (taken.has(a) || dangerAllies.get(a) || a.type === 'marksman') continue;
+        const score = core.dist(a.x, a.y, tx, ty) - (a.type === 'vanguard' ? 140 : 0);
+        if (score < escortScore) { escortScore = score; bestEscort = a; }
+      }
+      if (bestEscort) {
+        taken.add(bestEscort);
+        escortAssignments.set(bestEscort, anchor);
+      }
+    };
     for (const cell of activeCells) {
       let bestDefuser: Ally | null = null;
       let bestDist = Infinity;
@@ -191,17 +209,21 @@ export class AllySystem {
       if (bestDefuser) {
         taken.add(bestDefuser);
         defuseAssignments.set(bestDefuser, cell);
-        let bestEscort: Ally | null = null;
-        let escortScore = Infinity;
-        for (const a of alive) {
-          if (taken.has(a) || dangerAllies.get(a) || a.type === 'marksman') continue;
-          const score = core.dist(a.x, a.y, cell.x, cell.padY) - (a.type === 'vanguard' ? 140 : 0);
-          if (score < escortScore) { escortScore = score; bestEscort = a; }
-        }
-        if (bestEscort) {
-          taken.add(bestEscort);
-          escortAssignments.set(bestEscort, bestDefuser);
-        }
+        pickEscort(bestDefuser, cell.x, cell.padY);
+      }
+    }
+    for (const anomaly of dormantAnomalies) {
+      let bestKeeper: Ally | null = null;
+      let bestDist = Infinity;
+      for (const a of alive) {
+        if (taken.has(a) || dangerAllies.get(a)) continue;
+        const d = core.dist(a.x, a.y, anomaly.x, anomaly.y) - (a.type === 'medic' ? 35 : a.type === 'rifleman' ? 20 : 0);
+        if (d < bestDist) { bestDist = d; bestKeeper = a; }
+      }
+      if (bestKeeper) {
+        taken.add(bestKeeper);
+        recontainAssignments.set(bestKeeper, anomaly);
+        pickEscort(bestKeeper, anomaly.x, anomaly.y);
       }
     }
 
@@ -218,6 +240,7 @@ export class AllySystem {
         visibleContacts,
         dangerAllies.get(a) ?? null,
         defuseAssignments.get(a) ?? null,
+        recontainAssignments.get(a) ?? null,
         escortAssignments.get(a) ?? null,
         focus,
       );
@@ -228,7 +251,7 @@ export class AllySystem {
   private collectTargets(): (Enemy | Anomaly)[] {
     return [
       ...this.run.enemies.filter(e => !e.dead && e.grace <= 0),
-      ...this.run.anomalies.filter(a => a.kind === 'scp106' && !(a.dormant > 0)),
+      ...this.run.anomalies.filter(a => !(a.dormant > 0)),
     ];
   }
 
@@ -286,6 +309,7 @@ export class AllySystem {
     bestTarget: Enemy | Anomaly | null,
     danger: Threat | null,
     defuseCell: ContainmentCell | null,
+    recontainAnomaly: Anomaly | null,
     escortUnit: Ally | null,
     combat: boolean,
   ): void {
@@ -295,6 +319,12 @@ export class AllySystem {
       a.ai.mode = 'defuse';
       a.ai.defuseCell = defuseCell;
       a.ai.goal = { x: defuseCell.charge.x, y: defuseCell.charge.y };
+      return;
+    }
+    if (combat && recontainAnomaly && (recontainAnomaly.dormant ?? 0) > 0) {
+      a.ai.mode = 'recontain';
+      a.ai.recontainAnomaly = recontainAnomaly;
+      a.ai.goal = { x: recontainAnomaly.x, y: recontainAnomaly.y };
       return;
     }
     if (!combat) {
@@ -318,6 +348,10 @@ export class AllySystem {
       const blockAngle = Math.atan2(bestTarget.y - escortUnit.y, bestTarget.x - escortUnit.x);
       const anchor = { x: escortUnit.x + Math.cos(blockAngle) * 48, y: escortUnit.y + Math.sin(blockAngle) * 48 };
       a.ai.goal = siteMap.open(anchor.x, anchor.y, a.r + 1) ? anchor : { x: escortUnit.x, y: escortUnit.y };
+    } else if (escortUnit) {
+      a.ai.mode = 'escort';
+      a.ai.escortUnit = escortUnit;
+      a.ai.goal = { x: escortUnit.x, y: escortUnit.y };
     } else if (a.type === 'vanguard' && bestTarget && this.run.squadOrder !== 'assault') {
       const player = this.run.player;
       if (core.dist(bestTarget.x, bestTarget.y, player.x, player.y) < 210) {
@@ -375,6 +409,19 @@ export class AllySystem {
     return true;
   }
 
+  private tryRecontainAnomaly(a: Ally, dt: number, anomaly: Anomaly | null): boolean {
+    if (!anomaly || !(anomaly.dormant > 0)) return false;
+    const d = core.dist(a.x, a.y, anomaly.x, anomaly.y);
+    if (d > 64 || (d > 50 && !clear(a, anomaly))) return false;
+    anomaly.allyRecontaining = true;
+    a.angle = core.turnTo(a.angle, Math.atan2(anomaly.y - a.y, anomaly.x - a.x), dt * 9);
+    anomaly.recontain = (anomaly.recontain || 0) + dt * 0.65;
+    if (anomaly.recontain >= 1.8) {
+      this.run.recontainAnomaly(anomaly, false);
+    }
+    return true;
+  }
+
   private updateOne(
     a: Ally,
     dt: number,
@@ -383,6 +430,7 @@ export class AllySystem {
     visibleContacts: readonly Point[],
     danger: Threat | null,
     defuseCell: ContainmentCell | null,
+    recontainAnomaly: Anomaly | null,
     escortUnit: Ally | null,
     focus: Enemy | Anomaly | null,
   ): void {
@@ -413,20 +461,20 @@ export class AllySystem {
       a.ai.contact = null;
     }
 
-    this.planAllyGoal(a, alive, bestTarget, danger, defuseCell, escortUnit, combat);
+    this.planAllyGoal(a, alive, bestTarget, danger, defuseCell, recontainAnomaly, escortUnit, combat);
 
-    if (combat && this.tryDefuseCharge(a, dt, defuseCell)) return;
+    if (combat && (this.tryDefuseCharge(a, dt, defuseCell) || this.tryRecontainAnomaly(a, dt, recontainAnomaly))) return;
 
     // Movement steering.
     const goal = a.ai.goal;
-    const stopDist = a.ai.mode === 'defuse' ? 14 : 18;
+    const stopDist = a.ai.mode === 'defuse' || a.ai.mode === 'recontain' ? 14 : 18;
     const waypoint = goal && core.dist2(a.x, a.y, goal.x, goal.y) > stopDist ** 2 ? siteMap.waypoint(a, goal.x, goal.y) : null;
     const moveAngle = waypoint ? Math.atan2(waypoint.y - a.y, waypoint.x - a.x) : a.angle;
     const aimAngle = bestTarget ? Math.atan2(bestTarget.y - a.y, bestTarget.x - a.x) : moveAngle;
     const turnRate = def.frontGuard?.turnRate ?? 8.5;
     a.angle = core.turnTo(a.angle, a.ai.mode === 'evade' || !bestTarget ? moveAngle : aimAngle, dt * turnRate);
     if (waypoint) {
-      const pace = a.ai.mode === 'defuse' || a.ai.mode === 'evade' ? 1.08 : bestTarget ? 0.88 : 1.02;
+      const pace = a.ai.mode === 'defuse' || a.ai.mode === 'recontain' || a.ai.mode === 'evade' ? 1.08 : bestTarget ? 0.88 : 1.02;
       this.steer(a, moveAngle, dt, pace, alive, waypoint);
     }
 
@@ -438,7 +486,7 @@ export class AllySystem {
   }
 
   private steer(a: Ally, angle: number, dt: number, speedMul: number, alive: readonly Ally[], waypoint: Point): void {
-    const sepWeight = a.ai.mode === 'defuse' ? 0.2 : 0.85;
+    const sepWeight = a.ai.mode === 'defuse' || a.ai.mode === 'recontain' ? 0.2 : 0.85;
     const pace = a.speed * speedMul * (a.elite ? 1.08 : 1);
     steerBody(a, angle, dt, pace, alive, sepWeight, 8, 0.45, 0.065, false, waypoint);
   }
@@ -519,6 +567,8 @@ export class AllySystem {
         else if (t.boss) score += 150;
         else if (t.type === 'marksman') score += 110;
         score += (1 - t.hp / t.max) * 170;
+      } else {
+        score += 180;
       }
       const near = core.dist(t.x, t.y, player.x, player.y);
       if (near < 200) score += 200 - near;
@@ -544,6 +594,8 @@ export class AllySystem {
         else if (t.type === 'breacher' && d < 160) priority += 280;
         else if (t.boss) priority += 100;
         if (a.type === 'vanguard' && this.run.squadOrder !== 'assault' && core.dist(t.x, t.y, player.x, player.y) < 190) priority += 160;
+      } else {
+        priority += 140;
       }
       if (priority > bestScore) { bestScore = priority; best = t; }
     }

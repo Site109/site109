@@ -42,6 +42,7 @@ export function computeWaveBounds(
   allowZombies: boolean,
   collective = false,
   airdropped = false,
+  allowHunters = false,
 ): WaveBounds {
   const diff = data.DIFFS.find(d => d.id === diffId) ?? data.DIFFS[1];
   let baseUnitCount = 0;
@@ -100,16 +101,27 @@ export function computeWaveBounds(
     if (wave >= 2) sapperCount += airdropUnitCount;
   }
 
-  const maxZombies = allowZombies ? nonBossCount + reinforceCount + airdropUnitCount : 0;
-  const maxWaveKills = baseUnitCount + reinforceCount + airdropUnitCount + maxZombies;
+  let hunterCount = 0;
+  let recontainCount = 0;
+  if (allowHunters) {
+    hunterCount = collective ? 28 : 16;
+    recontainCount = 4;
+    reinforceScore += hunterCount * 320;
+    reinforceReward += hunterCount * 40;
+  }
+
+  const maxZombies = allowZombies ? nonBossCount + reinforceCount + airdropUnitCount + hunterCount : 0;
+  const maxWaveKills = baseUnitCount + reinforceCount + airdropUnitCount + hunterCount + maxZombies;
   const maxWaveScore =
     Math.ceil((baseScore + reinforceScore + maxZombies * data.ENEMY.zombie.score) * diff.score * 1.4 * 4.0) +
     sapperCount * Math.round(300 * diff.score) +
+    recontainCount * Math.round(450 * diff.score) +
     Math.round((350 + 3 * 130) * diff.score) +
     maxWaveKills + 20;
   const maxWaveCredits =
     Math.ceil((baseReward + reinforceReward + maxZombies * data.ENEMY.zombie.reward) * diff.reward * 1.4) +
     sapperCount * 70 +
+    recontainCount * 110 +
     Math.round((145 + wave * 29 + 3 * 32) * diff.reward) +
     maxWaveKills + 20;
 

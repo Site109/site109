@@ -952,6 +952,8 @@ h1 strong { text-shadow: 0 0 2.4rem #ff6a3d40; }
 .banner.reinforce span { color: #ffd0b5; }
 .banner.airdrop strong { color: #ff7a4a; }
 .banner.airdrop span { color: #9ad8ff; }
+.banner.hunter strong { color: #7ce0ff; }
+.banner.hunter span { color: #ff9a7a; }
 .banner.end strong { color: var(--hot); font-size: clamp(2.4rem, 7vw, 5.4rem); }
 .banner.end span { max-width: 40rem; white-space: normal; color: var(--paper); }
 #notifications div { animation: slide .25s ease-out; }

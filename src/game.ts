@@ -399,6 +399,7 @@ export class Operation {
     this.devices = this.devices.filter(d => d.type !== 'frag');
     this.marks.length = 0;
     this.rallyBeacon = null;
+    for (const a of this.anomalies) a.allyRecontaining = false;
     const bonus = Math.round((145 + this.wave * 29 + this.intact * 32) * this.diff.reward);
     this.credits = this.guard.addCredits(bonus);
     this.score = this.guard.addScore(Math.round((350 + this.intact * 130) * this.diff.score));
@@ -955,6 +956,24 @@ export class Operation {
       }
     }
     audio.siren(this.cells.some(c => c.charge));
+    for (let i = this.anomalies.length - 1; i >= 0; i--) {
+      const a = this.anomalies[i];
+      if (!(a.dormant > 0)) { a.recontain = 0; continue; }
+      if (this.interaction) {
+        if (!a.allyRecontaining) a.recontain = Math.max(0, (a.recontain || 0) - dt * 0.45);
+        continue;
+      }
+      if (near(a, 78)) {
+        if (input.interact) a.recontain = (a.recontain || 0) + dt;
+        else if (!a.allyRecontaining) a.recontain = Math.max(0, (a.recontain || 0) - dt * 0.45);
+        this.interaction = { key: 'w_recontain', progress: Math.min(1, (a.recontain || 0) / 1.8) };
+        if ((a.recontain || 0) >= 1.8) {
+          this.recontainAnomaly(a, true);
+        }
+      } else if (!a.allyRecontaining) {
+        a.recontain = Math.max(0, (a.recontain || 0) - dt * 0.45);
+      }
+    }
     for (const locker of this.lockers) {
       locker.cd = Math.max(0, locker.cd - dt);
       if (this.interaction || !near(locker, 68)) continue;
@@ -969,13 +988,56 @@ export class Operation {
     }
   }
 
+  recontainAnomaly(a: Anomaly, byPlayer: boolean) {
+    const c = a.cell;
+    this.anomalies = this.anomalies.filter(item => item !== a);
+    this.enemies = this.enemies.filter(e => e.type !== 'zombie' || e.from !== c.index);
+    siteMap.setDoor(c.index, true);
+    c.hp = Math.max(c.hp, 40);
+    const dy = c.doorRow * siteMap.tile + 16;
+    this.fx(a.x, a.y, { type: 'ring', color: '#7ee0a0', radius: 130, duration: 0.75, bright: true });
+    this.fx(c.x, dy, { type: 'ring', color: '#c38bff', radius: 110, duration: 0.65 });
+    effects.sparks(a.x, a.y, '#7ee0a0', 18, 280);
+    effects.light(a.x, a.y, 210, '#7ee0a0', 0.45, 0.9);
+    audio.play('defuse', a);
+    this.notify(byPlayer ? 'alert_recontain' : 'alert_ally_recontain', { s: c.scp });
+    if (byPlayer) {
+      this.credits = this.guard.addCredits(110);
+      this.score = this.guard.addScore(Math.round(450 * this.diff.score));
+    }
+  }
+
+  deployHunterSquad(cell: ContainmentCell) {
+    const sides: readonly EntrySide[] = ['N', 'W', 'E'];
+    const ordered = [...sides].sort((a, b) => {
+      const pa = siteMap.entries[a][0];
+      const pb = siteMap.entries[b][0];
+      return core.dist2(pa.x, pa.y, cell.x, cell.y) - core.dist2(pb.x, pb.y, cell.x, cell.y);
+    });
+    const units: EnemyType[] = this.collective
+      ? ['shield', 'shield', 'adept', 'marksman', 'marksman', 'breacher', 'trooper']
+      : ['shield', 'adept', 'marksman', 'breacher'];
+    units.forEach((type, idx) => {
+      const pts = siteMap.entries[ordered[idx % 2]];
+      const pt = pts[idx % pts.length];
+      this.threats.spawn(type, pt, { elite: true, hunter: true, grace: 0.65 });
+      effects.sparks(pt.x, pt.y, '#7ce0ff', 10, 220);
+      this.fx(pt.x, pt.y, { type: 'ring', radius: 52, color: '#7ce0ff', duration: 0.5, bright: true });
+    });
+    this.banner = { title: 'hunter_title', subtitle: 'hunter_sub', vars: { s: cell.scp, n: units.length }, until: this.time + 2.8 };
+    this.notify('alert_hunter', { s: cell.scp, n: units.length }, 'danger');
+    this.radio('c_goc', 'com_hunter_goc', { s: cell.scp }, 1.6);
+    this.radio('c_site', 'com_hunter_site', { s: cell.scp }, 4.6);
+    audio.play('horn', { ui: true, p: 1.05 });
+  }
+
   breach(cell: ContainmentCell) {
     this.notify('alert_breach', { s: cell.scp }, 'danger');
     this.radio('c_site', 'com_' + cell.scp);
     if (this.intact === 1) this.radio('c_o5', 'com_lost2');
     siteMap.setDoor(cell.index, false);
     this.anomalies.push({ kind: cell.anomaly, cell, x: cell.x, y: cell.y, r: 15, angle: -Math.PI / 2,
-      health: 560, dormant: 0, cd: 1.2, step: 0, hop: 0 });
+      health: 560, dormant: 0, cd: 1.2, step: 0, hop: 0, recontain: 0 });
     const dy = cell.doorRow * siteMap.tile + 16;
     effects.debris(cell.x, dy, 26, '#3d4550', 420);
     effects.dust(cell.x, dy, 14, '#6d7278');
@@ -985,5 +1047,6 @@ export class Operation {
     audio.play('clang', { x: cell.x, y: dy });
     this.fx(cell.x, dy, { type: 'ring', color: '#ff7a3d', radius: 170, duration: 1.1, bright: true });
     if (!this.intact) this.finish('lost');
+    else this.deployHunterSquad(cell);
   }
 }

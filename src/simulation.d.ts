@@ -7,7 +7,7 @@ export type Phase = 'combat' | 'armory' | 'finished';
 export type Outcome = 'win' | 'kia' | 'lost';
 export type Team = 'hostile' | 'player' | 'sentry' | 'ally';
 export type AllyType = 'rifleman' | 'vanguard' | 'medic' | 'marksman';
-export type AllyMode = 'defuse' | 'escort' | 'heal' | 'engage' | 'rally' | 'evade';
+export type AllyMode = 'defuse' | 'recontain' | 'escort' | 'heal' | 'engage' | 'rally' | 'evade';
 export type SquadOrder = 'auto' | 'defend' | 'assault';
 export interface RallyBeacon extends Point { life: number; max: number }
 export interface AirdropZone extends Point { radius: number; life: number; max: number }
@@ -20,6 +20,7 @@ export interface AllyMind {
   contact?: Contact | null;
   healTarget?: Ally | Player | null;
   defuseCell?: ContainmentCell | null;
+  recontainAnomaly?: Anomaly | null;
   escortUnit?: Ally | null;
 }
 export interface Ally extends CollisionBody {
@@ -61,12 +62,13 @@ export interface Locker extends Point { cd: number }
 export interface Anomaly extends CollisionBody {
   kind: AnomalyId; cell: ContainmentCell; angle: number; health: number; dormant: number;
   cd: number; step: number; hop: number; watched?: boolean;
+  recontain?: number; allyRecontaining?: boolean;
 }
 export interface Enemy extends CollisionBody {
   type: EnemyType; angle: number; hp: number; max: number; speed: number; cd: number; grace: number;
   boss: boolean; wards: number; ward: number; hit: number; step: number; swing: number;
   lock: number; lockAngle: number; planting: number; armed: number; stomp: number;
-  dead?: boolean; elite?: boolean; from?: number; ai?: EnemyMind; kick?: number; flash?: number;
+  dead?: boolean; elite?: boolean; hunter?: boolean; from?: number; ai?: EnemyMind; kick?: number; flash?: number;
   flinchX?: number; flinchY?: number;
   target?: ContainmentCell | null; warded?: boolean; wardRetryAt?: number; special?: number;
   casts?: number; burst?: number; spin?: number; drones?: boolean; podReady?: boolean;

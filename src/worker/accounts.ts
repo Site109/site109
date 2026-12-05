@@ -561,10 +561,12 @@ async function validateWaveDelta(
 ): Promise<{ saveRow: SaveRow | null; prevCp: RunCheckpoint | null } | Response> {
   const saveRow = await loadAccountSave(db, userId);
   const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
-  const prevCellBBreached = prevCp ? prevCp.cells[1] === 0 : false;
+  const prevCells = prevCp ? prevCp.cells : [100, 100, 100];
+  const allowZombies = prevCells[1] <= 40 || stats.cells[1] <= 40;
+  const allowHunters = prevCells.some(hp => hp < 100) || stats.cells.some(hp => hp < 100);
   const bounds = computeWaveBounds(
-    stats.wave, session.difficulty, Boolean(session.reinforce_armed), prevCellBBreached || stats.cells[1] === 0,
-    isCollectiveMode(session.mode), Boolean(session.airdrop_armed),
+    stats.wave, session.difficulty, Boolean(session.reinforce_armed), allowZombies,
+    isCollectiveMode(session.mode), Boolean(session.airdrop_armed), allowHunters,
   );
 
   const dScore = stats.score - session.score;

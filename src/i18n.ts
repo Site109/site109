@@ -368,6 +368,17 @@ const en = {
     alert_reinforce: 'Reinforcement protocol · +{n} hostiles',
     com_reinforce_goc: 'Remote reinforcement delivery protocol engaged. Deploying reserve strike team.',
     com_reinforce_site: 'Warning: Coalition remote reinforcement drop detected on outer perimeter.',
+    w_recontain: 'Hold E  Recontain',
+    touch_recontain: 'Hold Use to recontain',
+    pad_recontain: 'Hold B to recontain',
+    alert_ally_recontain: 'Allies recontained SCP-{s}',
+    alert_anomaly_suppressed: 'SCP-{s} suppressed  seal now',
+    alert_anomaly_goc_suppressed: 'GOC suppressed SCP-{s}  seal now',
+    hunter_title: 'GOC Strike Squad Deployed',
+    hunter_sub: '{n} elite hunters closing on SCP-{s}',
+    alert_hunter: 'GOC elite squad · +{n} hunting SCP-{s}',
+    com_hunter_goc: 'Anomaly SCP-{s} uncontained. All units lock target; hunter-killer squad deploying now.',
+    com_hunter_site: 'Warning: GOC shifted full priority to SCP-{s} and deployed an elite elimination team. Suppress and seal it first.',
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -736,6 +747,17 @@ const zh: Record<keyof typeof en, string> = {
     alert_reinforce: '远程增援协议启动 · 敌军 +{n}',
     com_reinforce_goc: '联盟远程增援投送协议已启动，正在向站点投放预备打击分队。',
     com_reinforce_site: '警报：外围防区侦测到联盟远程增援投送信号，注意多线拦截。',
+    w_recontain: '按住 E 现场收容',
+    touch_recontain: '按住交互现场收容',
+    pad_recontain: '按住 B 现场收容',
+    alert_ally_recontain: '友军已重新收容 SCP-{s}',
+    alert_anomaly_suppressed: 'SCP-{s} 已被压制 请立即现场收容',
+    alert_anomaly_goc_suppressed: '联盟火力压制了 SCP-{s} 抓紧前往收容',
+    hunter_title: 'GOC 精锐猎杀小队出动',
+    hunter_sub: '{n} 名精锐猎手正在突进拦截 SCP-{s}',
+    alert_hunter: 'GOC 精锐猎杀小队 · +{n} 正在猎杀 SCP-{s}',
+    com_hunter_goc: '异常 SCP-{s} 已脱离收容！全员立刻转移最高火力优先击杀，精锐清剿分队已出动。',
+    com_hunter_site: '警报：GOC 已将突破收容的 SCP-{s} 设为绝对优先目标并派出精锐分队！趁其被压制休眠时靠近进行现场收容。',
 };
 
 export const STR: Record<Language, Record<string, string>> = { en, zh };

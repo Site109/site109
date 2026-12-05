@@ -477,6 +477,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     $('banner').classList.toggle('clear', !!(s.banner && s.banner.title === 'wave_clear'));
     $('banner').classList.toggle('reinforce', !!(s.banner && s.banner.title === 'reinforce_title'));
     $('banner').classList.toggle('airdrop', !!(s.banner && s.banner.title === 'airdrop_title'));
+    $('banner').classList.toggle('hunter', !!(s.banner && s.banner.title === 'hunter_title'));
     if (!$('banner').hidden && s.banner) {
       text('banner-title', t(s.banner.title, s.banner.vars));
       text('banner-sub', t(s.banner.subtitle, s.banner.vars));
@@ -571,6 +572,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       if (controls.touch || controls.usingPad) {
         const device = controls.touch ? 'touch' : 'pad';
         if (key === 'w_defuse') key = device + '_defuse';
+        if (key === 'w_recontain') key = device + '_recontain';
         if (key === 'w_ammo') key = device + '_resupply';
       }
       text('interaction-label', t(key));

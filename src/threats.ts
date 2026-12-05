@@ -14,7 +14,7 @@ const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 480, breacher
 export class ThreatSystem {
   constructor(private readonly run: Operation) {}
 
-  spawn(type: EnemyType, point: Point, options: Partial<Pick<Enemy, 'elite' | 'from' | 'grace' | 'angle'>> = {}): Enemy {
+  spawn(type: EnemyType, point: Point, options: Partial<Pick<Enemy, 'elite' | 'hunter' | 'from' | 'grace' | 'angle'>> = {}): Enemy {
     const def = data.ENEMY[type];
     const max = (def?.hp || 55) * this.run.diff.hp * (this.run.def.hpMul || 1) * (options.elite ? 1.5 : 1);
     const e: Enemy = { ...point, type, hp: max, max, r: def?.r || 12, speed: def?.speed || 132,
@@ -26,7 +26,13 @@ export class ThreatSystem {
     }
     if (type !== 'zombie' && type !== 'pylon') e.ai = this.run.tactics.makeEnemyMind(e);
     this.run.enemies.push(e);
-    this.run.fx(e.x, e.y, { type: 'ring', radius: e.r * 2.3, color: e.boss ? '#ff9a4a' : '#5cc6ff', duration: 0.6 });
+    this.run.fx(e.x, e.y, {
+      type: 'ring',
+      radius: e.r * (options.hunter ? 3.0 : 2.3),
+      color: options.hunter ? '#7ce0ff' : e.boss ? '#ff9a4a' : '#5cc6ff',
+      duration: options.hunter ? 0.75 : 0.6,
+      bright: !!options.hunter,
+    });
     if (e.boss) {
       audio.play('rise', e);
       this.run.shake = Math.max(this.run.shake, 0.6);
@@ -51,7 +57,18 @@ export class ThreatSystem {
     audio.play(sound, e);
   }
 
-  private pickTarget(e: Enemy): Player | Ally {
+  private pickTarget(e: Enemy): Player | Ally | Anomaly {
+    const activeAnomalies = this.run.anomalies.filter(a => !(a.dormant > 0));
+    if (activeAnomalies.length) {
+      let bestAnomaly = activeAnomalies[0];
+      let bestScore = Infinity;
+      for (const a of activeAnomalies) {
+        let score = core.dist(e.x, e.y, a.x, a.y);
+        if (siteMap.trace(e.x, e.y, a.x, a.y) === 1) score -= 260;
+        if (score < bestScore) { bestScore = score; bestAnomaly = a; }
+      }
+      return bestAnomaly;
+    }
     const p = this.run.player;
     const allies = this.run.allies;
     if (!allies.length) return p;
@@ -330,12 +347,18 @@ export class ThreatSystem {
     a.cd -= dt;
     if (a.dormant > 0) {
       a.dormant -= dt;
-      if (a.dormant <= 0 && a.kind === 'scp106') {
-        // resurface near the operative from a corrosion pool
-        const spot = siteMap.randomFloorNear(p.x, p.y, 160, 260) || { x: a.x, y: a.y };
-        a.x = spot.x; a.y = spot.y;
-        effects.corrosion(a.x, a.y, 46);
-        audio.play('growl', a);
+      if (a.dormant <= 0) {
+        a.recontain = 0;
+        if (a.kind === 'scp106') {
+          // resurface near the operative from a corrosion pool
+          const spot = siteMap.randomFloorNear(p.x, p.y, 160, 260) || { x: a.x, y: a.y };
+          a.x = spot.x; a.y = spot.y;
+          effects.corrosion(a.x, a.y, 46);
+          audio.play('growl', a);
+        } else {
+          this.run.fx(a.x, a.y, { type: 'ring', radius: 72, color: '#c38bff', duration: 0.6, bright: true });
+          audio.play(a.kind === 'scp173' ? 'scrape' : 'growl', a);
+        }
       }
       return;
     }
@@ -343,13 +366,21 @@ export class ThreatSystem {
     const alive = p.hp > 0;
     const preyList: (Enemy | Player | Ally)[] = [
       ...this.run.enemies.filter(e => !e.dead && !e.boss && e.type !== 'pylon' && e.type !== 'zombie' && e.type !== 'drone'),
-      ...this.run.allies.filter(a => !a.dead),
+      ...this.run.allies.filter(u => !u.dead),
     ];
     const prey = preyList
       .reduce<Enemy | Player | Ally | null>((nearest, e) => !nearest || core.dist2(a.x, a.y, e.x, e.y) < core.dist2(a.x, a.y, nearest.x, nearest.y) ? e : nearest, alive ? p : null);
     if (!prey) return;
-    const watched = alive && core.dist(a.x, a.y, p.x, p.y) < 620 &&
+    let watched = alive && core.dist(a.x, a.y, p.x, p.y) < 620 &&
       Math.abs(core.angDiff(p.angle, Math.atan2(a.y - p.y, a.x - p.x))) < 0.55 && siteMap.trace(p.x, p.y, a.x, a.y) === 1;
+    if (!watched && a.kind === 'scp173') {
+      watched = this.run.allies.some(u =>
+        !u.dead &&
+        core.dist(a.x, a.y, u.x, u.y) < 560 &&
+        Math.abs(core.angDiff(u.angle, Math.atan2(a.y - u.y, a.x - u.x))) < 0.62 &&
+        siteMap.trace(u.x, u.y, a.x, a.y) === 1,
+      );
+    }
     a.watched = watched;
     if (a.kind === 'scp173' && watched) { a.hop = 0; return; }
     const reach = core.dist(a.x, a.y, prey.x, prey.y) <= a.r + prey.r + 7 && siteMap.trace(a.x, a.y, prey.x, prey.y) === 1;
@@ -402,7 +433,7 @@ export class ThreatSystem {
   }
 
   /* Atlas specials: ground-pound when crowded, saturation salvo on marked ground */
-  exoSpecial(e: Enemy, dt: number, distance: number, angle: number, sight: boolean, target: Player | Ally = this.run.player): boolean {
+  exoSpecial(e: Enemy, dt: number, distance: number, angle: number, sight: boolean, target: Player | Ally | Anomaly = this.run.player): boolean {
     const p = target;
     if (e.stomp > 0) {
       e.stomp -= dt;
@@ -412,8 +443,11 @@ export class ThreatSystem {
         audio.play('servo', e);
         this.run.shake = Math.max(this.run.shake, 0.7);
         if (distance < 165 && siteMap.trace(e.x, e.y, p.x, p.y) === 1) {
-          strikeFriendly(this.run, p, p === this.run.player ? 32 : 40, e.x, e.y, true);
-          siteMap.move(p, Math.cos(angle) * 60, Math.sin(angle) * 60);
+          if ('kind' in p) this.run.combat.strike(p, 95, e.x, e.y, true, 160, { byEnemy: true });
+          else {
+            strikeFriendly(this.run, p, p === this.run.player ? 32 : 40, e.x, e.y, true);
+            siteMap.move(p, Math.cos(angle) * 60, Math.sin(angle) * 60);
+          }
         }
         e.special = 2.2;
       }

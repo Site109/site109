@@ -2,6 +2,17 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.5.0] - 2026-12-05
+
+### Added
+- **Field Recontainment Mechanic**: Once any breached anomaly is suppressed into `dormant` state, Foundation players (holding `E` / Use within range) and autonomous MTF Nu-7 allies can deploy a field containment seal (`1.8s`) to permanently reseal the anomaly back into its cell (`40` structural HP restored) and purge its risen zombies.
+- **GOC Hunter-Killer Squads**: Whenever a containment breach occurs (`breach(cell)`), GOC immediately dispatches an elite hunter squad (`4` elites in Solo, `7` elites in Collective Ops) from the nearest perimeter entries with distinctive tactical visual rings and radio intercepts.
+
+### Fixed & Changed
+- Fixed damage immunity and target filtering in `src/combat.ts`, `src/enemy-ai.ts`, `src/threats.ts`, and `src/allies.ts` so all three anomalies (`scp173`, `scp049`, `scp106`) can take damage, be suppressed into dormancy, and block `scp173` movement under ally gaze as well.
+- Updated `src/threats.ts` and `src/enemy-ai.ts` so active breached anomalies become the absolute priority target for all GOC units on site.
+- Updated `src/anticheat.ts` and `src/worker/accounts.ts` bounds to account for breach hunter squads and field recontainment rewards.
+
 ## [0.4.15] - 2026-12-05
 
 ### Changed

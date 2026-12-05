@@ -46,26 +46,37 @@ export class CombatSystem {
 
   strike(
     e: Enemy | Anomaly, damage: number, x: number, y: number, piercing = false, knock = 0,
-    opts?: { hx?: number; hy?: number; shot?: Shot; heavy?: boolean; byAlly?: boolean },
+    opts?: { hx?: number; hy?: number; shot?: Shot; heavy?: boolean; byAlly?: boolean; byEnemy?: boolean },
   ): boolean {
     const angle = Math.atan2(e.y - y, e.x - x);
     const hx = opts?.hx ?? (e.x + Math.cos(angle + Math.PI) * e.r * 0.85);
     const hy = opts?.hy ?? (e.y + Math.sin(angle + Math.PI) * e.r * 0.85);
     if ('kind' in e) {
-      if (e.kind !== 'scp106' || e.dormant) return false;
-      e.health -= damage;
-      effects.impact(hx, hy, '#88677b', 0.9);
-      effects.blood(hx, hy, angle, 5, '#1a110c', 180);
+      if (e.dormant > 0) return false;
+      const armorMul = e.kind === 'scp173' && !piercing ? 0.65 : 1;
+      const dealt = damage * armorMul;
+      e.health -= dealt;
+      const impactCol = e.kind === 'scp173' ? '#d4c9b2' : e.kind === 'scp049' ? '#708468' : '#88677b';
+      effects.impact(hx, hy, impactCol, 0.9);
+      if (e.kind === 'scp173') effects.dust(hx, hy, 2, '#9a917f');
+      else effects.blood(hx, hy, angle, 5, e.kind === 'scp049' ? '#2c3d22' : '#1a110c', 180);
+      if (core.settings.dmgNums && !opts?.byEnemy) {
+        this.popup(e.x + core.rand(-6, 6), e.y - e.r - 8, Math.round(dealt), '#d8b6ff', dealt >= 100, e);
+      }
       if (opts?.shot) {
         this.mark(opts.shot, 'normal');
         audio.play('hitmarker', { ui: true, p: 0 });
       }
       if (e.health <= 0) {
-        e.dormant = 12;
-        e.health = 560;
-        effects.corrosion(e.x, e.y, 40);
-        this.run.fx(e.x, e.y, { type: 'ring', radius: 104, color: '#88677b', duration: 0.8 });
-        audio.play('growl', e);
+        const hunterBonus = opts?.byEnemy ? 20 : 15;
+        e.dormant = e.kind === 'scp173' ? hunterBonus + 2 : e.kind === 'scp049' ? hunterBonus : 14;
+        e.health = e.kind === 'scp173' ? 600 : 560;
+        e.recontain = 0;
+        if (e.kind === 'scp106') effects.corrosion(e.x, e.y, 40);
+        else effects.debris(e.x, e.y, 12, impactCol, 240);
+        this.run.fx(e.x, e.y, { type: 'ring', radius: 112, color: '#c38bff', duration: 0.85, bright: true });
+        this.run.notify(opts?.byEnemy ? 'alert_anomaly_goc_suppressed' : 'alert_anomaly_suppressed', { s: e.cell.scp });
+        audio.play(e.kind === 'scp173' ? 'clang' : 'growl', e);
       }
       return true;
     }
@@ -169,7 +180,7 @@ export class CombatSystem {
   }
 
   targets(): (Enemy | Anomaly)[] {
-    return [...this.run.enemies.filter(e => !e.dead), ...this.run.anomalies.filter(a => a.kind === 'scp106' && !a.dormant)];
+    return [...this.run.enemies.filter(e => !e.dead), ...this.run.anomalies.filter(a => !(a.dormant > 0))];
   }
 
   /* Stick and touch aim turns onto a visible target lying just off the aim line */
@@ -261,7 +272,11 @@ export class CombatSystem {
       let target: Enemy | Anomaly | Player | Ally | null = null;
       const targets: (Enemy | Anomaly | Player | Ally)[] = b.lob ? []
         : b.team === 'hostile'
-          ? [...(p.hp > 0 ? [p] : []), ...this.run.allies.filter(a => !a.dead && a.grace <= 0)]
+          ? [
+              ...(p.hp > 0 ? [p] : []),
+              ...this.run.allies.filter(a => !a.dead && a.grace <= 0),
+              ...this.run.anomalies.filter(a => !(a.dormant > 0)),
+            ]
           : this.targets();
       for (const e of targets) {
         const t = core.segCircle(b.x, b.y, tx, ty, e.x, e.y, e.r + (b.homing ? 3 : 0));
@@ -276,7 +291,7 @@ export class CombatSystem {
         } else if (target && isHostileEntity(target)) {
           const damage = b.damage * (b.falloff ? Math.max(0.25, 1 - b.traveled / b.falloff * 0.75) : 1);
           this.strike(target, damage, b.x, b.y, b.kind === 'rail', b.knock, {
-            hx: x, hy: y, shot: b.shot, heavy: b.kind === 'b12', byAlly: b.team === 'ally',
+            hx: x, hy: y, shot: b.shot, heavy: b.kind === 'b12', byAlly: b.team === 'ally', byEnemy: b.team === 'hostile',
           });
         } else if (wall < 1) {
           const back = b.angle + Math.PI;
@@ -325,6 +340,13 @@ export class CombatSystem {
         const ad = core.dist(x, y, ally.x, ally.y);
         if (ad < radius + ally.r && siteMap.trace(x, y, ally.x, ally.y) === 1) {
           this.run.alliesSystem.strikeAlly(ally, damage * (1 - 0.55 * Math.min(1, ad / radius)), x, y, true);
+        }
+      }
+      for (const a of this.run.anomalies) {
+        if (a.dormant > 0) continue;
+        const ad = core.dist(x, y, a.x, a.y);
+        if (ad < radius + a.r && siteMap.trace(x, y, a.x, a.y) === 1) {
+          this.strike(a, damage * (1 - 0.55 * Math.min(1, ad / radius)), x, y, true, 160, { byEnemy: true });
         }
       }
     }

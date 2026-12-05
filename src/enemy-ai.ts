@@ -4,10 +4,14 @@ import type { Point } from './core';
 import type { Operation } from './game';
 import { map as siteMap } from './map';
 import type { CollisionBody } from './map';
-import type { Ally, Contact, ContainmentCell, Enemy, EnemyMind, EnemyMode, Player, Threat } from './simulation';
+import type { Ally, Anomaly, Contact, ContainmentCell, Enemy, EnemyMind, EnemyMode, Player, Threat } from './simulation';
 import { FRAG_DRAG, grenadeDangerAt, hasClearSight } from './tactics-shared';
 
-type HostileTarget = Player | Ally;
+type HostileTarget = Player | Ally | Anomaly;
+
+function isTargetAlive(p: HostileTarget): boolean {
+  return 'kind' in p ? !(p.dormant > 0) : p.hp > 0;
+}
 
 /* Coalition decisions use sightings, sound and recent reports. Movement and weapons update every frame. */
 type EnemyWithMind = Enemy & { ai: EnemyMind };
@@ -266,6 +270,9 @@ export class EnemyTactics {
       ai.contact = ai.report = { x: target.x, y: target.y, vx, vy, at: now };
       if (target === p && p.flash > 0 && distance < 520 &&
         Math.abs(core.angDiff(p.angle, Math.atan2(e.y - p.y, e.x - p.x))) < 0.21) ai.pressureUntil = now + 0.65;
+    } else if ('kind' in target && isTargetAlive(target)) {
+      // An active anomaly breach overrides other leads so GOC teams actively hunt it across corridors.
+      ai.contact = { x: target.x, y: target.y, vx: 0, vy: 0, at: now };
     } else {
       if (ai.contact && now - ai.contact.at > tuning.memory) ai.contact = null;
       const other = nearbyAlly(this.run, e, (o, d) => {
@@ -302,7 +309,8 @@ export class EnemyTactics {
       }
     }
     if (e.type === 'drone' || e.boss) {
-      ai.goal = scout(e); ai.mode = 'search';
+      ai.goal = 'kind' in target && isTargetAlive(target) ? { x: target.x, y: target.y } : scout(e);
+      ai.mode = 'search';
       return;
     }
     const anchor = anchorFor(this.run, e, ai.contact);
@@ -398,7 +406,7 @@ export class EnemyTactics {
     return Math.atan2(p.y - e.y, p.x - e.x);
   }
 
-  enemySight(e: Enemy, p: Point & { hp: number }, distance: number): boolean {
-    return p.hp > 0 && distance <= 1350 && !M.solidAt(e.x, e.y) && clear(e, p);
+  enemySight(e: Enemy, p: HostileTarget, distance: number): boolean {
+    return isTargetAlive(p) && distance <= 1350 && !M.solidAt(e.x, e.y) && clear(e, p);
   }
 }

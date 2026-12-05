@@ -8,7 +8,7 @@ import type { Ally, Enemy, Player, Turret } from './simulation';
 interface GunSprite { len: number; w: number; mag?: number; glow?: string }
 interface HumanSprite extends CollisionBody { angle: number; step: number; hit?: number; kick?: number; ward?: number; elite?: boolean; flash?: number; flinchX?: number; flinchY?: number }
 export interface AnomalySprite extends CollisionBody {
-  kind: AnomalyId; cell: MapCell; angle: number; step?: number; dormant?: number; watched?: boolean;
+  kind: AnomalyId; cell: MapCell; angle: number; step?: number; dormant?: number; watched?: boolean; health?: number; recontain?: number;
 }
 
 export const art = (() => {
@@ -330,6 +330,7 @@ export const art = (() => {
   const scp173 = function (c: CanvasRenderingContext2D, a: AnomalySprite, time: number) {
     c.save();
     c.translate(a.x, a.y);
+    if ((a.dormant ?? 0) > 0) c.globalAlpha = 0.55;
     shadow(c, 3, 5, 18, 14, 0.45);
     c.rotate(a.angle);
     c.fillStyle = '#8f8676';
@@ -355,6 +356,7 @@ export const art = (() => {
   const scp049 = function (c: CanvasRenderingContext2D, a: AnomalySprite, time: number) {
     c.save();
     c.translate(a.x, a.y);
+    if ((a.dormant ?? 0) > 0) c.globalAlpha = 0.55;
     shadow(c, 3, 5, 17, 14, 0.42);
     c.rotate(a.angle);
     const sway = Math.sin((a.step || 0)) * 1.5;
