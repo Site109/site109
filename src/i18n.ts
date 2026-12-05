@@ -618,6 +618,15 @@ export function applyI18n(root: ParentNode = document) {
 }
 
 Object.assign(STR.en, {
+  account_open: 'Register or sign in', account_title: 'Account', account_register: 'Create account', account_login: 'Sign in',
+  account_username: 'Username', account_username_note: 'Use 3 to 24 letters or numbers with underscores or hyphens',
+  account_password: 'Password', account_password_note: 'Use at least 15 characters', account_confirm: 'Confirm password',
+  account_signed_in: 'Signed in as', account_logout: 'Sign out', account_created: 'Account created',
+  account_signed_out: 'Signed out', account_wait: 'Please wait', account_invalid_request: 'Could not complete this request',
+  account_invalid_username: 'Enter a valid username', account_invalid_password: 'Use a password between 15 and 128 characters',
+  account_mismatch: 'Passwords do not match', account_username_taken: 'That username is already taken',
+  account_invalid_credentials: 'Username or password is incorrect', account_rate_limited: 'Wait a minute before trying again',
+  account_unavailable: 'Account service temporarily unavailable',
   pwa_install: 'Install', pwa_install_btn: 'Install app', pwa_update: 'Update game',
   pwa_section: 'App and offline', pwa_installed: 'Running as installed app',
   pwa_preparing: 'Caching offline files', pwa_ready: 'Offline ready',
@@ -644,6 +653,15 @@ Object.assign(STR.en, {
 });
 
 Object.assign(STR.zh, {
+  account_open: '注册或登录', account_title: '账号', account_register: '创建账号', account_login: '登录',
+  account_username: '用户名', account_username_note: '使用 3 到 24 个文字或数字 可用下划线和连字符',
+  account_password: '密码', account_password_note: '至少使用 15 个字符', account_confirm: '确认密码',
+  account_signed_in: '当前账号', account_logout: '退出登录', account_created: '账号已创建',
+  account_signed_out: '已退出登录', account_wait: '请稍候', account_invalid_request: '无法完成请求',
+  account_invalid_username: '请输入符合要求的用户名', account_invalid_password: '请设置 15 到 128 个字符的密码',
+  account_mismatch: '两次输入的密码不一致', account_username_taken: '该用户名已被使用',
+  account_invalid_credentials: '用户名或密码错误', account_rate_limited: '尝试次数过多 请稍后再试',
+  account_unavailable: '账号服务暂不可用 请稍后再试',
   pwa_install: '安装', pwa_install_btn: '安装应用', pwa_update: '更新游戏',
   pwa_section: '应用与离线', pwa_installed: '已作为独立应用运行',
   pwa_preparing: '正在缓存离线资源', pwa_ready: '已可离线游玩',

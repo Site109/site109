@@ -18,6 +18,7 @@ function offlineBuild() {
     name: 'site109-offline',
     apply: 'build',
     async writeBundle({ dir }) {
+      if (this.environment.name !== 'client') return;
       const source = await readFile(new URL('./src/worker/sw.ts', import.meta.url), 'utf8');
       const paths = (await listFiles(dir)).filter(path => path !== 'sw.js').sort();
       const revision = createHash('sha256').update(source);
@@ -38,11 +39,16 @@ function offlineBuild() {
   };
 }
 
-export default defineConfig({
-  base: './',
-  build: {
-    target: 'es2020',
-    modulePreload: false,
-  },
-  plugins: [offlineBuild()],
+export default defineConfig(async () => {
+  const hosted = process.env.SITE109_CLOUDFLARE === '1';
+  const plugins = [offlineBuild()];
+  if (hosted) {
+    const { cloudflare } = await import('@cloudflare/vite-plugin');
+    plugins.push(cloudflare());
+  }
+  return {
+    base: './',
+    build: { target: 'es2020', modulePreload: false },
+    plugins,
+  };
 });

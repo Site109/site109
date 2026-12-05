@@ -291,6 +291,17 @@ h1 strong { color: var(--hot); font-weight: 900; margin-top: .12em; }
   .landscape-hint { display: flex; }
 }
 .language { color: var(--paper); background: #1c2228ac; font-size: .88rem; }
+.masthead-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
+#account-open { max-width: min(13rem, 34vw); overflow: hidden; text-overflow: ellipsis; }
+.account-form { display: grid; gap: .55rem; margin-top: .6rem; }
+.account-form label { color: var(--paper); }
+.account-form input {
+  width: 100%; padding: .65rem .75rem; border: 0; border-radius: 3px;
+  background: #252c34; color: var(--paper); font: inherit;
+}
+.account-form small { color: var(--muted); margin: -.22rem 0 .15rem; }
+.account-form .primary { margin-top: .38rem; }
+.account-status { margin-top: .75rem; color: var(--soft); font-size: .88rem; }
 .feed-label {
   position: absolute;
   right: var(--gutter);

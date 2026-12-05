@@ -42,7 +42,10 @@
         <span class="seal" aria-hidden="true"></span>
         <div><strong data-i18n="brand"></strong><span data-i18n="connection"></span></div>
       </div>
-      <button type="button" class="language flat" id="language"></button>
+      <div class="masthead-actions">
+        <button type="button" class="language flat" id="account-open" data-i18n="account_open" hidden></button>
+        <button type="button" class="language flat" id="language"></button>
+      </div>
     </header>
 
     <div class="hero">
@@ -224,6 +227,37 @@
         <button type="button" id="brief-back" class="flat" data-i18n="brief_back"></button>
         <button type="button" id="deploy" class="primary" data-i18n="brief_deploy"></button>
       </footer>
+    </div>
+  </section>
+
+  <section id="account" class="screen overlay ui-layer" aria-labelledby="account-title" hidden>
+    <div class="sheet compact">
+      <header class="sheet-header">
+        <h2 id="account-title" data-i18n="account_title"></h2>
+        <button type="button" class="flat" data-close="account" data-i18n="close"></button>
+      </header>
+      <form id="account-form" class="account-form" method="post">
+        <div class="tab-strip" role="group" aria-labelledby="account-title">
+          <button type="button" id="account-register" aria-pressed="true" data-i18n="account_register"></button>
+          <button type="button" id="account-login" aria-pressed="false" data-i18n="account_login"></button>
+        </div>
+        <label for="account-username" data-i18n="account_username"></label>
+        <input id="account-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="48" required>
+        <small id="account-username-note" data-i18n="account_username_note"></small>
+        <label for="account-password" data-i18n="account_password"></label>
+        <input type="password" id="account-password" name="password" autocomplete="new-password" maxlength="128" required>
+        <small id="account-password-note" data-i18n="account_password_note"></small>
+        <div id="account-confirm-field" class="account-form">
+          <label for="account-confirm" data-i18n="account_confirm"></label>
+          <input type="password" id="account-confirm" autocomplete="new-password" maxlength="128" required>
+        </div>
+        <button type="submit" class="primary" id="account-submit" data-i18n="account_register"></button>
+      </form>
+      <div id="account-profile" class="account-form" hidden>
+        <p class="prose"><span data-i18n="account_signed_in"></span> <strong id="account-name"></strong></p>
+        <button type="button" class="secondary" id="account-logout" data-i18n="account_logout"></button>
+      </div>
+      <p class="account-status" id="account-status" role="status" hidden></p>
     </div>
   </section>
 

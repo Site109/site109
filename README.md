@@ -8,6 +8,8 @@ Play at [site109.click](https://site109.click/) or download the static game ZIP 
 
 The [old GitHub Pages address](https://site109.github.io/site109/) redirects to site109.click.
 
+On site109.click, open **Register or sign in** to choose a username and password. You can also launch a game as a guest.
+
 - WASD move, mouse aim, left click fire
 - Space dash, R reload, 1 to 6 or wheel switch weapons
 - Right click or G frag, E defuse charges and resupply at lockers

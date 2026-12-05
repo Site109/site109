@@ -6,9 +6,11 @@
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json"
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.accounts.json"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.0-rc.9",
+    "@cloudflare/workers-types": "5.20261203.1",
     "typescript": "5.9.3",
     "vite": "8.4.0"
   },

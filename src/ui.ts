@@ -1,3 +1,4 @@
+import { mountAccount } from './account';
 import { audio } from './audio';
 import * as core from './core';
 import type { Language } from './core';
@@ -64,7 +65,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const from = session.state;
     session.state = state;
     document.body.classList.toggle('playing', state === 'play');
-    const menuBackground = ['brief', 'manual', 'settings', 'credits'].includes(state) && !(state === 'settings' && settingsFrom === 'pause');
+    const menuBackground = ['brief', 'manual', 'settings', 'credits', 'account'].includes(state) && !(state === 'settings' && settingsFrom === 'pause');
     const active = state === 'play' ? null : $(state);
     for (const screen of screens) {
       screen.hidden = screen !== active && !(screen.id === 'menu' && menuBackground);
@@ -449,6 +450,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
 
   on('begin', () => launch(false));
+  mountAccount(focus => show('account', focus), signal);
   on('endless', () => launch(true));
   on('language', () => setLanguage(core.settings.lang === 'zh' ? 'en' : 'zh'));
   on('brief-back', returnToMenu);
@@ -472,7 +474,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.close;
-    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief') closeOverlay(id);
+    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account') closeOverlay(id);
   }, { signal }));
   document.querySelectorAll<HTMLInputElement>('input[name=difficulty]').forEach(input => input.addEventListener('change', () => {
     core.settings.difficulty = Number(input.value);
@@ -511,7 +513,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const state = session.state;
     if (state === 'play') show('pause', 'resume');
     else if (state === 'pause') show('play');
-    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual') closeOverlay(state);
+    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual' || state === 'account') closeOverlay(state);
   }
 
   // Inputs handle their own arrow keys and still allow Escape to close the current screen.
