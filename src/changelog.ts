@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.4.2',
+    date: '2026-12-05',
+    title: {
+      en: 'Tactical Squad Orders',
+      zh: '新增轻量化友军战术指令系统',
+    },
+    items: {
+      en: [
+        'Added lightweight squad posture orders via Z or HUD bar Auto Hold and Push while keeping autonomous defusal healing and combat intact',
+        'Added V support waypoint beacon at crosshair to guide spare allies toward a sector for 10 seconds',
+      ],
+      zh: [
+        '新增友军战术姿态指令 可按 Z 键或点击 HUD 栏在自主 协防 突击间切换 同时保持拆弹 救治与接敌自主权',
+        '新增 V 键支援点位信标 可在准星方向引导空闲友军短暂协防与清理指定防区',
+      ],
+    },
+  },
+  {
     version: '0.4.1',
     date: '2026-12-05',
     title: {

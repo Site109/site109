@@ -13,7 +13,7 @@ import { buildTour } from './tour';
 
 /* Layered renderer: floor, decals, actors, light buffer, additive glow, walls, overlays */
 type Scene = Pick<Operation, 'time' | 'alarm' | 'enemies' | 'projectiles' | 'effects' | 'devices' | 'drops' | 'lockers' | 'cells' | 'marks' | 'shake'>
-  & Partial<Pick<Operation, 'healthLimit' | 'hitMarker' | 'hitMarkerKind' | 'killMarker' | 'up' | 'allies'>>
+  & Partial<Pick<Operation, 'healthLimit' | 'hitMarker' | 'hitMarkerKind' | 'killMarker' | 'up' | 'allies' | 'rallyBeacon'>>
   & { player: Player | null; anomalies: AnomalySprite[] };
 export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasElement, session: RuntimeSession, controls: InputState, signal: AbortSignal) {
   const ctx = core.canvasContext(canvas, { alpha: false });
@@ -121,6 +121,17 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.strokeStyle = `rgba(255,90,60,${0.5 + t * 0.4})`; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, core.TAU); ctx.stroke();
       ctx.beginPath(); ctx.arc(m.x, m.y, m.r * t, 0, core.TAU); ctx.stroke();
+    }
+    if (s.rallyBeacon) {
+      const rb = s.rallyBeacon;
+      const frac = rb.life / rb.max;
+      const pulse = 0.55 + Math.sin(time * 7) * 0.25;
+      ctx.fillStyle = `rgba(94,255,200,${0.08 * pulse})`;
+      ctx.beginPath(); ctx.arc(rb.x, rb.y, 44, 0, core.TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(94,255,200,${0.65 * pulse})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(rb.x, rb.y, 26, -Math.PI / 2, -Math.PI / 2 + core.TAU * frac); ctx.stroke();
+      line(ctx, rb.x - 10, rb.y, rb.x + 10, rb.y, '#5effc8', 1.6);
+      line(ctx, rb.x, rb.y - 10, rb.x, rb.y + 10, '#5effc8', 1.6);
     }
     // charges
     for (const c of s.cells) {
@@ -288,6 +299,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const d of s.devices || []) {
       if (d.type === 'scp018') F.drawGlow(ctx, d.x, d.y, 18 + Math.min(20, d.bounce * 3), '#ff3a3a', 0.6);
       if (d.type === 'frag' && Math.sin(d.life * 30) > 0) F.drawGlow(ctx, d.x, d.y, 10, '#ff5a3c', 0.9);
+    }
+    if (s.rallyBeacon) {
+      F.drawGlow(ctx, s.rallyBeacon.x, s.rallyBeacon.y, 44 + Math.sin(time * 8) * 6, '#5effc8', 0.5);
     }
     ctx.globalCompositeOperation = 'source-over';
   }
@@ -613,6 +627,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       mini.save(); mini.translate(a.x, a.y); mini.rotate(a.angle);
       mini.beginPath(); mini.moveTo(34, 0); mini.lineTo(-20, -22); mini.lineTo(-12, 0); mini.lineTo(-20, 22); mini.closePath(); mini.fill();
       mini.restore();
+    }
+    if (s.rallyBeacon) {
+      mini.strokeStyle = '#5effc8'; mini.lineWidth = 22;
+      mini.beginPath(); mini.arc(s.rallyBeacon.x, s.rallyBeacon.y, 72, 0, core.TAU); mini.stroke();
     }
     for (const a of s.anomalies) { mini.fillStyle = '#c38bff'; mini.beginPath(); mini.arc(a.x, a.y, 34, 0, core.TAU); mini.fill(); }
     const p = s.player;

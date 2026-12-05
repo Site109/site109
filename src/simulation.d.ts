@@ -8,6 +8,8 @@ export type Outcome = 'win' | 'kia' | 'lost';
 export type Team = 'hostile' | 'player' | 'sentry' | 'ally';
 export type AllyType = 'rifleman' | 'vanguard' | 'medic' | 'marksman';
 export type AllyMode = 'defuse' | 'escort' | 'heal' | 'engage' | 'rally' | 'evade';
+export type SquadOrder = 'auto' | 'defend' | 'assault';
+export interface RallyBeacon extends Point { life: number; max: number }
 export interface AllyMind {
   nextThink: number;
   mode: AllyMode;

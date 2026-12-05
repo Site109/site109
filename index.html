@@ -194,6 +194,12 @@
           <figcaption data-i18n="hud_map"></figcaption>
           <canvas id="radar" width="250" height="188" aria-hidden="true"></canvas>
         </figure>
+        <div id="hud-orders" class="squad-orders" hidden>
+          <button type="button" data-order="auto" aria-pressed="true"><span data-i18n="order_auto"></span><b>Z</b></button>
+          <button type="button" data-order="defend" aria-pressed="false"><span data-i18n="order_defend"></span></button>
+          <button type="button" data-order="assault" aria-pressed="false"><span data-i18n="order_assault"></span></button>
+          <button type="button" id="order-beacon"><span data-i18n="order_beacon"></span><b>V</b></button>
+        </div>
       </div>
       <div class="hud-top-center">
         <div class="containment">

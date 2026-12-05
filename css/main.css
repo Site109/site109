@@ -583,6 +583,30 @@ h1 strong { color: var(--hot); font-weight: 900; margin-top: .12em; }
 .radar { padding: .45rem; }
 .radar figcaption { margin-bottom: .32rem; text-align: left; }
 .radar canvas { width: 8.6rem; height: auto; border-radius: 2px; }
+.squad-orders {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .22rem;
+  max-width: 11.4rem;
+  padding: .24rem;
+  background: #0e1216d9;
+  border-radius: 3px;
+}
+.squad-orders button {
+  display: inline-flex;
+  align-items: center;
+  gap: .26rem;
+  padding: .28rem .45rem;
+  border-radius: 2px;
+  background: #171d24;
+  color: #aeb8c2;
+  font: 600 .7rem var(--mono);
+}
+.squad-orders button:hover { background: #222a33; color: #f2f4f6; }
+.squad-orders button[aria-pressed="true"] { background: #1c3a35; color: #5effc8; }
+.squad-orders button b { font-size: .62rem; opacity: .72; font-weight: 700; }
+.squad-orders[hidden] { display: none; }
 .boss { width: min(29rem, 36vw); min-width: 15rem; background: #1a1013e0; padding: .52rem .72rem; border-radius: 3px; }
 .boss > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: .25rem .45rem; flex-wrap: wrap; }
 .boss span { color: #ff9a7a; font: .7rem var(--mono); text-transform: uppercase; }

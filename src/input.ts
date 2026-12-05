@@ -8,6 +8,7 @@ export interface InputSnapshot {
   fire: boolean; firePressed: boolean; grenade: boolean; dash: boolean; reload: boolean; interact: boolean;
   interactPressed: boolean; heal: boolean; ball: boolean; cola: boolean; sentry: boolean;
   weapon: number; weaponDelta: number; pause: boolean;
+  orderNext?: boolean; orderRally?: boolean;
   padAim?: boolean; menuMove?: number; menuSelect?: boolean; menuBack?: boolean;
 }
 
@@ -184,6 +185,8 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
     for (let i = 1; i <= 6; i++) if (p['Digit' + i]) s.weapon = i - 1;
     if (I.wheel) { s.weaponDelta = I.wheel > 0 ? 1 : -1; }
     if (p.KeyG) s.grenade = true;
+    if (p.KeyZ) s.orderNext = true;
+    if (p.KeyV) s.orderRally = true;
 
     // gamepad
     const gps = navigator.getGamepads ? navigator.getGamepads() : [];

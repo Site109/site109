@@ -2,6 +2,11 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.4.2] - 2026-12-05
+
+### Added
+- Lightweight tactical squad order bar in Collective Operations (`[Z]` / HUD buttons for `Auto`, `Hold`, `Push`) and `[V]` support waypoint ping beacon (`rallyBeacon`), guiding spare allies gently while preserving autonomous defusal, healing, evasion, and combat.
+
 ## [0.4.1] - 2026-12-05
 
 ### Fixed

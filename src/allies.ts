@@ -107,6 +107,12 @@ export class AllySystem {
     }
   }
 
+  pokeThink(): void {
+    for (const a of this.run.allies) {
+      if (!a.dead) a.ai.nextThink = 0;
+    }
+  }
+
   private findDeploySpot(cx: number, cy: number, index: number, total: number): Point {
     const baseAngle = -Math.PI / 2 + ((index - (total - 1) / 2) * 0.65);
     for (const dist of [52, 86, 118]) {
@@ -348,9 +354,10 @@ export class AllySystem {
         }
       } else if (bestTarget) {
         a.ai.mode = 'engage';
-        const preferred = a.type === 'vanguard' ? def.range * 0.65
+        const basePreferred = a.type === 'vanguard' ? def.range * 0.65
           : a.type === 'marksman' ? def.range * 0.88
             : def.range * 0.78;
+        const preferred = this.run.squadOrder === 'assault' ? basePreferred * 0.8 : basePreferred;
         a.ai.goal = this.planSpot(a, alive, bestTarget, preferred, null);
       } else if (a.ai.contact) {
         // Advance aggressively toward the closest enemy or active firefight on the map.
@@ -470,6 +477,19 @@ export class AllySystem {
   }
 
   private patrolPoint(a: Ally): Point {
+    const beacon = this.run.rallyBeacon;
+    if (beacon && core.dist2(a.x, a.y, beacon.x, beacon.y) > 155 ** 2) return beacon;
+    if (this.run.squadOrder === 'defend') {
+      const p = this.run.player;
+      const distToPlayer = core.dist(a.x, a.y, p.x, p.y);
+      if (distToPlayer > 280) {
+        const idx = Math.max(0, this.run.allies.indexOf(a));
+        const guardAng = (idx / Math.max(1, this.run.allies.length)) * core.TAU;
+        const spot = { x: p.x + Math.cos(guardAng) * 145, y: p.y + Math.sin(guardAng) * 145 };
+        if (siteMap.open(spot.x, spot.y, a.r + 2)) return spot;
+        return p;
+      }
+    }
     const target = patrol[a.ai.patrolIdx % patrol.length];
     if (core.dist2(a.x, a.y, target.x, target.y) < 52 ** 2 || !siteMap.waypoint(a, target.x, target.y)) {
       a.ai.patrolIdx = (a.ai.patrolIdx + a.swing + patrol.length) % patrol.length;
@@ -498,12 +518,26 @@ export class AllySystem {
   }
 
   private pickAdvanceTarget(a: Ally, targets: readonly (Enemy | Anomaly)[], visibleContacts: readonly Point[]): Point | null {
+    const beacon = this.run.rallyBeacon;
+    const order = this.run.squadOrder;
     let best: Point | null = null;
     let bestDist = Infinity;
-    // Prefer closest live hostile so every ally seeks and pushes into active threats autonomously.
     for (const t of targets) {
-      const d = core.dist(a.x, a.y, t.x, t.y) - ('type' in t && t.type === 'sapper' ? 180 : 0);
+      let d = core.dist(a.x, a.y, t.x, t.y) - ('type' in t && t.type === 'sapper' ? 180 : 0);
+      if (beacon) {
+        const db = core.dist(beacon.x, beacon.y, t.x, t.y);
+        if (db < 360) d -= 260;
+      }
+      if (order === 'defend') {
+        const dp = core.dist(this.run.player.x, this.run.player.y, t.x, t.y);
+        if (dp > 560) d += dp * 0.65;
+      } else if (order === 'assault') {
+        if ('type' in t && t.boss) d -= 140;
+      }
       if (d < bestDist) { bestDist = d; best = { x: t.x, y: t.y }; }
+    }
+    if (beacon && (!best || core.dist(a.x, a.y, beacon.x, beacon.y) > 220) && (!best || bestDist > 340)) {
+      return beacon;
     }
     if (best) return best;
     for (const pt of visibleContacts) {

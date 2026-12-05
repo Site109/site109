@@ -14,7 +14,7 @@ import { haptics } from './haptics';
 import * as translations from './i18n';
 import type { InputSnapshot } from './input';
 import { map as siteMap } from './map';
-import type { Ally, Anomaly, Arm, Banner, Contact, ContainmentCell, Device, Drop, Effect, EffectSpec, Enemy, GroundMark, Interaction, Locker, Note, Outcome, Phase, Player, Projectile, RadioLine, Threat, TranslationVars } from './simulation';
+import type { Ally, Anomaly, Arm, Banner, Contact, ContainmentCell, Device, Drop, Effect, EffectSpec, Enemy, GroundMark, Interaction, Locker, Note, Outcome, Phase, Player, Projectile, RadioLine, RallyBeacon, SquadOrder, Threat, TranslationVars } from './simulation';
 
 export class Operation {
   readonly combat = new CombatSystem(this);
@@ -29,6 +29,8 @@ export class Operation {
   readonly player: Player;
   readonly guard: RunGuard;
   allies: Ally[] = [];
+  squadOrder: SquadOrder = 'auto';
+  rallyBeacon: RallyBeacon | null = null;
   enemies: Enemy[] = [];
   anomalies: Anomaly[] = [];
   projectiles: Projectile[] = [];
@@ -359,6 +361,7 @@ export class Operation {
     this.reinforceArmed = false;
     this.devices = this.devices.filter(d => d.type !== 'frag');
     this.marks.length = 0;
+    this.rallyBeacon = null;
     const bonus = Math.round((145 + this.wave * 29 + this.intact * 32) * this.diff.reward);
     this.credits = this.guard.addCredits(bonus);
     this.score = this.guard.addScore(Math.round((350 + this.intact * 130) * this.diff.score));
@@ -471,6 +474,7 @@ export class Operation {
     this.effects = this.effects.filter(f => f.life > 0);
     for (const m of this.marks) m.life -= dt;
     this.marks = this.marks.filter(m => m.life > 0);
+    if (this.rallyBeacon && (this.rallyBeacon.life -= dt) <= 0) this.rallyBeacon = null;
     audio.listener.x = p.x;
     audio.listener.y = p.y;
     this.shake = Math.max(0, this.shake - dt * 0.85);
@@ -485,6 +489,10 @@ export class Operation {
       if (this.beatT <= 0) { this.beatT = 0.95; audio.play('heartbeat', { ui: true, vol: 0.8 }); }
     }
     if (p.hp > 0) this.updatePlayer(dt, input);
+    if (this.collective && p.hp > 0) {
+      if (input.orderNext) this.cycleSquadOrder();
+      if (input.orderRally) this.placeRallyBeacon(input.aimX, input.aimY);
+    }
     if (this.phase !== 'combat') {
       if (!this.result) this.updateInteract(dt, input);
       return;
@@ -537,6 +545,32 @@ export class Operation {
         audio.setMusic(1);
       } else if ((this.clearIn -= dt) <= 0) this.clearWave();
     } else this.clearIn = 0;
+  }
+
+  setSquadOrder(order: SquadOrder) {
+    if (!this.collective || this.squadOrder === order) return;
+    this.squadOrder = order;
+    this.alliesSystem.pokeThink();
+    this.notify('order_' + order + '_note');
+    audio.play('ui', { ui: true });
+  }
+
+  cycleSquadOrder() {
+    const orders: readonly SquadOrder[] = ['auto', 'defend', 'assault'];
+    this.setSquadOrder(orders[(orders.indexOf(this.squadOrder) + 1) % orders.length]);
+  }
+
+  placeRallyBeacon(x: number, y: number) {
+    if (!this.collective) return;
+    const spot = siteMap.open(x, y, 16)
+      ? { x, y }
+      : siteMap.randomFloorNear(x, y, 0, 120, true) || siteMap.collide(x, y, 14);
+    this.rallyBeacon = { x: spot.x, y: spot.y, life: 10, max: 10 };
+    this.alliesSystem.pokeThink();
+    this.fx(spot.x, spot.y, { type: 'ring', radius: 74, color: '#5effc8', duration: 0.5, bright: true });
+    effects.light(spot.x, spot.y, 130, '#5effc8', 0.45, 0.85);
+    this.notify('order_beacon_note');
+    audio.play('ding', { x: spot.x, y: spot.y, ui: true });
   }
 
   setReinforceArmed(armed: boolean) {

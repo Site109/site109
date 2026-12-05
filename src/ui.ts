@@ -487,7 +487,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const p = s.player, weapon = data.WEAPONS[p.weapon], arm = p.arms[p.weapon];
     text('hud-wave', s.endless ? core.pad(s.wave) : core.pad(s.wave) + ' / ' + data.FINAL_WAVE);
     $('hud-allies-wrap').hidden = !s.collective;
-    if (s.collective) text('hud-allies', core.pad(s.allies.filter(a => !a.dead).length));
+    $('hud-orders').hidden = !s.collective;
+    if (s.collective) {
+      text('hud-allies', core.pad(s.allies.filter(a => !a.dead).length));
+      $('hud-orders').querySelectorAll<HTMLButtonElement>('[data-order]').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.order === s.squadOrder));
+      });
+    }
     text('hud-hostiles', core.pad(s.hostiles));
     text('hud-credits', core.fmt(s.credits));
     text('hud-score', core.fmt(s.score));
@@ -742,6 +748,18 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const id = button.dataset.close;
     if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog') closeOverlay(id);
   }, { signal }));
+  document.querySelectorAll<HTMLButtonElement>('#hud-orders [data-order]').forEach(btn => btn.addEventListener('click', () => {
+    const order = btn.dataset.order;
+    if (run && (order === 'auto' || order === 'defend' || order === 'assault')) run.setSquadOrder(order);
+    btn.blur();
+  }, { signal }));
+  on('order-beacon', () => {
+    if (run) {
+      const p = run.player;
+      run.placeRallyBeacon(p.x + Math.cos(p.angle) * 140, p.y + Math.sin(p.angle) * 140);
+    }
+    $('order-beacon').blur();
+  });
   document.querySelectorAll<HTMLInputElement>('input[name=combat-mode]').forEach(input => input.addEventListener('change', () => {
     selectedCollective = input.value === 'collective';
     refresh();
