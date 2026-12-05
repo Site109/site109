@@ -9,5 +9,5 @@ export function normalizedUsername(value: string): string | null {
 }
 
 export function validPassword(value: string): boolean {
-  return value.length <= 128 && Array.from(value).length >= 15;
+  return value.length <= 128 && Array.from(value).length >= 8;
 }
