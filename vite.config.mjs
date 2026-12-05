@@ -20,7 +20,9 @@ function offlineBuild(version) {
     async writeBundle({ dir }) {
       if (this.environment.name !== 'client') return;
       const source = await readFile(new URL('./src/worker/sw.ts', import.meta.url), 'utf8');
-      const paths = (await listFiles(dir)).filter(path => path !== 'sw.js' && path !== 'version.json' && path !== '_headers').sort();
+      const paths = (await listFiles(dir))
+        .filter(path => path !== 'sw.js' && path !== 'version.json' && path !== '_headers' && !path.startsWith('portal/'))
+        .sort();
       const revision = createHash('sha256').update(source);
       for (const path of paths) {
         const bytes = await readFile(resolve(dir, path));
@@ -44,11 +46,30 @@ function offlineBuild(version) {
   };
 }
 
+function multiEntryClient() {
+  return {
+    name: 'site109-multi-entry',
+    configEnvironment(name) {
+      if (name !== 'client') return;
+      return {
+        build: {
+          rollupOptions: {
+            input: {
+              main: resolve('index.html'),
+              portal: resolve('portal/index.html'),
+            },
+          },
+        },
+      };
+    },
+  };
+}
+
 export default defineConfig(async () => {
   const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'));
   const version = typeof pkg.version === 'string' ? pkg.version : '0.0.0';
   const hosted = process.env.SITE109_CLOUDFLARE === '1';
-  const plugins = [offlineBuild(version)];
+  const plugins = [multiEntryClient(), offlineBuild(version)];
   if (hosted) {
     const { cloudflare } = await import('@cloudflare/vite-plugin');
     plugins.push(cloudflare());

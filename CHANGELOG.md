@@ -2,6 +2,15 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.6.0] - 2026-12-05
+
+### Added
+- **Official SCiPNET Overwatch Website (`www.site109.click`)**:
+  - Bound `www.site109.click` in `cloudflare.config.ts` and routed `www.site109.click/` cleanly to the multi-entry portal bundle (`portal/index.html`, `css/portal.css`, `src/portal/*`) via `src/worker/accounts.ts`, leaving `https://site109.click/` dedicated to the playable game and offline PWA cache.
+  - Built a spatial 4-channel interactive surveillance console (`01` Redacted Briefing & Protocol Deck, `02` Live Procedural `art.ts` Entity Autopsy Lens, `03` Interactive `WEAPONS` Ballistics Firing Range, `04` Live D1 Telemetry & Release Chronicle).
+  - Added a full-viewport 60fps Canvas 2D facility radar with sonar click pings, pointer spotlight reticle, and one-click `SIMULATE BREACH` three-way combat simulation, plus optional synthesized Web Audio soundscapes.
+  - Added `GET /api/portal/stats` in `src/worker/accounts.ts` serving live cached operative, sortie, kill, and peak wave statistics from D1.
+
 ## [0.5.2] - 2026-12-05
 
 ### Changed & Fixed

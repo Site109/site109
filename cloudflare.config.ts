@@ -3,7 +3,7 @@ export default {
     name: 'site109',
     entrypoint: './src/worker/accounts.ts',
     compatibilityDate: '2026-12-05',
-    domains: ['site109.click'],
+    domains: ['site109.click', 'www.site109.click'],
     workersDev: false,
     previewUrls: false,
     placement: { mode: 'smart' },
@@ -16,7 +16,7 @@ export default {
       logs: { enabled: true, headSamplingRate: 1, invocationLogs: true, persist: true },
       traces: { enabled: true, headSamplingRate: 1, persist: true },
     },
-    assets: { runWorkerFirst: ['/api/*'] },
+    assets: { runWorkerFirst: ['/api/*', '/', '/index.html'] },
     env: {
       ASSETS: { type: 'assets' },
       ACCOUNTS_DB: { type: 'd1', id: 'ef3dd6ff-e6b3-4b3d-a00e-d0054d312a7d' }, // site109-accounts

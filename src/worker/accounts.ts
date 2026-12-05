@@ -1014,11 +1014,43 @@ async function runContinue(request: Request, env: Env): Promise<Response> {
   return reply<RunContinueResponse>({ ok: true, waveToken: nextToken, reinforceArmed, airdropArmed });
 }
 
+async function getPortalStats(db: D1Database): Promise<Response> {
+  const [userRow, runRow, scoreRow] = await Promise.all([
+    db.prepare('SELECT COUNT(*) AS operatives FROM account_users').first<{ operatives: number }>(),
+    db.prepare(`
+      SELECT COUNT(*) AS sorties, COALESCE(SUM(kills), 0) AS total_kills, COALESCE(MAX(wave), 0) AS max_wave
+      FROM run_sessions WHERE status != 'rejected'
+    `).first<{ sorties: number; total_kills: number; max_wave: number }>(),
+    db.prepare('SELECT COALESCE(MAX(score), 0) AS top_score FROM leaderboard_entries').first<{ top_score: number }>(),
+  ]);
+  return Response.json(
+    {
+      operatives: Number(userRow?.operatives ?? 0),
+      sorties: Number(runRow?.sorties ?? 0),
+      totalKills: Number(runRow?.total_kills ?? 0),
+      maxWave: Number(runRow?.max_wave ?? 0),
+      topScore: Number(scoreRow?.top_score ?? 0),
+    },
+    { headers: { 'Cache-Control': 'public, max-age=30', 'X-Content-Type-Options': 'nosniff' } },
+  );
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const isPortalHost = url.hostname === 'www.site109.click';
+    if (isPortalHost && (path === '/' || path === '/index.html')) {
+      return env.ASSETS.fetch(new Request(new URL('/portal/', url), request));
+    }
+    if (isPortalHost && path === '/play') {
+      return Response.redirect('https://site109.click/', 302);
+    }
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     try {
+      if (path === '/api/portal/stats' && request.method === 'GET') {
+        return await getPortalStats(env.ACCOUNTS_DB);
+      }
       if (path === '/api/account') {
         if (request.method === 'GET') return await currentAccount(request, env.ACCOUNTS_DB);
         if (request.method === 'POST') return await authenticate(request, env);

@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-05',
+    title: {
+      en: 'SCiPNET Official Portal on www.site109.click',
+      zh: '上线 SCiPNET 交互式战地官网与 www 子域名绑定',
+    },
+    items: {
+      en: [
+        'Launched an interactive spatial SCiPNET Overwatch portal on www.site109.click featuring a 60fps tactical radar simulation live Breach mode toggle redacted dossier reveal live procedural sprite autopsy optical lens and interactive firing bench',
+        'Integrated live Cloudflare D1 server telemetry and leaderboard feeds via /api/portal/stats alongside bilingual Chinese and English switching and synthesized Web Audio soundscape',
+      ],
+      zh: [
+        '在 www.site109.click 上线全新无滚动沉浸式 SCiPNET 监视官官网 集成 60fps 交互式设施战术雷达与声呐脉冲 实时模拟收容失效切换 绝密档案划开解密 程序化活体实体剖析镜与实弹测试靶场',
+        '接入 Cloudflare Workers 与 D1 全服实时战区数据 /api/portal/stats 及排行榜联动 支持中英双语切换与纯 Web Audio 合成战地声景',
+      ],
+    },
+  },
+  {
     version: '0.5.2',
     date: '2026-12-05',
     title: {
