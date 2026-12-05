@@ -92,6 +92,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
 
   function refresh() {
     translations.applyI18n();
+    const dismissLabel = t('dismiss');
+    for (const id of ['landscape-dismiss', 'install-dismiss', 'hud-rotate-dismiss']) {
+      $(id).setAttribute('aria-label', dismissLabel);
+    }
     text('language', core.settings.lang === 'zh' ? 'English' : '简体中文');
     $('set-language').value = core.settings.lang;
     const difficulty = data.DIFFS[core.settings.difficulty] || data.DIFFS[1];
@@ -460,6 +464,8 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   on('retry', () => { if (run) { selectedEndless = run.endless; deploy(); } });
   on('continue', next);
   on('report-menu', returnToMenu);
+  on('landscape-dismiss', () => { $('landscape-guide').hidden = true; });
+  on('hud-rotate-dismiss', () => { $('hud-rotate').hidden = true; });
   function closeOverlay(id: Screen) {
     if (id === 'settings' && settingsFrom === 'pause') show('pause', 'pause-settings');
     else show('menu', id === 'brief' ? 'begin' : id + '-open');

@@ -64,10 +64,42 @@
         <button type="button" class="secondary" id="endless" data-i18n="menu_endless"></button>
       </div>
       <div class="launch-guide">
-        <p class="landscape-hint" data-i18n="menu_landscape"></p>
-        <div id="install-guide" hidden>
-          <button type="button" class="flat" id="install-game" data-i18n="pwa_install" aria-describedby="install-hint" hidden></button>
-          <p id="install-hint" data-i18n="pwa_browser"></p>
+        <div id="landscape-guide" class="guide-card landscape-hint">
+          <svg class="guide-icon rotate-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="7" y="3" width="10" height="18" rx="2"/>
+            <line x1="10.5" y1="18" x2="13.5" y2="18"/>
+          </svg>
+          <div class="guide-body">
+            <strong data-i18n="rotate_title"></strong>
+            <span data-i18n="rotate_sub"></span>
+          </div>
+          <button type="button" class="guide-dismiss" id="landscape-dismiss" aria-label="Dismiss">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </div>
+        <div id="install-guide" class="guide-card" hidden>
+          <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v11m0 0l-4-4m4 4l4-4M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/>
+          </svg>
+          <div class="guide-body">
+            <strong id="install-title" data-i18n="pwa_install_title"></strong>
+            <span id="install-hint" data-i18n="pwa_offline_play"></span>
+            <div id="install-steps" class="install-steps" hidden>
+              <span class="step-chip">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M8 2.5L5.2 5.3M8 2.5l2.8 2.8M3.5 7.5v5.5a1 1 0 001 1h7a1 1 0 001-1V7.5"/></svg>
+                <span data-i18n="pwa_ios_s1"></span>
+              </span>
+              <svg class="step-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5L8 6 4 9.5"/></svg>
+              <span class="step-chip">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M8 5.2v5.6M5.2 8h5.6"/></svg>
+                <span data-i18n="pwa_ios_s2"></span>
+              </span>
+            </div>
+          </div>
+          <button type="button" class="secondary guide-action" id="install-game" data-i18n="pwa_install" aria-describedby="install-hint" hidden></button>
+          <button type="button" class="guide-dismiss" id="install-dismiss" aria-label="Dismiss">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
         </div>
       </div>
     </div>
@@ -113,6 +145,16 @@
         <div id="boss" class="boss" hidden>
           <div><span data-i18n="boss_tag"></span><strong id="boss-name"></strong></div>
           <div class="meter"><i id="boss-meter"></i></div>
+        </div>
+        <div id="hud-rotate" class="rotate-pill">
+          <svg class="guide-icon rotate-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="7" y="3" width="10" height="18" rx="2"/>
+            <line x1="10.5" y1="18" x2="13.5" y2="18"/>
+          </svg>
+          <span data-i18n="rotate_hud"></span>
+          <button type="button" class="guide-dismiss" id="hud-rotate-dismiss" aria-label="Dismiss">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
         </div>
       </div>
       <div class="hud-right-col">
@@ -207,8 +249,31 @@
         <select id="set-language"><option value="en">English</option><option value="zh">简体中文</option></select>
       </div>
       <div class="pwa-settings" hidden>
-        <p id="offline-status" role="status" data-i18n="pwa_preparing"></p>
-        <p id="ios-install" data-i18n="pwa_ios" hidden></p>
+        <div class="pwa-card">
+          <div class="pwa-head">
+            <span class="pwa-title" data-i18n="pwa_section"></span>
+            <span id="offline-status" class="status-pill" role="status" data-i18n="pwa_preparing"></span>
+          </div>
+          <p id="settings-pwa-note" class="pwa-note" hidden></p>
+          <div id="ios-install" class="pwa-ios-box" hidden>
+            <div class="install-steps">
+              <span class="step-chip">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M8 2.5L5.2 5.3M8 2.5l2.8 2.8M3.5 7.5v5.5a1 1 0 001 1h7a1 1 0 001-1V7.5"/></svg>
+                <span data-i18n="pwa_ios_s1"></span>
+              </span>
+              <svg class="step-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5L8 6 4 9.5"/></svg>
+              <span class="step-chip">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M8 5.2v5.6M5.2 8h5.6"/></svg>
+                <span data-i18n="pwa_ios_s2"></span>
+              </span>
+            </div>
+            <p class="pwa-subnote" data-i18n="pwa_ios_webapp"></p>
+          </div>
+          <div id="settings-pwa-actions" class="pwa-actions" hidden>
+            <button type="button" class="secondary" id="settings-install" data-i18n="pwa_install_btn" hidden></button>
+            <button type="button" class="secondary" id="settings-update" data-i18n="pwa_update" hidden></button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
