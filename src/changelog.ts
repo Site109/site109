@@ -7,6 +7,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.3.4',
+    date: '2026-12-05',
+    title: {
+      en: 'Sapper Combat Fire Adjustment',
+      zh: '爆破兵接敌射击能力调整',
+    },
+    items: {
+      en: [
+        'Sappers now fire at operatives while advancing toward containment doors instead of holding fire until planting completes',
+      ],
+      zh: [
+        '爆破兵在前往收容门爆破途中发现目标时可边推进边射击还击',
+      ],
+    },
+  },
+  {
     version: '0.3.3',
     date: '2026-12-05',
     title: {

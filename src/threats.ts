@@ -133,7 +133,7 @@ export class ThreatSystem {
       this.moveEnemyTo(e, ai.goal, dt, angle, visible);
       return;
     }
-    if (e.type === 'sapper' && this.sapper(e, dt)) return;
+    if (e.type === 'sapper' && this.sapper(e, dt, visible)) return;
     if (e.type === 'archon' && !e.warded && e.wards < 2 && this.run.time >= (e.wardRetryAt || 0) &&
       e.hp / e.max < (e.wards ? 0.33 : 0.68)) this.castWard(e);
     const ready = visible && this.run.time >= ai.readyAt;
@@ -227,7 +227,7 @@ export class ThreatSystem {
     this.steer(e, heading, dt, pace, false, waypoint);
   }
 
-  sapper(e: Enemy, dt: number): boolean {
+  sapper(e: Enemy, dt: number, visible: boolean): boolean {
     if (e.target && (e.target.hp <= 0 || e.target.charge)) {
       e.target = null;
       e.planting = 0;
@@ -237,12 +237,13 @@ export class ThreatSystem {
     const c = e.target;
     const waypoint = siteMap.waypoint(e, c.x, c.padY);
     const angle = waypoint ? Math.atan2(waypoint.y - e.y, waypoint.x - e.x) : e.angle;
-    e.angle = core.turnTo(e.angle, angle, dt * 8);
     if (core.dist(e.x, e.y, c.x, c.padY) > 26 || siteMap.trace(e.x, e.y, c.x, c.padY) < 1) {
       e.planting = 0;
+      if (!visible) e.angle = core.turnTo(e.angle, angle, dt * 8);
       if (waypoint) this.steer(e, angle, dt, 1, false, waypoint);
-      return true;
+      return false;
     }
+    e.angle = core.turnTo(e.angle, angle, dt * 8);
     if (!e.planting) audio.play('alert', { x: e.x, y: e.y });
     e.planting = (e.planting || 0) + dt;
     if (e.planting >= 1.65) {

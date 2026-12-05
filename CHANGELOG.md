@@ -2,6 +2,11 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.3.4] - 2026-12-05
+
+### Changed
+- Enabled sappers to aim and fire while advancing toward their target containment door prior to planting.
+
 ## [0.3.3] - 2026-12-05
 
 ### Changed
