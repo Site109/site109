@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.1',
+    date: '2026-12-06',
+    title: {
+      en: 'UI Boot Crash Hotfix and Auto-Fire Leaderboard Exclusion',
+      zh: '修复前端启动初始化崩坏 并限制开启自动射击计入排行榜',
+    },
+    items: {
+      en: [
+        'Fixed a startup initialization ReferenceError in mountUi that prevented menu i18n text and canvas attraction loop from booting',
+        'Runs where Auto-fire is enabled at start or toggled on mid-run are now permanently flagged and excluded from D1 leaderboard ranking',
+      ],
+      zh: [
+        '修复联机呼号初始化在账户模块挂载之前触发的脚本崩溃 确保主菜单与多语言渲染正常启动',
+        '一旦局前或局内开启自动射击 本局即锁定为不计入全球排行榜并在战报中提示',
+      ],
+    },
+  },
+  {
     version: '0.7.0',
     date: '2026-12-06',
     title: {

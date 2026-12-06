@@ -81,6 +81,7 @@ export interface RunCheckpoint {
   sig?: string;
   endless: boolean;
   collective?: boolean;
+  autoFireUsed?: boolean;
   difficulty: DifficultyKey;
   wave: number;
   score: number;
@@ -177,6 +178,7 @@ export interface RunWaveRequest {
   cells: number[];
   reinforced: boolean;
   airdropped?: boolean;
+  autoFireUsed?: boolean;
   checkpoint: RunCheckpoint;
   tamperFlags: string[];
 }
@@ -247,6 +249,7 @@ export interface RunFinishRequest {
   cells: number[];
   reinforced: boolean;
   airdropped?: boolean;
+  autoFireUsed?: boolean;
   outcome: RunOutcome;
   tamperFlags: string[];
 }
@@ -257,6 +260,7 @@ export interface RunFinishResponse {
   records: CloudRecords;
   leaderboard: Extract<LeaderboardSubmitResponse, { entry: LeaderboardEntry }> | null;
   versionOutdated?: boolean;
+  autoFireUnranked?: boolean;
 }
 
 export interface RunContinueRequest {
@@ -456,6 +460,7 @@ export function sanitizeCheckpoint(raw: unknown): RunCheckpoint | null {
     sig: typeof input.sig === 'string' && /^[a-f0-9]{64}$/.test(input.sig) ? input.sig : undefined,
     endless: input.endless,
     collective: Boolean(input.collective),
+    ...(input.autoFireUsed ? { autoFireUsed: true } : {}),
     difficulty: input.difficulty,
     wave,
     score,

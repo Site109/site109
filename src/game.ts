@@ -108,6 +108,7 @@ export class Operation {
   coop?: CoopClient;
   remotePlayers: RemotePlayer[] = [];
   down = false;
+  autoFireUsed = false;
   private reviveProgress = new Map<string, number>();
   private poseAt = 0;
   private worldAt = 0;
@@ -127,6 +128,7 @@ export class Operation {
     siteMap.reset();
     effects.reset();
     this.diff = data.DIFFS[difficulty] || data.DIFFS[1];
+    this.autoFireUsed = Boolean(saved?.autoFireUsed) || core.settings.autoFire;
     this.lockers = siteMap.lockers.map(locker => ({ ...locker, cd: 0 }));
     if (saved) {
       this.applySavedScalars(saved);
@@ -224,6 +226,7 @@ export class Operation {
       runId: this.runId,
       endless: this.endless,
       collective: this.collective,
+      ...(this.autoFireUsed ? { autoFireUsed: true } : {}),
       difficulty: this.diff.id,
       wave: this.wave,
       score: Math.floor(this.score),
@@ -1217,6 +1220,7 @@ export class Operation {
   }
 
   private stepPlayerTimers(p: Player, dt: number, input: InputSnapshot): boolean {
+    if (core.settings.autoFire) this.autoFireUsed = true;
     p.aim = Math.atan2(input.aimY - p.y, input.aimX - p.x);
     if (input.padAim) p.aim = this.combat.assist(p.aim);
     let autoFire = false;

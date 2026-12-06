@@ -2,6 +2,15 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.1] - 2026-12-06
+
+### Fixed
+- Fixed a startup `ReferenceError` in `src/ui.ts` where `defaultCallsign()` read `account.username` before `mountAccount()` initialized, which broke menu text and canvas startup in production.
+
+### Changed
+- **Auto-Fire Leaderboard Exclusion (`src/game.ts`, `src/ui.ts`, `src/account-contract.ts`, `src/worker/accounts.ts`, `src/i18n.ts`)**:
+  - Tracked `autoFireUsed` monotonically across the run (from start, mid-run setting toggle, and resumed checkpoints). Once Auto-fire has been enabled during a run, D1 leaderboard submissions are excluded while normal run completion still succeeds.
+
 ## [0.7.0] - 2026-12-06
 
 ### Added

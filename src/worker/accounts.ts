@@ -785,7 +785,8 @@ async function runWave(request: Request, env: Env): Promise<Response> {
     }
   }
 
-  const cpWithRun: RunCheckpoint = { ...rawCp, runId: session.id, updatedAt: now };
+  const autoFireUsed = Boolean(prevCp?.autoFireUsed) || Boolean(body.autoFireUsed) || Boolean(rawCp.autoFireUsed);
+  const cpWithRun: RunCheckpoint = { ...rawCp, ...(autoFireUsed ? { autoFireUsed: true } : {}), runId: session.id, updatedAt: now };
   const signedCp = await signCheckpoint(env.PASSWORD_PEPPER, cpWithRun);
   const nextChain = await hmacHex(env.PASSWORD_PEPPER, `w:${session.chain_hash}:${wave}:${score}:${credits}:${kills}`);
   const nextToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, wave, nextChain);
@@ -822,7 +823,8 @@ async function auditAndSignArmoryCheckpoint(
       return recordViolation(db, userId, session.id, err, 3, { wave: session.wave, credits: cp.credits, expected: session.credits });
     }
   }
-  const signedCp = await signCheckpoint(env.PASSWORD_PEPPER, { ...cp, runId: session.id, updatedAt: Date.now() });
+  const autoFireUsed = Boolean(prevCp?.autoFireUsed) || Boolean(cp.autoFireUsed);
+  const signedCp = await signCheckpoint(env.PASSWORD_PEPPER, { ...cp, ...(autoFireUsed ? { autoFireUsed: true } : {}), runId: session.id, updatedAt: Date.now() });
   return { checkpoint: signedCp, saveRow: saveRow ?? null };
 }
 
@@ -975,11 +977,12 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
     now, body.outcome === 'win' ? 'impossible_fast_win' : null, versionDrift,
   );
   if (delta instanceof Response) return delta;
-  const { saveRow } = delta;
+  const { saveRow, prevCp } = delta;
 
   const records: CloudRecords = saveRow ? (sanitizeRecords(parseJson(saveRow.records_json)) ?? {}) : {};
   const recordKey = `${session.mode}_${session.difficulty}`;
-  const allowRank = !versionDrift && tamperFlags.length === 0;
+  const autoFireUsed = Boolean(body.autoFireUsed) || Boolean(prevCp?.autoFireUsed);
+  const allowRank = !versionDrift && tamperFlags.length === 0 && !autoFireUsed;
   const recordUpdated = score > (records[recordKey] ?? 0);
   if (recordUpdated) records[recordKey] = score;
 
@@ -1032,7 +1035,7 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
     await db.batch(stmts);
   }
 
-  return reply<RunFinishResponse>({ ok: true, recordUpdated, records, leaderboard, versionOutdated: versionDrift });
+  return reply<RunFinishResponse>({ ok: true, recordUpdated, records, leaderboard, versionOutdated: versionDrift, autoFireUnranked: autoFireUsed });
 }
 
 async function runContinue(request: Request, env: Env): Promise<Response> {

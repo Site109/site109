@@ -77,7 +77,6 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       ? saved
       : (account.username || ('Agent-' + String(Math.floor(1000 + Math.random() * 9000))));
   };
-  $('coop-name').value = defaultCallsign();
   const selectRecord = (endless: boolean, collective: boolean, difficulty: DifficultyId) =>
     `${toGameMode(endless, collective)}_${difficulty}`;
 
@@ -621,7 +620,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     $('new-record').hidden = !newBest;
     $('continue').hidden = current.result !== 'win' || current.endless || (isCoop && !current.coop?.isHost);
     $('retry').hidden = isCoop && !current.coop?.isHost;
-    $('report-leaderboard').hidden = !account.online || current.collective || isCoop;
+    $('report-leaderboard').hidden = !account.online || current.collective || isCoop || current.autoFireUsed;
     stats('result-stats', [
       ['end_score', core.fmt(current.score)], ['end_wave', current.wave], ['end_kills', current.kills],
       ['end_acc', current.accuracy + '%'], ['end_cells', current.intact + ' / 3'], ['end_time', core.fmtTime(current.time)],
@@ -834,6 +833,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }, signal);
 
   const leaderboard = mountLeaderboard(() => account.username, signal);
+  $('coop-name').value = defaultCallsign();
 
   function syncSettingsToCloud() {
     core.store.set('settingsAt', Date.now());
@@ -894,6 +894,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   on('continue', next);
   on('report-menu', returnToMenu);
   on('coop-open', () => {
+    if (!$('coop-name').value.trim()) $('coop-name').value = defaultCallsign();
     setCoopStatus(null);
     show('coop', coop.connected ? 'coop-leave' : 'coop-create');
     if (!coop.connected) void refreshCoopRooms();
@@ -1000,6 +1001,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       input.checked = core.settings[key];
       input.addEventListener('input', () => {
         core.settings[key] = input.checked;
+        if (key === 'autoFire' && input.checked && run) run.autoFireUsed = true;
         if (key === 'cleanHud') document.body.classList.toggle('clean-hud', input.checked);
         core.saveSettings();
         syncSettingsToCloud();
@@ -1093,6 +1095,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
                 cells: run.cells.map(c => Math.floor(c.hp)),
                 reinforced: run.waveReinforced,
                 airdropped: run.waveAirdropped,
+                autoFireUsed: run.autoFireUsed,
                 checkpoint: cp,
                 tamperFlags: run.guard.listFlags,
               };
@@ -1126,9 +1129,11 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
           saveCheckpointLocal(null);
           const key = selectRecord(run.endless, run.collective, run.diff.id);
           const isCollective = run.collective;
+          const isAutoFireUnranked = !isCollective && run.autoFireUsed;
           const rankEl = $('report-rank');
-          rankEl.hidden = !isCollective;
+          rankEl.hidden = !isCollective && !isAutoFireUnranked;
           if (isCollective) text('report-rank', t('report_unranked_collective'));
+          else if (isAutoFireUnranked) text('report-rank', t('report_unranked_autofire'));
           if (account.online && account.username !== null) {
             const myNonce = runNonce;
             const finishPayload = {
@@ -1147,6 +1152,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
               cells: run.cells.map(c => Math.floor(c.hp)),
               reinforced: run.waveReinforced,
               airdropped: run.waveAirdropped,
+              autoFireUsed: run.autoFireUsed,
               outcome: run.result ?? 'kia',
               tamperFlags: run.guard.listFlags,
             };
@@ -1180,6 +1186,9 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
               if (res.leaderboard) {
                 rankEl.hidden = false;
                 text('report-rank', t(res.leaderboard.improved ? 'report_ranked_best' : 'report_ranked', { rank: res.leaderboard.entry.rank }));
+              } else if (!isCollective && res.autoFireUnranked) {
+                rankEl.hidden = false;
+                text('report-rank', t('report_unranked_autofire'));
               } else if (res.versionOutdated && !isCollective) {
                 rankEl.hidden = false;
                 text('report-rank', t('report_outdated_version'));
@@ -1191,7 +1200,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
               record[key] = Math.floor(run.score);
               core.store.set('records', record);
             }
-            if (account.online && !isCollective) {
+            if (account.online && !isCollective && !isAutoFireUnranked) {
               rankEl.hidden = false;
               text('report-rank', t('report_guest_rank'));
             }
