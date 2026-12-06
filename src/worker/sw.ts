@@ -18,9 +18,8 @@ worker.addEventListener('install', event => {
     await cache.addAll(Array.from(assets, url => new Request(url, {
       cache: 'reload', redirect: url === scope ? 'error' : 'follow',
     })));
-    // Only a cached redirect of the game page can block the update button. Everything else waits.
-    const oldEntry = await caches.match(indexPath).catch(() => undefined);
-    if (oldEntry?.redirected) await worker.skipWaiting();
+    // Temporary forced-update mode: immediately activate so clients stuck on broken 0.7.0 bundles recover without UI interaction.
+    await worker.skipWaiting();
   })());
 });
 
@@ -29,6 +28,14 @@ worker.addEventListener('activate', event => {
     const outdated = (await caches.keys()).filter(name => name.startsWith(prefix) && name !== cacheName);
     await Promise.all(outdated.map(name => caches.delete(name)));
     await worker.clients.claim();
+    if (outdated.length > 0) {
+      const windows = await worker.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      await Promise.all(windows.map(win => (
+        win.url.startsWith(scope) && 'navigate' in win
+          ? win.navigate(win.url).catch(() => undefined)
+          : Promise.resolve(undefined)
+      )));
+    }
   })());
 });
 

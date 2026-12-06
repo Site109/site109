@@ -7,6 +7,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.2',
+    date: '2026-12-06',
+    title: {
+      en: 'Forced Service Worker Recovery Update',
+      zh: '临时切换为强制更新以恢复崩坏离线缓存客户端',
+    },
+    items: {
+      en: [
+        'Enabled immediate Service Worker skipWaiting and automatic window reload when replacing outdated offline caches so users stuck on the broken 0.7.0 bundle recover automatically',
+      ],
+      zh: [
+        '临时启用 Service Worker 立即接管与旧缓存替换后自动重载机制 帮助已缓存 0.7.0 崩坏版本且无法手动点击更新按钮的用户自动恢复正常',
+      ],
+    },
+  },
+  {
     version: '0.7.1',
     date: '2026-12-06',
     title: {

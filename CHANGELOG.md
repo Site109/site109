@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.2] - 2026-12-06
+
+### Changed
+- **Temporary Forced PWA Update (`src/worker/sw.ts`, `src/pwa.ts`)**:
+  - Updated the Service Worker `install` and `activate` handlers to call `skipWaiting()` unconditionally, purge older offline caches, and trigger `win.navigate(win.url)` when upgrading existing cached clients so devices stuck on the crashed `0.7.0` bundle recover without requiring manual cache clearing or clicking the unreachable update button.
+
 ## [0.7.1] - 2026-12-06
 
 ### Fixed
