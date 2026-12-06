@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.6.7',
+    date: '2026-12-06',
+    title: {
+      en: 'Responsive Controls Corner Slide and Reload Cancel Tuning',
+      zh: '操作手感进阶打磨 过门导滑与战术换弹打断',
+    },
+    items: {
+      en: [
+        'Added smooth follow origin to the right aim stick and lowered stick deadzones so rapid 180-degree turns respond immediately without feeling sticky',
+        'Upgraded aim assist to prioritize visible vulnerable threats with smooth proportional pull and zero sticking on shielded enemies',
+        'Added doorway corner-slide assist during movement and dashes plus instant fire-cancel during tactical reloads when rounds remain in the magazine',
+      ],
+      zh: [
+        '右瞄准摇杆加入防脱出动态跟随并收窄死区 急甩反向瞄准毫秒级掉头不发粘 同时扩大右下冲刺键落区比例',
+        '重构智能磁吸瞄准 优先锁向可伤敌人并跳过无敌盾牌 兼顾微调自由度与手机端命中率',
+        '新增门框与墙角自动导滑防止冲刺或走位卡死 支持有余弹战术换弹时按下开火立即打断并反击',
+      ],
+    },
+  },
+  {
     version: '0.6.6',
     date: '2026-12-06',
     title: {

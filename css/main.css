@@ -711,7 +711,7 @@ kbd {
 #touch { display: none; position: fixed; inset: 0; z-index: 1; touch-action: none; }
 .touch.playing #touch { display: block; }
 /* Combat 4-key cluster stays compact and translucent at bottom-right; utility belt sits clear of aim-fire sweep */
-:root { --touch-pad-w: min(8.6rem, 35vw); }
+:root { --touch-pad-w: min(9.2rem, 36vw); }
 .touch-combat, .touch-utility {
   position: absolute;
   z-index: 1;
@@ -723,9 +723,16 @@ kbd {
   right: calc(.65rem + env(safe-area-inset-right));
   bottom: calc(.55rem + env(safe-area-inset-bottom));
   width: var(--touch-pad-w);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: 2.5rem 3.2rem;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-rows: 2.55rem 3.25rem;
+  grid-template-areas:
+    "use use use use use swap swap swap swap swap"
+    "reload reload reload reload dash dash dash dash dash dash";
 }
+.touch-combat [data-tb=use] { grid-area: use; }
+.touch-combat [data-tb=swap] { grid-area: swap; }
+.touch-combat [data-tb=reload] { grid-area: reload; }
+.touch-combat [data-tb=dash] { grid-area: dash; }
 .touch-utility {
   top: calc(3.25rem + env(safe-area-inset-top));
   right: calc(.55rem + env(safe-area-inset-right));
@@ -840,8 +847,8 @@ kbd {
 .stick-r::before {
   content: "";
   position: absolute;
-  width: 60%;
-  height: 60%;
+  width: 58.6%;
+  height: 58.6%;
   border-radius: 50%;
   border: 1px dashed #cbd6e24d;
   pointer-events: none;

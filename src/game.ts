@@ -914,15 +914,19 @@ export class Operation {
     const speed = 232 * (w.moveMul || 1) * (p.cola ? 1.38 : 1);
     if (p.dashTime) {
       this.fx(p.x, p.y, { type: 'afterimage', angle: p.angle, duration: 0.16 });
-      siteMap.move(p, Math.cos(p.dashAngle) * 665 * dt, Math.sin(p.dashAngle) * 665 * dt);
+      const stepX = Math.cos(p.dashAngle) * 665 * dt, stepY = Math.sin(p.dashAngle) * 665 * dt;
+      siteMap.move(p, stepX, stepY);
+      this.cornerSlide(p, x, y, stepX, stepY);
       this.walkX = Math.cos(p.dashAngle) * speed;
       this.walkY = Math.sin(p.dashAngle) * speed;
     } else {
       // A brief ramp gives the operative some weight without dulling direction changes.
-      const blend = 1 - Math.exp(-(move > 0.05 ? 30 : 40) * dt);
+      const blend = 1 - Math.exp(-(move > 0.05 ? 32 : 42) * dt);
       this.walkX += (input.mx / norm * speed - this.walkX) * blend;
       this.walkY += (input.my / norm * speed - this.walkY) * blend;
-      if (siteMap.move(p, this.walkX * dt, this.walkY * dt) && dt > 0) {
+      const stepX = this.walkX * dt, stepY = this.walkY * dt;
+      if (siteMap.move(p, stepX, stepY) && dt > 0) {
+        this.cornerSlide(p, x, y, stepX, stepY);
         this.walkX = (p.x - x) / dt;
         this.walkY = (p.y - y) / dt;
       }
@@ -933,9 +937,29 @@ export class Operation {
     if (move > 0.2) p.bloom = Math.min(0.09, p.bloom + dt * 0.05);
   }
 
+  /* Nudge past doorway and pillar lips when one lateral flank is clear */
+  private cornerSlide(p: Player, prevX: number, prevY: number, stepX: number, stepY: number) {
+    const req = Math.hypot(stepX, stepY);
+    if (req < 0.05 || Math.hypot(p.x - prevX, p.y - prevY) >= req * 0.35) return;
+    const probe = 10;
+    if (Math.abs(stepX) > Math.abs(stepY) * 1.8) {
+      const sx = p.x + Math.sign(stepX) * probe;
+      const openDown = siteMap.open(sx, p.y + probe, p.r);
+      const openUp = siteMap.open(sx, p.y - probe, p.r);
+      if (openDown !== openUp) siteMap.move(p, 0, (openDown ? 1 : -1) * req * 0.72);
+    } else if (Math.abs(stepY) > Math.abs(stepX) * 1.8) {
+      const sy = p.y + Math.sign(stepY) * probe;
+      const openRight = siteMap.open(p.x + probe, sy, p.r);
+      const openLeft = siteMap.open(p.x - probe, sy, p.r);
+      if (openRight !== openLeft) siteMap.move(p, (openRight ? 1 : -1) * req * 0.72, 0);
+    }
+  }
+
   private stepPlayerCombat(p: Player, input: InputSnapshot) {
     const w = data.WEAPONS[p.weapon], arm = p.arms[p.weapon];
     if (input.reload) this.reload(w, arm);
+    // Allow instant fire-cancel during tactical reload when rounds remain in the magazine.
+    if ((input.fire || this.fireBuffer) && arm.reload && arm.mag >= 1) arm.reload = 0;
     if ((input.fire || this.fireBuffer) && !arm.cd && !arm.reload && !p.dashTime) {
       this.fireBuffer = 0;
       if (arm.mag >= 1) {

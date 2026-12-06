@@ -46,7 +46,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
   let interactionTouchId: number | null = null;
   let fragHold: { id: number; ox: number; oy: number; x: number; y: number; el: HTMLElement } | null = null;
   let pendingGrenade: { angle?: number; range: number } | null = null;
-  const AIM_FIRE_THRESHOLD = 36;
+  const AIM_FIRE_THRESHOLD = 34;
 
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'Digit0', 'Numpad0'].includes(e.code)) {
@@ -170,13 +170,17 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
             t.x = tc.clientX; t.y = tc.clientY;
             const control = k === 'move' ? leftKnob : rightKnob;
             let dx = t.x - t.ox, dy = t.y - t.oy;
-            const m = Math.hypot(dx, dy), mx = k === 'aim' ? 60 : 54;
-            // Smooth dynamic origin follow on the movement stick so sharp reversals respond immediately.
-            if (k === 'move' && m > 64) {
-              const pull = (m - 64) / m;
-              t.ox = Math.max(16, Math.min(window.innerWidth * 0.54, t.ox + dx * pull));
+            const m = Math.hypot(dx, dy);
+            const mx = k === 'aim' ? 58 : 52;
+            const followLimit = k === 'aim' ? 66 : 58;
+            // Smooth dynamic origin follow keeps both sticks centered under thumb during rapid reversals.
+            if (m > followLimit) {
+              const pull = (m - followLimit) / m;
+              const minX = k === 'aim' ? window.innerWidth * 0.46 : 16;
+              const maxX = k === 'aim' ? window.innerWidth - 16 : window.innerWidth * 0.54;
+              t.ox = Math.max(minX, Math.min(maxX, t.ox + dx * pull));
               t.oy = Math.max(16, Math.min(window.innerHeight - 16, t.oy + dy * pull));
-              place(stickL, t);
+              place(k === 'move' ? stickL : stickR, t);
               dx = t.x - t.ox; dy = t.y - t.oy;
             }
             const clampedM = Math.hypot(dx, dy);
@@ -336,12 +340,12 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       if (touch.move) {
         const dx = touch.move.x - touch.move.ox, dy = touch.move.y - touch.move.oy;
         const m = Math.hypot(dx, dy);
-        if (m > 8) { const f = Math.min(1, m / 54); s.mx = (dx / m) * f; s.my = (dy / m) * f; }
+        if (m > 7) { const f = Math.min(1, (m - 7) / 35); s.mx = (dx / m) * f; s.my = (dy / m) * f; }
       }
       if (touch.aim) {
         const dx = touch.aim.x - touch.aim.ox, dy = touch.aim.y - touch.aim.oy;
         const m = Math.hypot(dx, dy);
-        if (m > 10) { pad.aimX = dx; pad.aimY = dy; s.aiming = true; }
+        if (m > 6) { pad.aimX = dx; pad.aimY = dy; s.aiming = true; }
         s.fire = m > AIM_FIRE_THRESHOLD;
       }
       s.firePressed = s.firePressed || (s.fire && !touch.firing);

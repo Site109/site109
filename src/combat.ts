@@ -183,20 +183,25 @@ export class CombatSystem {
     return [...this.run.enemies.filter(e => !e.dead), ...this.run.anomalies.filter(a => !(a.dormant > 0))];
   }
 
-  /* Stick and touch aim turns onto a visible target lying just off the aim line */
+  /* Stick and touch aim turns smoothly onto a visible vulnerable target near the aim line */
   assist(angle: number): number {
     const p = this.run.player;
-    let turn = 0, best = Infinity;
+    let turn = 0, bestScore = Infinity, pull = 0;
     for (const e of this.targets()) {
+      if (!('kind' in e) && e.warded) continue;
       const d = core.dist(p.x, p.y, e.x, e.y);
-      if (d < 1 || d > 560) continue;
+      if (d < 1 || d > 640) continue;
       const diff = core.angDiff(angle, Math.atan2(e.y - p.y, e.x - p.x));
-      const cone = Math.min(0.2, 0.06 + Math.atan(e.r / d));
-      if (Math.abs(diff) > cone || Math.abs(diff) >= best || siteMap.trace(p.x, p.y, e.x, e.y) < 1) continue;
+      const cone = Math.min(0.26, 0.08 + Math.atan((e.r + 8) / d));
+      if (Math.abs(diff) > cone || siteMap.trace(p.x, p.y, e.x, e.y) < 1) continue;
+      const score = Math.abs(diff) * (0.65 + 0.35 * (d / 640));
+      if (score >= bestScore) continue;
+      bestScore = score;
       turn = diff;
-      best = Math.abs(diff);
+      const coreCone = Math.atan((e.r + 4) / d);
+      pull = Math.abs(diff) <= coreCone ? 1 : 0.86;
     }
-    return angle + turn;
+    return angle + turn * pull;
   }
 
   fire(w: Weapon, slot: Arm): void {

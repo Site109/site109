@@ -2,6 +2,17 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.6.7] - 2026-12-06
+
+### Improved
+- **Stick Responsiveness & Aim Assist (`src/input.ts`, `src/combat.ts`, `css/main.css`)**:
+  - Lowered movement and aim stick deadzones (`7px` / `6px`), smoothed walk ramp curve (`(m - 7) / 35`), and added dynamic origin following beyond `66px` on the aim stick so rapid 180-degree flick turns never lag behind the previous origin.
+  - Upgraded `CombatSystem.assist` with `640px` range, adaptive `0.26` rad max cone, threat-distance weighting, immunity bypass (`!e.warded`), and proportional aim pull (`0.86` outer cone / `1.0` target core).
+  - Widened the primary bottom-right `dash` button share (`6/10` width) and aligned the inner aim ring (`58.6%`) to match the exact `34px` fire threshold.
+- **Movement & Gunplay Flow (`src/game.ts`)**:
+  - Added `cornerSlide` assist so grazing doorway frames or pillar corners during walking or dashing glides smoothly into open space instead of snagging.
+  - Added instant fire-cancel during tactical reloads whenever `arm.mag >= 1`, letting players return fire immediately if surprised mid-reload.
+
 ## [0.6.6] - 2026-12-06
 
 ### Fixed & Improved
