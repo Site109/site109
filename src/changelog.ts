@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.6.4',
+    date: '2026-12-06',
+    title: {
+      en: 'Engine and Rendering Performance Optimization',
+      zh: '游戏引擎与渲染管线深度性能优化',
+    },
+    items: {
+      en: [
+        'Added typed-array binary heap pathfinding LRU promotion and per-unit waypoint caching in map navigation eliminating per-frame Dijkstra cache thrashing and GC spikes',
+        'Added off-screen frustum culling reused radial light gradients in lighting and raycast culling across AI target selection projectile broadphase and Collective Ops allies',
+        'Replaced particle overflow array splices with zero-allocation buffer shifts while preserving full visual fidelity',
+      ],
+      zh: [
+        '重构寻路 Dijkstra 为零 GC 分配的定型数组二叉堆 并新增每单位路点缓存与 LRU 淘汰策略 大幅降低大规模交火帧耗时',
+        '为角色 弹道 光源 叠加光效与视锥外物体加入完整剔除 复用动态径向渐变对象 并为敌我 AI 索敌与子弹碰撞加入包围盒及短时缓存优化',
+        '优化粒子系统高负载环形位移与余烟节流 在完全保持画面观感的前提下显著提升集体作战高并发波次帧率',
+      ],
+    },
+  },
+  {
     version: '0.6.3',
     date: '2026-12-06',
     title: {

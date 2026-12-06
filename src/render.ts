@@ -24,8 +24,28 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   const lc = document.createElement('canvas');
   const lctx = core.canvasContext(lc);
   const view = { w: 0, h: 0, dpr: 1, zoom: 1, x: M.start.x, y: M.start.y, sx: 0, sy: 0, bx0: 0, by0: 0, bx1: 0, by1: 0 };
+  const inView = (x: number, y: number, pad = 64) =>
+    x >= view.bx0 - pad && x <= view.bx1 + pad && y >= view.by0 - pad && y <= view.by1 + pad;
   const FONT = core.FONT;
   let vignette: CanvasGradient;
+
+  const auraGrad = lctx.createRadialGradient(0, 0, 0, 0, 0, 210);
+  auraGrad.addColorStop(0, 'rgba(255,236,210,0.62)');
+  auraGrad.addColorStop(1, 'rgba(255,236,210,0)');
+
+  const coneGrad = lctx.createRadialGradient(0, 0, 0, 0, 0, 620);
+  coneGrad.addColorStop(0, 'rgba(255,244,222,0.95)');
+  coneGrad.addColorStop(0.45, 'rgba(255,240,214,0.6)');
+  coneGrad.addColorStop(1, 'rgba(255,240,214,0)');
+
+  const allyConeGrad = lctx.createRadialGradient(0, 0, 0, 0, 0, 360);
+  allyConeGrad.addColorStop(0, 'rgba(180,255,236,0.72)');
+  allyConeGrad.addColorStop(0.5, 'rgba(150,238,220,0.34)');
+  allyConeGrad.addColorStop(1, 'rgba(150,238,220,0)');
+
+  const beaconGrad = lctx.createRadialGradient(0, 0, 0, 0, 0, 250);
+  beaconGrad.addColorStop(0, 'rgba(255,40,30,1)');
+  beaconGrad.addColorStop(1, 'rgba(255,40,30,0)');
 
   M.renderFloor();
   M.bakeLamps();
@@ -164,6 +184,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     }
     // drops
     for (const d of s.drops || []) {
+      if (!inView(d.x, d.y, 28)) continue;
       const color = d.kind === 'plate' ? '#8ec8ff' : d.kind === 'ammo' ? '#f2c66d' : '#7ee0a0';
       const bob = Math.sin(time * 4 + d.x) * 2;
       ctx.save();
@@ -183,13 +204,14 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   }
 
   function actors(s: Scene, time: number) {
-    for (const a of s.anomalies) A.anomaly(ctx, a, time);
-    for (const d of s.devices || []) if (d.type === 'sentry') A.sentry(ctx, d, time);
-    for (const e of s.enemies) if (e.type !== 'drone') A.enemy(ctx, e, time);
-    for (const a of s.allies || []) A.ally(ctx, a, time);
+    for (const a of s.anomalies) if (inView(a.x, a.y, 60)) A.anomaly(ctx, a, time);
+    for (const d of s.devices || []) if (d.type === 'sentry' && inView(d.x, d.y, 40)) A.sentry(ctx, d, time);
+    for (const e of s.enemies) if (e.type !== 'drone' && inView(e.x, e.y, e.r + 36)) A.enemy(ctx, e, time);
+    for (const a of s.allies || []) if (inView(a.x, a.y, a.r + 32)) A.ally(ctx, a, time);
     const p = s.player;
     if (p && p.hp > 0) A.player(ctx, p, time);
     for (const d of s.devices || []) {
+      if (!inView(d.x, d.y, 24)) continue;
       if (d.type === 'frag') {
         dot(ctx, d.x + 1.5, d.y + 2.5, 5, 'rgba(0,0,0,0.35)');
         dot(ctx, d.x, d.y, 4.6, '#3d4a33');
@@ -205,7 +227,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   function projectiles(s: Scene) {
     ctx.lineCap = 'round';
     for (const b of s.projectiles) {
-      if (b.homing) continue;
+      if (b.homing || !inView(b.x, b.y, 70)) continue;
       const tail = b.kind === 'b12' ? 11 : b.kind === 'lmg' ? 22 : b.kind === 'k17' ? 19 : (b.len || 16);
       const back = Math.min(tail, b.traveled + 4);
       const bx = b.x - Math.cos(b.angle) * back, by = b.y - Math.sin(b.angle) * back;
@@ -219,6 +241,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     for (const b of s.projectiles) {
+      if (!inView(b.x, b.y, 80)) continue;
       if (b.homing) {
         F.drawGlow(ctx, b.x, b.y, b.blast ? 22 : 26, b.color, 0.85);
         dot(ctx, b.x, b.y, b.blast ? 2.6 : 3.6, '#ffffff');
@@ -236,11 +259,13 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       }
     }
     for (const a of s.allies || []) {
+      if (!inView(a.x, a.y, 90) && a.lock <= 0) continue;
       if (a.lock > 0) drawAimLaser(a.x, a.y, a.lockAngle, 920, '#ffd27a', a.lock <= 0.1, 0.55, 14, 9);
       if (a.type === 'medic') F.drawGlow(ctx, a.x, a.y, 26, '#5effa8', 0.35);
       else if (a.type === 'vanguard') F.drawGlow(ctx, a.x + Math.cos(a.angle) * 14, a.y + Math.sin(a.angle) * 14, 24, '#7ee8ff', 0.3);
     }
     for (const e of s.enemies) {
+      if (!inView(e.x, e.y, 90) && e.lock <= 0 && e.type !== 'pylon') continue;
       if (e.lock > 0) drawAimLaser(e.x, e.y, e.lockAngle, 1000, '#ff3d5a', e.lock <= 0.23, 0.45, 14, 8);
       if (e.type === 'adept' || e.type === 'archon' || e.type === 'pylon') F.drawGlow(ctx, e.x, e.y, e.type === 'archon' ? 70 : 34, '#5ab8ff', 0.35);
       if (e.type === 'pylon') {
@@ -341,78 +366,79 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     }
     lctx.globalAlpha = 1;
     if (alarm > 0) {
+      lctx.globalAlpha = 0.6 * alarm;
       for (const [i, b] of M.beacons.entries()) {
         if (b.x + 260 < bx0 || b.x - 260 > bx1 || b.y + 260 < by0 || b.y - 260 > by1) continue;
         const a = time * 3.4 + i * 1.7;
+        lctx.save();
+        lctx.translate(b.x, b.y);
+        lctx.fillStyle = beaconGrad;
         for (const off of [0, Math.PI]) {
-          const g = lctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, 250);
-          g.addColorStop(0, `rgba(255,40,30,${0.6 * alarm})`); g.addColorStop(1, 'rgba(255,40,30,0)');
-          lctx.fillStyle = g;
-          lctx.beginPath(); lctx.moveTo(b.x, b.y); lctx.arc(b.x, b.y, 250, a + off - 0.32, a + off + 0.32); lctx.closePath(); lctx.fill();
+          lctx.beginPath(); lctx.moveTo(0, 0); lctx.arc(0, 0, 250, a + off - 0.32, a + off + 0.32); lctx.closePath(); lctx.fill();
         }
+        lctx.restore();
         F.drawGlow(lctx, b.x, b.y, 50, '#ff2a1e', 0.9 * alarm);
       }
+      lctx.globalAlpha = 1;
     }
     const p = s.player;
     if (p && p.hp > 0) {
-      const aura = M.visPoly(p.x, p.y, 210, 0, core.TAU, 96, false);
-      const g = lctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 210);
-      g.addColorStop(0, 'rgba(255,236,210,0.62)'); g.addColorStop(1, 'rgba(255,236,210,0)');
-      fillPoly(lctx, aura, g);
+      const aura = M.visPoly(p.x, p.y, 210, 0, core.TAU, 72, false);
+      fillPolyAt(lctx, aura, p.x, p.y, auraGrad);
       const fx = p.x + Math.cos(p.angle) * 10, fy = p.y + Math.sin(p.angle) * 10;
       const R = 620;
-      const cone = M.visPoly(fx, fy, R, p.angle - 0.6, p.angle + 0.6, 84, true);
-      const g2 = lctx.createRadialGradient(fx, fy, 0, fx, fy, R);
-      g2.addColorStop(0, 'rgba(255,244,222,0.95)'); g2.addColorStop(0.45, 'rgba(255,240,214,0.6)'); g2.addColorStop(1, 'rgba(255,240,214,0)');
+      const cone = M.visPoly(fx, fy, R, p.angle - 0.6, p.angle + 0.6, 56, true);
       lctx.globalAlpha = 0.45;
-      fillPoly(lctx, cone, g2);
-      const inner = M.visPoly(fx, fy, R, p.angle - 0.42, p.angle + 0.42, 64, true);
+      fillPolyAt(lctx, cone, fx, fy, coneGrad);
+      const inner = M.visPoly(fx, fy, R, p.angle - 0.42, p.angle + 0.42, 38, true);
       lctx.globalAlpha = 0.75;
-      fillPoly(lctx, inner, g2);
+      fillPolyAt(lctx, inner, fx, fy, coneGrad);
       lctx.globalAlpha = 1;
       if (p.cola > 0) F.drawGlow(lctx, p.x, p.y, 60, '#ff4a57', 0.3);
     }
     F.drawLights(lctx, bx0, by0, bx1, by1);
     let allyCones = 0;
     for (const a of s.allies || []) {
-      const inView = a.x >= bx0 - 220 && a.x <= bx1 + 220 && a.y >= by0 - 220 && a.y <= by1 + 220;
-      if (inView && allyCones < 8) {
+      const visible = inView(a.x, a.y, 360);
+      if (!visible) continue;
+      if (inView(a.x, a.y, 220) && allyCones < 6) {
         allyCones++;
         const fx = a.x + Math.cos(a.angle) * 10, fy = a.y + Math.sin(a.angle) * 10;
         const R = 360;
-        const cone = M.visPoly(fx, fy, R, a.angle - 0.34, a.angle + 0.34, 24, true);
-        const g = lctx.createRadialGradient(fx, fy, 0, fx, fy, R);
-        g.addColorStop(0, 'rgba(180,255,236,0.72)'); g.addColorStop(0.5, 'rgba(150,238,220,0.34)'); g.addColorStop(1, 'rgba(150,238,220,0)');
+        const cone = M.visPoly(fx, fy, R, a.angle - 0.34, a.angle + 0.34, 16, true);
         lctx.globalAlpha = 0.42;
-        fillPoly(lctx, cone, g);
+        fillPolyAt(lctx, cone, fx, fy, allyConeGrad);
         lctx.globalAlpha = 1;
       }
       F.drawGlow(lctx, a.x, a.y, 56, a.type === 'medic' ? '#5effa8' : a.type === 'vanguard' ? '#7ee8ff' : '#ffd27a', 0.42);
     }
     for (const e of s.enemies) {
+      if (!inView(e.x, e.y, 170)) continue;
       if (e.type === 'drone') F.drawGlow(lctx, e.x, e.y, 46, e.armed > 0 ? '#ff3b2a' : '#5cc6ff', 0.5);
       else if (e.type === 'adept' || e.type === 'archon' || e.type === 'pylon') F.drawGlow(lctx, e.x, e.y, e.type === 'archon' ? 170 : 90, '#5ab8ff', 0.7);
       else if (e.type === 'exo') F.drawGlow(lctx, e.x, e.y, 120, '#ffa060', 0.4);
       else if (e.type !== 'zombie') F.drawGlow(lctx, e.x + Math.cos(e.angle) * 16, e.y + Math.sin(e.angle) * 16, 52, '#7ccfff', 0.42);
     }
     for (const b of s.projectiles) {
+      if (!inView(b.x, b.y, 85)) continue;
       if (b.homing) F.drawGlow(lctx, b.x, b.y, b.blast ? 70 : 80, b.color, 0.75);
       else if (b.team === 'hostile') F.drawGlow(lctx, b.x, b.y, 40, '#ff6a4a', 0.5);
       else if (b.team === 'ally') F.drawGlow(lctx, b.x, b.y, 34, b.color, 0.45);
     }
     for (const c of s.cells) {
-      if (c.charge && Math.sin(time * 12) > 0) F.drawGlow(lctx, c.charge.x, c.charge.y, 110, '#ff3b2a', 0.8);
+      if (c.charge && inView(c.charge.x, c.charge.y, 110) && Math.sin(time * 12) > 0) F.drawGlow(lctx, c.charge.x, c.charge.y, 110, '#ff3b2a', 0.8);
     }
-    for (const l of s.lockers || []) F.drawGlow(lctx, l.x, l.y, 70, l.cd ? '#c0813a' : '#7ee0a0', 0.45);
-    for (const d of s.drops || []) F.drawGlow(lctx, d.x, d.y, 42, d.kind === 'plate' ? '#8ec8ff' : d.kind === 'ammo' ? '#f2c66d' : '#7ee0a0', 0.55);
+    for (const l of s.lockers || []) if (inView(l.x, l.y, 75)) F.drawGlow(lctx, l.x, l.y, 70, l.cd ? '#c0813a' : '#7ee0a0', 0.45);
+    for (const d of s.drops || []) if (inView(d.x, d.y, 45)) F.drawGlow(lctx, d.x, d.y, 42, d.kind === 'plate' ? '#8ec8ff' : d.kind === 'ammo' ? '#f2c66d' : '#7ee0a0', 0.55);
     for (const d of s.devices || []) {
+      if (!inView(d.x, d.y, 65)) continue;
       if (d.type === 'sentry') F.drawGlow(lctx, d.x, d.y, 60, '#e9a23b', 0.5);
       if (d.type === 'scp018') F.drawGlow(lctx, d.x, d.y, 60, '#ff3a3a', 0.6);
     }
     for (const f of s.effects) {
       const a = f.life / f.duration;
       if (f.type === 'beam') { lctx.globalAlpha = a; lctx.strokeStyle = f.color; lctx.lineWidth = 60; lctx.beginPath(); lctx.moveTo(f.x, f.y); lctx.lineTo(f.tx, f.ty); lctx.stroke(); lctx.globalAlpha = 1; }
-      else if (f.type === 'arc') F.drawGlow(lctx, f.tx, f.ty, 90, '#9fe8ff', a);
+      else if (f.type === 'arc' && inView(f.tx, f.ty, 95)) F.drawGlow(lctx, f.tx, f.ty, 90, '#9fe8ff', a);
     }
     lctx.globalCompositeOperation = 'source-over';
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -422,17 +448,21 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  function fillPoly(c: CanvasRenderingContext2D, pts: number[], style: string | CanvasGradient) {
+  function fillPolyAt(c: CanvasRenderingContext2D, pts: number[], ox: number, oy: number, style: string | CanvasGradient) {
+    c.save();
+    c.translate(ox, oy);
     c.fillStyle = style;
     c.beginPath();
-    c.moveTo(pts[0], pts[1]);
-    for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+    c.moveTo(pts[0] - ox, pts[1] - oy);
+    for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i] - ox, pts[i + 1] - oy);
     c.closePath();
     c.fill();
+    c.restore();
   }
 
   function overlays(s: Scene, time: number) {
     for (const a of s.anomalies) {
+      if (!inView(a.x, a.y, 50)) continue;
       if ((a.dormant ?? 0) > 0) {
         ctx.strokeStyle = `rgba(195,139,255,${0.48 + Math.sin(time * 7) * 0.22})`;
         ctx.lineWidth = 1.8;
@@ -461,6 +491,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.setLineDash([]);
     }
     for (const a of s.allies || []) {
+      if (!inView(a.x, a.y, 45)) continue;
       const w = a.r * 2.1;
       if (a.hp < a.max || a.armor < a.maxArmor) {
         ctx.fillStyle = 'rgba(8,10,12,0.75)'; ctx.fillRect(a.x - w / 2, a.y - a.r - 12, w, 3.5);
@@ -476,6 +507,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       }
     }
     for (const e of s.enemies) {
+      if (!inView(e.x, e.y, e.r + 36)) continue;
       if (e.type === 'drone') { A.drone(ctx, e, time); }
       if (!e.boss && e.hp < e.max && e.type !== 'pylon') {
         const w = e.r * 2.2;

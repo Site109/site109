@@ -19,6 +19,10 @@ const clear = hasClearSight;
 
 export class AllySystem {
   private nextPatrolSeed = 0;
+  private contactsAt = -1;
+  private cachedContacts: Point[] = [];
+  private focusAt = -1;
+  private cachedFocus: Enemy | Anomaly | null = null;
 
   constructor(private readonly run: Operation) {}
 
@@ -262,12 +266,15 @@ export class AllySystem {
   }
 
   private collectVisibleContacts(alive: readonly Ally[], targets: readonly (Enemy | Anomaly)[]): Point[] {
+    if (this.run.time - this.contactsAt < 0.14) return this.cachedContacts;
     const spots: Point[] = [];
     for (const t of targets) {
       if (alive.some(a => core.dist2(a.x, a.y, t.x, t.y) < 920 ** 2 && clear(a, t))) {
         spots.push({ x: t.x, y: t.y });
       }
     }
+    this.contactsAt = this.run.time;
+    this.cachedContacts = spots;
     return spots;
   }
 
@@ -566,6 +573,9 @@ export class AllySystem {
   }
 
   private pickSquadFocus(alive: readonly Ally[], targets: readonly (Enemy | Anomaly)[]): Enemy | Anomaly | null {
+    const f = this.cachedFocus;
+    const valid = f && !('dead' in f && f.dead) && !('dormant' in f && f.dormant > 0);
+    if (valid && this.run.time - this.focusAt < 0.14) return f;
     const player = this.run.player;
     let best: Enemy | Anomaly | null = null;
     let bestScore = 0;
@@ -586,6 +596,8 @@ export class AllySystem {
       if (near < 200) score += 200 - near;
       if (score > bestScore) { bestScore = score; best = t; }
     }
+    this.focusAt = this.run.time;
+    this.cachedFocus = best;
     return best;
   }
 

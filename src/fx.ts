@@ -44,7 +44,7 @@ interface Effects {
 export const fx: Effects = (() => {
   const parts: Particle[] = [], lights: DynamicLight[] = [];
   let F: Effects;
-  const MAX = 1400;
+  const MAX = 960;
   const decals = new ChunkLayer(siteMap.pw, siteMap.ph, 512, 1);
 
   /* Cached radial glow sprites per colour, used for additive glows and lights */
@@ -84,7 +84,10 @@ export const fx: Effects = (() => {
   };
 
   const add: Effects['add'] = function (p) {
-    if (parts.length >= MAX) parts.splice(0, 64);
+    if (parts.length >= MAX) {
+      parts.copyWithin(0, 64);
+      parts.length -= 64;
+    }
     const particle = { vx: 0, vy: 0, rot: 0, a: 1, ...p, max: p.life };
     parts.push(particle);
     return particle;
@@ -111,12 +114,14 @@ export const fx: Effects = (() => {
     F.add({ t: 'flash', x, y, rot: angle, life: 0.055, size: 17 * scale, color });
     F.light(x, y, 160 * scale, color, 0.075, 0.95);
     F.sparks(x, y, color, Math.round(2 * scale), 260 * scale, angle, 0.28);
+    if (parts.length > 700) return;
     for (let i = 0; i < 2; i++) {
       const a = angle + core.rand(-0.4, 0.4), v = core.rand(30, 70);
       F.add({ t: 'smoke', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.35, 0.6), size: core.rand(3, 5), grow: 18, drag: 3, a: 0.16, color: '#9aa0a6' });
     }
   };
   const casing: Effects['casing'] = function (x, y, angle, big) {
+    if (parts.length > 720) return;
     const a = angle + Math.PI / 2 + core.rand(-0.35, 0.35), v = core.rand(90, 150);
     F.add({ t: 'casing', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.35, 0.55), rot: Math.random() * 6, vr: core.rand(-20, 20), drag: 6, size: big ? 1.3 : 0.85, bake: Math.random() < 0.6, color: big ? '#8a3a34' : '#a8833f' });
   };

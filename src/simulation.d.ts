@@ -74,6 +74,7 @@ export interface Enemy extends CollisionBody {
   flinchX?: number; flinchY?: number;
   target?: ContainmentCell | null; warded?: boolean; wardRetryAt?: number; special?: number;
   casts?: number; burst?: number; spin?: number; drones?: boolean; podReady?: boolean;
+  targetCache?: { ref: Player | Ally | Anomaly; at: number };
 }
 export interface Contact extends Point { at: number; vx?: number; vy?: number }
 export type EnemyMode = 'search' | 'fight' | 'cover' | 'escort' | 'evade' | 'plant';

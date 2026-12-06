@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.6.4] - 2026-12-06
+
+### Performance
+- **Navigation & Pathfinding (`src/map.ts`)**: Replaced tuple-allocating Dijkstra heaps with preallocated typed-array binary heaps (`heapDist`, `heapIdx`), upgraded the Dijkstra `routes` cache from 48 FIFO to 96 true LRU, added fast tile bailouts in `canWalk`, and introduced a `WeakMap` per-unit `waypoint` cache invalidated cleanly on `navEpoch` door changes.
+- **AI, Target Selection & Projectile Broadphase (`src/threats.ts`, `src/enemy-ai.ts`, `src/allies.ts`, `src/combat.ts`)**: Added short-lived per-enemy target caching (`0.14–0.16s`), skipped trace raycasts beyond visual range (`1420 px`), capped `planPosition` defender crossfire checks to the 6 nearest threats, throttled Collective Ops squad visibility scans to `0.14s`, and hoisted target array allocation + AABB segment bounds checks out of the per-bullet loop.
+- **Renderer & Particle Engine (`src/render.ts`, `src/fx.ts`)**: Added full off-screen viewport culling across actors, projectiles, decals, additive glows, overlays, and lights; pre-allocated reusable origin radial gradients (`auraGrad`, `coneGrad`, `allyConeGrad`, `beaconGrad`) via `fillPolyAt`; tuned downscaled `0.5x` lightmap `visPoly` ray density; and replaced particle `splice` shifts with zero-allocation `copyWithin` + cosmetic smoke/casing throttling above 700 particles.
+
 ## [0.6.3] - 2026-12-06
 
 ### Fixed

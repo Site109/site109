@@ -263,6 +263,8 @@ export class CombatSystem {
   updateProjectiles(dt: number): void {
     const p = this.run.player;
     const live = [];
+    let friendlyTargets: (Enemy | Anomaly | Player | Ally)[] | null = null;
+    let hostileTargets: (Enemy | Anomaly)[] | null = null;
     for (const b of this.run.projectiles) {
       b.life -= dt;
       if (b.homing) b.angle = core.turnTo(b.angle, Math.atan2(p.y - b.y, p.x - b.x), b.homing * dt);
@@ -270,17 +272,29 @@ export class CombatSystem {
       const wall = b.lob ? 1 : siteMap.trace(b.x, b.y, tx, ty);
       let limit = wall;
       let target: Enemy | Anomaly | Player | Ally | null = null;
-      const targets: (Enemy | Anomaly | Player | Ally)[] = b.lob ? []
-        : b.team === 'hostile'
-          ? [
+      if (!b.lob) {
+        let targets: (Enemy | Anomaly | Player | Ally)[];
+        if (b.team === 'hostile') {
+          if (!friendlyTargets) {
+            friendlyTargets = [
               ...(p.hp > 0 ? [p] : []),
               ...this.run.allies.filter(a => !a.dead && a.grace <= 0),
               ...this.run.anomalies.filter(a => !(a.dormant > 0)),
-            ]
-          : this.targets();
-      for (const e of targets) {
-        const t = core.segCircle(b.x, b.y, tx, ty, e.x, e.y, e.r + (b.homing ? 3 : 0));
-        if (t >= 0 && t < limit) { limit = t; target = e; }
+            ];
+          }
+          targets = friendlyTargets;
+        } else {
+          if (!hostileTargets) hostileTargets = this.targets();
+          targets = hostileTargets;
+        }
+        const pad = (b.homing ? 3 : 0) + 38;
+        const minX = (b.x < tx ? b.x : tx) - pad, maxX = (b.x > tx ? b.x : tx) + pad;
+        const minY = (b.y < ty ? b.y : ty) - pad, maxY = (b.y > ty ? b.y : ty) + pad;
+        for (const e of targets) {
+          if (e.x < minX || e.x > maxX || e.y < minY || e.y > maxY) continue;
+          const t = core.segCircle(b.x, b.y, tx, ty, e.x, e.y, e.r + (b.homing ? 3 : 0));
+          if (t >= 0 && t < limit) { limit = t; target = e; }
+        }
       }
       b.traveled += b.speed * dt * limit;
       const x = core.lerp(b.x, tx, limit), y = core.lerp(b.y, ty, limit);

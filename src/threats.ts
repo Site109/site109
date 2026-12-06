@@ -57,21 +57,39 @@ export class ThreatSystem {
     audio.play(sound, e);
   }
 
+  private isTargetValid(t: Player | Ally | Anomaly): boolean {
+    if ('kind' in t) return !(t.dormant > 0);
+    if ('maxArmor' in t) return !t.dead;
+    return t.hp > 0;
+  }
+
   private pickTarget(e: Enemy): Player | Ally | Anomaly {
     const activeAnomalies = this.run.anomalies.filter(a => !(a.dormant > 0));
     if (activeAnomalies.length) {
+      const cached = e.targetCache;
+      if (cached && 'kind' in cached.ref && !(cached.ref.dormant > 0) && this.run.time - cached.at < 0.14) {
+        return cached.ref;
+      }
       let bestAnomaly = activeAnomalies[0];
       let bestScore = Infinity;
       for (const a of activeAnomalies) {
         let score = core.dist(e.x, e.y, a.x, a.y);
-        if (siteMap.trace(e.x, e.y, a.x, a.y) === 1) score -= 260;
+        if (score < 1420 && siteMap.trace(e.x, e.y, a.x, a.y) === 1) score -= 260;
         if (score < bestScore) { bestScore = score; bestAnomaly = a; }
       }
+      e.targetCache = { ref: bestAnomaly, at: this.run.time };
       return bestAnomaly;
+    }
+    const cached = e.targetCache;
+    if (cached && !('kind' in cached.ref) && this.isTargetValid(cached.ref) && this.run.time - cached.at < 0.16) {
+      return cached.ref;
     }
     const p = this.run.player;
     const allies = this.run.allies;
-    if (!allies.length) return p;
+    if (!allies.length) {
+      e.targetCache = { ref: p, at: this.run.time };
+      return p;
+    }
     let best: Player | Ally = p;
     let bestScore = p.hp > 0 ? this.targetScore(e, p) : Infinity;
     for (const a of allies) {
@@ -79,12 +97,13 @@ export class ThreatSystem {
       const score = this.targetScore(e, a);
       if (score < bestScore) { bestScore = score; best = a; }
     }
+    e.targetCache = { ref: best, at: this.run.time };
     return best;
   }
 
   private targetScore(e: Enemy, t: Player | Ally): number {
     let score = core.dist(e.x, e.y, t.x, t.y);
-    if (siteMap.trace(e.x, e.y, t.x, t.y) === 1) score -= 210;
+    if (score < 1420 && siteMap.trace(e.x, e.y, t.x, t.y) === 1) score -= 210;
     if (!('type' in t)) {
       const noise = this.run.enemyNoise;
       if (noise && this.run.time - noise.at < 0.7) score -= 90;
@@ -92,10 +111,13 @@ export class ThreatSystem {
       return score;
     }
     if (t.type === 'vanguard') score -= 40;
-    if (this.run.cells.some(c => {
+    for (const c of this.run.cells) {
       const charge = c.charge;
-      return !!charge && charge.allyDefusing === true && core.dist2(t.x, t.y, charge.x, charge.y) < 70 ** 2;
-    })) score -= 340;
+      if (charge && charge.allyDefusing === true && core.dist2(t.x, t.y, charge.x, charge.y) < 70 ** 2) {
+        score -= 340;
+        break;
+      }
+    }
     score -= (1 - t.hp / t.max) * 160;
     return score;
   }

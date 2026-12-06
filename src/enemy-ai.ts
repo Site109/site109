@@ -130,14 +130,22 @@ function anchorFor(run: Operation, e: EnemyWithMind, contact?: Contact | null): 
 }
 
 function nearbyDefenders(run: Operation, origin: Point, radius = 780): Point[] {
-  const list: Point[] = [];
-  if (run.player.hp > 0 && core.dist2(origin.x, origin.y, run.player.x, run.player.y) < radius ** 2) {
-    list.push(run.player);
+  const list: { pt: Point; d2: number }[] = [];
+  const r2 = radius * radius;
+  if (run.player.hp > 0) {
+    const d2 = core.dist2(origin.x, origin.y, run.player.x, run.player.y);
+    if (d2 < r2) list.push({ pt: run.player, d2 });
   }
   for (const a of run.allies) {
-    if (!a.dead && core.dist2(origin.x, origin.y, a.x, a.y) < radius ** 2) list.push(a);
+    if (a.dead) continue;
+    const d2 = core.dist2(origin.x, origin.y, a.x, a.y);
+    if (d2 < r2) list.push({ pt: a, d2 });
   }
-  return list;
+  if (list.length > 6) {
+    list.sort((a, b) => a.d2 - b.d2);
+    list.length = 6;
+  }
+  return list.map(entry => entry.pt);
 }
 
 function planPosition(run: Operation, e: EnemyWithMind, target: Point | null | undefined, range: number, anchor: CollisionBody | null, danger: Threat | null, mode: EnemyMode): Point {
@@ -208,7 +216,7 @@ function planPosition(run: Operation, e: EnemyWithMind, target: Point | null | u
       score(e.x + Math.cos(away - 1.2) * dist, e.y + Math.sin(away - 1.2) * dist, dist);
     }
   }
-  for (const radius of [42, 92, 158, 220]) {
+  for (const radius of [44, 102, 185]) {
     for (const dir of positionAngles) score(e.x + dir.x * radius, e.y + dir.y * radius, radius);
   }
   if (anchor && M.open(anchor.x, anchor.y, e.r + 1)) {

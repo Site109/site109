@@ -189,11 +189,13 @@ export const map: SiteMap = (() => {
     rect: [cx - 5, DOOR_ROW + 1, 10, 9], label: 'ABC'[i], scp: data.CELLS[i].scp, anomaly: data.CELLS[i].anomaly,
   }));
   const doorOpen: boolean[] = [false, false, false];
+  let navEpoch = 0;
   const setDoor: SiteMap['setDoor'] = function (i, closed) {
     const c = M.cells[i];
     for (const x of c.door) tiles[idx(x, c.doorRow)] = closed ? 3 : 0;
     M.doorOpen[i] = !closed;
     M.dirty = true;
+    navEpoch++;
   };
   const reset: SiteMap['reset'] = function () { for (let i = 0; i < 3; i++) M.setDoor(i, true); };
 
@@ -348,6 +350,9 @@ export const map: SiteMap = (() => {
   const navPoint = (i: number): Point => ({ x: (i % navW) * spacing, y: Math.floor(i / navW) * spacing });
   const graphs = new Map<number, { pass: Uint8Array; links: Uint8Array }>();
   const routes = new Map<string, { dist: Float32Array; next: Int32Array }>();
+  const heapDist = new Float32Array(navW * navH);
+  const heapIdx = new Int32Array(navW * navH);
+  const wpCache = new WeakMap<CollisionBody, { gx: number; gy: number; wx: number; wy: number; sx: number; sy: number; epoch: number }>();
 
   function navGraph(radius: number) {
     if (M.dirty) { graphs.clear(); routes.clear(); M.dirty = false; }
@@ -380,33 +385,50 @@ export const map: SiteMap = (() => {
   function routeField(goal: number, radius: number, links: Uint8Array) {
     const key = `${goal}/${radius}`;
     const existing = routes.get(key);
-    if (existing) return existing;
+    if (existing) {
+      routes.delete(key);
+      routes.set(key, existing);
+      return existing;
+    }
     const dist = new Float32Array(links.length).fill(Infinity);
     const next = new Int32Array(links.length).fill(-1);
-    const heap: [number, number][] = [];
+    let heapLen = 0;
     const push = (d: number, i: number) => {
-      heap.push([d, i]);
-      let k = heap.length - 1;
-      while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; }
-    };
-    const pop = () => {
-      const top = heap[0], end = heap.pop();
-      if (end && heap.length) {
-        heap[0] = end; let k = 0;
-        for (;;) {
-          const l = 2 * k + 1, r = l + 1; let m = k;
-          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
-          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
-          if (m === k) break;
-          [heap[m], heap[k]] = [heap[k], heap[m]]; k = m;
-        }
+      let k = heapLen++;
+      while (k > 0) {
+        const p = (k - 1) >> 1;
+        if (heapDist[p] <= d) break;
+        heapDist[k] = heapDist[p];
+        heapIdx[k] = heapIdx[p];
+        k = p;
       }
-      return top;
+      heapDist[k] = d;
+      heapIdx[k] = i;
     };
     dist[goal] = 0;
     push(0, goal);
-    while (heap.length) {
-      const [d, i] = pop();
+    while (heapLen > 0) {
+      const d = heapDist[0];
+      const i = heapIdx[0];
+      heapLen--;
+      if (heapLen > 0) {
+        const endD = heapDist[heapLen];
+        const endI = heapIdx[heapLen];
+        let k = 0;
+        for (;;) {
+          const l = 2 * k + 1, r = l + 1;
+          let m = k;
+          let minD = endD;
+          if (l < heapLen && heapDist[l] < minD) { m = l; minD = heapDist[l]; }
+          if (r < heapLen && heapDist[r] < minD) m = r;
+          if (m === k) break;
+          heapDist[k] = heapDist[m];
+          heapIdx[k] = heapIdx[m];
+          k = m;
+        }
+        heapDist[k] = endD;
+        heapIdx[k] = endI;
+      }
       if (d > dist[i]) continue;
       for (let n = 0; n < neighbors.length; n++) {
         if (!(links[i] & (1 << n))) continue;
@@ -416,7 +438,7 @@ export const map: SiteMap = (() => {
         if (nd < dist[j]) { dist[j] = nd; next[j] = i; push(nd, j); }
       }
     }
-    if (routes.size >= 48) {
+    if (routes.size >= 96) {
       const oldest = routes.keys().next();
       if (!oldest.done) routes.delete(oldest.value);
     }
@@ -565,6 +587,7 @@ export const map: SiteMap = (() => {
 
   const canWalk: SiteMap['canWalk'] = function (unit, tx, ty) {
     const { x, y } = unit;
+    if (M.solid(Math.floor(tx / T), Math.floor(ty / T))) return false;
     // Allow tangent contact, including rounding error from collision resolution.
     const r = unit.r - 1e-6;
     if (!M.open(x, y, r) || !M.open(tx, ty, r) || M.trace(x, y, tx, ty) < 1) return false;
@@ -636,8 +659,26 @@ export const map: SiteMap = (() => {
 
   const routeCost: SiteMap['routeCost'] = (unit, x, y) => route(unit, x, y)?.cost ?? Infinity;
   const waypoint: SiteMap['waypoint'] = function (unit, x, y) {
+    if (M.canWalk(unit, x, y)) {
+      return core.dist2(unit.x, unit.y, x, y) > 0.01 ? { x, y } : null;
+    }
+    const cached = wpCache.get(unit);
+    if (
+      cached &&
+      cached.epoch === navEpoch &&
+      core.dist2(x, y, cached.gx, cached.gy) < 26 * 26 &&
+      core.dist2(unit.x, unit.y, cached.sx, cached.sy) < 22 * 22 &&
+      core.dist2(unit.x, unit.y, cached.wx, cached.wy) > 20 * 20
+    ) {
+      return { x: cached.wx, y: cached.wy };
+    }
     const point = route(unit, x, y)?.point;
-    return point && core.dist2(unit.x, unit.y, point.x, point.y) > 0.01 ? point : null;
+    if (!point || core.dist2(unit.x, unit.y, point.x, point.y) <= 0.01) {
+      wpCache.delete(unit);
+      return null;
+    }
+    wpCache.set(unit, { gx: x, gy: y, wx: point.x, wy: point.y, sx: unit.x, sy: unit.y, epoch: navEpoch });
+    return point;
   };
 
   M = {
