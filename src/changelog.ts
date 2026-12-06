@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.6.2',
+    date: '2026-12-06',
+    title: {
+      en: 'Leaderboard Version Tags and Stale-Client Anti-Cheat Fix',
+      zh: '排行榜版本标注与旧版本误封修复',
+    },
+    items: {
+      en: [
+        'Recorded and displayed the game version on every global leaderboard entry across both the in-game table and the SCiPNET portal',
+        'Tracked client versions on run sessions so outdated cached builds never trigger anti-cheat bans or violation flags when server balance rules advance while requiring an updated build to rank',
+        'Replaced instant wave-token ban triggers with safe session expiration and relaxed clock jitter tolerance plus cleared all prior false account bans',
+      ],
+      zh: [
+        '为全球排行榜与官网实时榜单每条成绩标注达成时的游戏版本号 历史旧榜统一标记为 ≤v0.6.1',
+        '服务端新增对局客户端版本校验 玩家未及时更新缓存客户端时绝不触发反作弊误封或惩罚 可正常保留云端个人纪录并提示更新后参与上榜',
+        '修正波次令牌失效与计时微小抖动导致的误封机制 并统一撤销此前被误封账号的封禁状态',
+      ],
+    },
+  },
+  {
     version: '0.6.1',
     date: '2026-12-05',
     title: {

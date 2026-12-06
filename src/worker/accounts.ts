@@ -44,6 +44,9 @@ import {
 } from '../anticheat';
 import * as data from '../data';
 
+declare const __APP_VERSION__: string | undefined;
+const SERVER_VERSION = typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.6.2';
+
 interface Env {
   ACCOUNTS_DB: D1Database;
   AUTH_LIMIT: RateLimit;
@@ -89,6 +92,7 @@ interface RunSessionRow {
   wave_started_at: number;
   updated_at: number;
   chain_hash: string;
+  client_version?: string;
 }
 
 interface LeaderboardRow {
@@ -102,6 +106,7 @@ interface LeaderboardRow {
   duration_sec: number;
   outcome: RunOutcome;
   achieved_at: number;
+  app_version?: string;
 }
 
 const cookieName = '__Host-site109_session';
@@ -109,6 +114,18 @@ const sessionAge = 30 * 24 * 60 * 60;
 const encoder = new TextEncoder();
 const LEADERBOARD_LIMIT = 50;
 const BAN_SCORE_THRESHOLD = 4;
+
+function asVersion(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const clean = v.trim();
+  if (!clean || clean.length > 32) return null;
+  return /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,4}(?:-[a-zA-Z0-9._-]+)?$/.test(clean) ? clean : null;
+}
+
+function isVersionDrift(session: RunSessionRow, bodyVersion?: unknown): boolean {
+  const reqVer = asVersion(bodyVersion);
+  return !reqVer || reqVer !== SERVER_VERSION || session.client_version !== SERVER_VERSION;
+}
 
 function hex(bytes: Uint8Array): string {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
@@ -423,6 +440,7 @@ function toLeaderboardEntry(row: LeaderboardRow, rank: number, viewerId?: string
     time: row.duration_sec,
     outcome: row.outcome,
     achievedAt: row.achieved_at,
+    version: row.app_version || 'legacy',
     isSelf: viewerId ? row.user_id === viewerId : undefined,
   };
 }
@@ -450,7 +468,7 @@ async function getLeaderboard(request: Request, db: D1Database): Promise<Respons
   const user = await sessionUser(request, db);
   const [rowsResult, totalResult, selfRow] = await Promise.all([
     db.prepare(`
-      SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at
+      SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at, l.app_version
       FROM leaderboard_entries l
       JOIN account_users u ON u.id = l.user_id
       WHERE l.mode = ?1 AND l.difficulty = ?2
@@ -519,7 +537,7 @@ async function loadUserLeaderboardRow(
   userId: string,
 ): Promise<LeaderboardRow | null> {
   return (await db.prepare(`
-    SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at
+    SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at, l.app_version
     FROM leaderboard_entries l
     JOIN account_users u ON u.id = l.user_id
     WHERE l.mode = ?1 AND l.difficulty = ?2 AND l.user_id = ?3
@@ -528,15 +546,16 @@ async function loadUserLeaderboardRow(
 
 async function verifyWaveToken(
   env: Env,
-  userId: string,
+  _userId: string,
   session: RunSessionRow,
   token: unknown,
-  details: Record<string, unknown>,
+  _details: Record<string, unknown>,
 ): Promise<Response | null> {
   if (typeof token !== 'string') return failure('invalid_request', 400);
   const expectedToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, session.chain_hash);
   if (!timingEqualHex(token, expectedToken)) {
-    return recordViolation(env.ACCOUNTS_DB, userId, session.id, 'invalid_wave_token', 3, details);
+    // Multi-tab races, background refreshes, and network retries produce stale wave tokens; expire without banning.
+    return failure('run_expired', 409);
   }
   return null;
 }
@@ -558,9 +577,13 @@ async function validateWaveDelta(
   },
   now: number,
   minTimeViolationCode: string | null,
+  versionDrift: boolean,
 ): Promise<{ saveRow: SaveRow | null; prevCp: RunCheckpoint | null } | Response> {
   const saveRow = await loadAccountSave(db, userId);
   const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
+  if (versionDrift) {
+    return { saveRow, prevCp };
+  }
   const prevCells = prevCp ? prevCp.cells : [100, 100, 100];
   const allowZombies = prevCells[1] <= 40 || stats.cells[1] <= 40;
   const allowHunters = prevCells.some(hp => hp < 100) || stats.cells.some(hp => hp < 100);
@@ -592,8 +615,9 @@ async function validateWaveDelta(
   if (minTimeViolationCode && (stats.waveTime < bounds.minWaveTime || dTime < bounds.minWaveTime * 0.85)) {
     return recordViolation(db, userId, session.id, minTimeViolationCode, 3, { wave: stats.wave, waveTime: stats.waveTime, dTime, min: bounds.minWaveTime });
   }
-  if (stats.waveTime > realWaveSec + 4.5) {
-    return recordViolation(db, userId, session.id, 'speedhack_wallclock', 3, { wave: stats.wave, waveTime: stats.waveTime, realWaveSec });
+  const maxWallclockDrift = Math.max(18, realWaveSec * 0.2 + 12);
+  if (stats.waveTime > realWaveSec + maxWallclockDrift) {
+    return recordViolation(db, userId, session.id, 'speedhack_wallclock', 2, { wave: stats.wave, waveTime: stats.waveTime, realWaveSec });
   }
   return { saveRow, prevCp };
 }
@@ -606,6 +630,7 @@ async function runStart(request: Request, env: Env): Promise<Response> {
   const body = await readBody(request, 1024);
   if (!body || !isGameMode(body.mode) || !isDifficultyKey(body.difficulty)) return failure('invalid_request', 400);
 
+  const clientVersion = asVersion(body.clientVersion) ?? 'legacy';
   const runId = crypto.randomUUID();
   const now = Date.now();
   const reinforceArmed = rollReinforceArmed(1, body.difficulty);
@@ -617,9 +642,9 @@ async function runStart(request: Request, env: Env): Promise<Response> {
     abandonActiveRunsStmt(db, user.id, now),
     db.prepare('UPDATE account_saves SET checkpoint_json = NULL, updated_at = ?1 WHERE user_id = ?2').bind(now, user.id),
     db.prepare(`
-      INSERT INTO run_sessions (id, user_id, mode, difficulty, status, wave, score, credits, kills, shots, hits, game_time, reinforce_armed, airdrop_armed, started_at, wave_started_at, updated_at, chain_hash)
-      VALUES (?1, ?2, ?3, ?4, 'active', 0, 0, 200, 0, 0, 0, 0, ?5, ?6, ?7, ?7, ?7, ?8)
-    `).bind(runId, user.id, body.mode, body.difficulty, reinforceArmed ? 1 : 0, airdropArmed ? 1 : 0, now, chainHash),
+      INSERT INTO run_sessions (id, user_id, mode, difficulty, status, wave, score, credits, kills, shots, hits, game_time, reinforce_armed, airdrop_armed, started_at, wave_started_at, updated_at, chain_hash, client_version)
+      VALUES (?1, ?2, ?3, ?4, 'active', 0, 0, 200, 0, 0, 0, 0, ?5, ?6, ?7, ?7, ?7, ?8, ?9)
+    `).bind(runId, user.id, body.mode, body.difficulty, reinforceArmed ? 1 : 0, airdropArmed ? 1 : 0, now, chainHash, clientVersion),
   ]);
 
   return reply<RunStartResponse>({ runId, waveToken, reinforceArmed, airdropArmed });
@@ -685,64 +710,71 @@ async function runWave(request: Request, env: Env): Promise<Response> {
     cells === null || tamperFlags === null || typeof body.reinforced !== 'boolean'
   ) return failure('invalid_request', 400);
 
-  if (tamperFlags.length > 0) {
-    return recordViolation(db, user.id, session.id, 'client_tamper', 3, { wave, tamperFlags });
-  }
-  if (wave !== session.wave + 1 || (!isEndlessMode(session.mode) && wave >= data.FINAL_WAVE)) {
-    return recordViolation(db, user.id, session.id, 'impossible_wave_jump', 3, { expected: session.wave + 1, got: wave });
-  }
-  if (body.reinforced !== Boolean(session.reinforce_armed)) {
-    return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, got: body.reinforced });
-  }
-  if (typeof body.airdropped === 'boolean' && body.airdropped !== Boolean(session.airdrop_armed)) {
-    return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'airdrop' });
-  }
-  if (cells.every(hp => hp === 0)) {
-    return recordViolation(db, user.id, session.id, 'dead_cells_clear', 3, { wave, cells });
+  const versionDrift = isVersionDrift(session, body.clientVersion);
+  if (!versionDrift) {
+    if (tamperFlags.length > 0) {
+      return recordViolation(db, user.id, session.id, 'client_tamper', 3, { wave, tamperFlags });
+    }
+    if (wave !== session.wave + 1 || (!isEndlessMode(session.mode) && wave >= data.FINAL_WAVE)) {
+      return recordViolation(db, user.id, session.id, 'impossible_wave_jump', 3, { expected: session.wave + 1, got: wave });
+    }
+    if (body.reinforced !== Boolean(session.reinforce_armed)) {
+      return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, got: body.reinforced });
+    }
+    if (typeof body.airdropped === 'boolean' && body.airdropped !== Boolean(session.airdrop_armed)) {
+      return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'airdrop' });
+    }
+    if (cells.every(hp => hp === 0)) {
+      return recordViolation(db, user.id, session.id, 'dead_cells_clear', 3, { wave, cells });
+    }
+  } else if (wave < session.wave + 1) {
+    return failure('invalid_request', 400);
   }
 
   const now = Date.now();
   const delta = await validateWaveDelta(
     db, user.id, session,
     { wave, score, credits, kills, shots, hits, time, waveTime, cells },
-    now, 'impossible_fast_clear',
+    now, 'impossible_fast_clear', versionDrift,
   );
   if (delta instanceof Response) return delta;
   const { saveRow, prevCp } = delta;
 
   const rawCp = body.checkpoint ? sanitizeCheckpoint(body.checkpoint) : null;
   if (!rawCp) return failure('invalid_request', 400);
-  if (
-    rawCp.endless !== isEndlessMode(session.mode) ||
-    Boolean(rawCp.collective) !== isCollectiveMode(session.mode) ||
-    rawCp.difficulty !== session.difficulty ||
-    rawCp.wave !== wave ||
-    rawCp.score !== score ||
-    rawCp.credits !== credits ||
-    rawCp.kills !== kills ||
-    rawCp.shots !== shots ||
-    rawCp.hits !== hits ||
-    Math.abs(rawCp.time - time) > 0.25
-  ) {
-    return recordViolation(db, user.id, session.id, 'checkpoint_mismatch', 3, { wave });
-  }
-  if (prevCp) {
-    if (hashUpgrades(rawCp.up) !== hashUpgrades(prevCp.up)) {
-      return recordViolation(db, user.id, session.id, 'combat_upgrade_tamper', 3, { wave });
+  if (!versionDrift) {
+    if (
+      rawCp.endless !== isEndlessMode(session.mode) ||
+      Boolean(rawCp.collective) !== isCollectiveMode(session.mode) ||
+      rawCp.difficulty !== session.difficulty ||
+      rawCp.wave !== wave ||
+      rawCp.score !== score ||
+      rawCp.credits !== credits ||
+      rawCp.kills !== kills ||
+      rawCp.shots !== shots ||
+      rawCp.hits !== hits ||
+      Math.abs(rawCp.time - time) > 0.25
+    ) {
+      return recordViolation(db, user.id, session.id, 'checkpoint_mismatch', 3, { wave });
     }
-    for (let i = 0; i < data.WEAPONS.length; i++) {
-      if ((rawCp.player.arms[i]?.owned ?? false) !== (prevCp.player.arms[i]?.owned ?? (i < 2))) {
-        return recordViolation(db, user.id, session.id, 'combat_weapon_tamper', 3, { wave, weapon: i });
+    if (prevCp) {
+      if (hashUpgrades(rawCp.up) !== hashUpgrades(prevCp.up)) {
+        return recordViolation(db, user.id, session.id, 'combat_upgrade_tamper', 3, { wave });
       }
-    }
-    for (const k of ['frag', 'scp500', 'scp018', 'scp207', 'sentry'] as const) {
-      if (rawCp.inventory[k] > prevCp.inventory[k]) {
-        return recordViolation(db, user.id, session.id, 'combat_item_tamper', 3, { wave, item: k });
+      for (let i = 0; i < data.WEAPONS.length; i++) {
+        if ((rawCp.player.arms[i]?.owned ?? false) !== (prevCp.player.arms[i]?.owned ?? (i < 2))) {
+          return recordViolation(db, user.id, session.id, 'combat_weapon_tamper', 3, { wave, weapon: i });
+        }
       }
-    }
-  } else if (wave === 1) {
-    if (Object.values(rawCp.up).some(v => v !== 0) || rawCp.player.arms.slice(2).some(a => a.owned)) {
-      return recordViolation(db, user.id, session.id, 'wave1_loadout_tamper', 3, { wave });
+      for (const k of ['frag', 'scp500', 'scp018', 'scp207', 'sentry'] as const) {
+        if (rawCp.inventory[k] > prevCp.inventory[k]) {
+          return recordViolation(db, user.id, session.id, 'combat_item_tamper', 3, { wave, item: k });
+        }
+      }
+    } else if (wave === 1) {
+      if (Object.values(rawCp.up).some(v => v !== 0) || rawCp.player.arms.slice(2).some(a => a.owned)) {
+        return recordViolation(db, user.id, session.id, 'wave1_loadout_tamper', 3, { wave });
+      }
     }
   }
 
@@ -759,7 +791,7 @@ async function runWave(request: Request, env: Env): Promise<Response> {
     upsertCheckpointStmt(db, user.id, saveRow, signedCp, now),
   ]);
 
-  return reply<RunWaveResponse>({ ok: true, waveToken: nextToken, checkpoint: signedCp, updatedAt: now });
+  return reply<RunWaveResponse>({ ok: true, waveToken: nextToken, checkpoint: signedCp, updatedAt: now, versionOutdated: versionDrift });
 }
 
 async function auditAndSignArmoryCheckpoint(
@@ -767,18 +799,21 @@ async function auditAndSignArmoryCheckpoint(
   userId: string,
   session: RunSessionRow,
   rawCheckpoint: unknown,
+  versionDrift: boolean,
 ): Promise<{ checkpoint: RunCheckpoint; saveRow: SaveRow | null } | Response> {
   const db = env.ACCOUNTS_DB;
   const cp = sanitizeCheckpoint(rawCheckpoint);
   if (!cp) return failure('invalid_request', 400);
   const saveRow = await loadAccountSave(db, userId);
   const prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
-  if (prevCp && prevCp.runId === session.id && !(await verifyCheckpoint(env.PASSWORD_PEPPER, prevCp))) {
-    return recordViolation(db, userId, session.id, 'checkpoint_sig_invalid', 3, { wave: session.wave });
-  }
-  const err = auditArmoryTransition(prevCp, cp, session.credits, session.wave, session.score, session.kills);
-  if (err) {
-    return recordViolation(db, userId, session.id, err, 3, { wave: session.wave, credits: cp.credits, expected: session.credits });
+  if (!versionDrift) {
+    if (prevCp && prevCp.runId === session.id && !(await verifyCheckpoint(env.PASSWORD_PEPPER, prevCp))) {
+      return recordViolation(db, userId, session.id, 'checkpoint_sig_invalid', 3, { wave: session.wave });
+    }
+    const err = auditArmoryTransition(prevCp, cp, session.credits, session.wave, session.score, session.kills);
+    if (err) {
+      return recordViolation(db, userId, session.id, err, 3, { wave: session.wave, credits: cp.credits, expected: session.credits });
+    }
   }
   const signedCp = await signCheckpoint(env.PASSWORD_PEPPER, { ...cp, runId: session.id, updatedAt: Date.now() });
   return { checkpoint: signedCp, saveRow: saveRow ?? null };
@@ -797,7 +832,8 @@ async function runArmory(request: Request, env: Env): Promise<Response> {
   const tokenErr = await verifyWaveToken(env, user.id, session, body.waveToken, { op: 'armory' });
   if (tokenErr) return tokenErr;
 
-  const checked = await auditAndSignArmoryCheckpoint(env, user.id, session, body.checkpoint);
+  const versionDrift = isVersionDrift(session, body.clientVersion);
+  const checked = await auditAndSignArmoryCheckpoint(env, user.id, session, body.checkpoint, versionDrift);
   if (checked instanceof Response) return checked;
   const now = Date.now();
   await db.batch([
@@ -821,7 +857,8 @@ async function runNext(request: Request, env: Env): Promise<Response> {
   const tokenErr = await verifyWaveToken(env, user.id, session, body.waveToken, { op: 'next' });
   if (tokenErr) return tokenErr;
 
-  const checked = await auditAndSignArmoryCheckpoint(env, user.id, session, body.checkpoint);
+  const versionDrift = isVersionDrift(session, body.clientVersion);
+  const checked = await auditAndSignArmoryCheckpoint(env, user.id, session, body.checkpoint, versionDrift);
   if (checked instanceof Response) return checked;
 
   const now = Date.now();
@@ -852,12 +889,13 @@ async function runResume(request: Request, env: Env): Promise<Response> {
   const cp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
   if (!cp || cp.runId !== body.runId) return failure('run_expired', 409);
 
-  if (!(await verifyCheckpoint(env.PASSWORD_PEPPER, cp))) {
-    return recordViolation(db, user.id, cp.runId ?? null, 'forged_checkpoint', 3, {});
-  }
   const session = await loadActiveRun(db, user.id, cp.runId);
   if (!session || session.status !== 'active' || session.wave !== cp.wave) {
     return failure('run_expired', 409);
+  }
+  if (!(await verifyCheckpoint(env.PASSWORD_PEPPER, cp))) {
+    if (isVersionDrift(session, body.clientVersion)) return failure('run_expired', 409);
+    return recordViolation(db, user.id, cp.runId ?? null, 'forged_checkpoint', 3, {});
   }
   const waveToken = await makeWaveToken(env.PASSWORD_PEPPER, session.id, session.wave, session.chain_hash);
   return reply<RunResumeResponse>({ ok: true, waveToken, checkpoint: cp });
@@ -896,41 +934,45 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
     typeof body.reinforced !== 'boolean'
   ) return failure('invalid_request', 400);
 
-  if (tamperFlags.length > 0) {
-    return recordViolation(db, user.id, session.id, 'client_tamper', 3, { wave, tamperFlags });
-  }
-  if (body.mode !== session.mode || body.difficulty !== session.difficulty || wave !== session.wave + 1) {
-    return recordViolation(db, user.id, session.id, 'finish_state_mismatch', 3, { wave, expectedWave: session.wave + 1 });
-  }
-  if (body.reinforced !== Boolean(session.reinforce_armed)) {
-    return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish' });
-  }
-  if (typeof body.airdropped === 'boolean' && body.airdropped !== Boolean(session.airdrop_armed)) {
-    return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish_airdrop' });
-  }
-  if (body.outcome === 'win' && (isEndlessMode(session.mode) || wave !== data.FINAL_WAVE || intact < 1)) {
-    return recordViolation(db, user.id, session.id, 'impossible_win', 3, { mode: session.mode, wave, intact });
-  }
-  if (body.outcome === 'lost' && intact !== 0) {
-    return recordViolation(db, user.id, session.id, 'invalid_lost_intact', 2, { intact });
-  }
+  const versionDrift = isVersionDrift(session, body.clientVersion);
+  if (!versionDrift) {
+    if (tamperFlags.length > 0) {
+      return recordViolation(db, user.id, session.id, 'client_tamper', 3, { wave, tamperFlags });
+    }
+    if (body.mode !== session.mode || body.difficulty !== session.difficulty || wave !== session.wave + 1) {
+      return recordViolation(db, user.id, session.id, 'finish_state_mismatch', 3, { wave, expectedWave: session.wave + 1 });
+    }
+    if (body.reinforced !== Boolean(session.reinforce_armed)) {
+      return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish' });
+    }
+    if (typeof body.airdropped === 'boolean' && body.airdropped !== Boolean(session.airdrop_armed)) {
+      return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish_airdrop' });
+    }
+    if (body.outcome === 'win' && (isEndlessMode(session.mode) || wave !== data.FINAL_WAVE || intact < 1)) {
+      return recordViolation(db, user.id, session.id, 'impossible_win', 3, { mode: session.mode, wave, intact });
+    }
+    if (body.outcome === 'lost' && intact !== 0) {
+      return recordViolation(db, user.id, session.id, 'invalid_lost_intact', 2, { intact });
+    }
 
-  const expectedAcc = shots > 0 ? Math.round((hits / shots) * 100) : 0;
-  if (Math.abs(accuracy - expectedAcc) > 1) {
-    return recordViolation(db, user.id, session.id, 'accuracy_tamper', 2, { accuracy, expectedAcc });
+    const expectedAcc = shots > 0 ? Math.round((hits / shots) * 100) : 0;
+    if (Math.abs(accuracy - expectedAcc) > 1) {
+      return recordViolation(db, user.id, session.id, 'accuracy_tamper', 2, { accuracy, expectedAcc });
+    }
   }
 
   const now = Date.now();
   const delta = await validateWaveDelta(
     db, user.id, session,
     { wave, score, credits, kills, shots, hits, time, waveTime, cells },
-    now, body.outcome === 'win' ? 'impossible_fast_win' : null,
+    now, body.outcome === 'win' ? 'impossible_fast_win' : null, versionDrift,
   );
   if (delta instanceof Response) return delta;
   const { saveRow } = delta;
 
   const records: CloudRecords = saveRow ? (sanitizeRecords(parseJson(saveRow.records_json)) ?? {}) : {};
   const recordKey = `${session.mode}_${session.difficulty}`;
+  const allowRank = !versionDrift && tamperFlags.length === 0;
   const recordUpdated = score > (records[recordKey] ?? 0);
   if (recordUpdated) records[recordKey] = score;
 
@@ -952,10 +994,11 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
   ];
 
   let leaderboard: Extract<LeaderboardSubmitResponse, { entry: LeaderboardEntry }> | null = null;
-  if (score > 0 && isRankedMode(session.mode)) {
+  if (allowRank && score > 0 && isRankedMode(session.mode)) {
+    const appVersion = session.client_version || SERVER_VERSION;
     const upsert = await db.prepare(`
-      INSERT INTO leaderboard_entries (user_id, mode, difficulty, score, wave, kills, accuracy, intact, duration_sec, outcome, achieved_at)
-      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+      INSERT INTO leaderboard_entries (user_id, mode, difficulty, score, wave, kills, accuracy, intact, duration_sec, outcome, achieved_at, app_version)
+      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
       ON CONFLICT (user_id, mode, difficulty) DO UPDATE SET
         score = excluded.score,
         wave = excluded.wave,
@@ -964,12 +1007,13 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
         intact = excluded.intact,
         duration_sec = excluded.duration_sec,
         outcome = excluded.outcome,
-        achieved_at = excluded.achieved_at
+        achieved_at = excluded.achieved_at,
+        app_version = excluded.app_version
       WHERE excluded.score > leaderboard_entries.score
          OR (excluded.score = leaderboard_entries.score AND excluded.wave > leaderboard_entries.wave)
          OR (excluded.score = leaderboard_entries.score AND excluded.wave = leaderboard_entries.wave AND excluded.duration_sec < leaderboard_entries.duration_sec)
     `).bind(
-      user.id, session.mode, session.difficulty, score, wave, kills, accuracy, intact, durationSec, body.outcome, now,
+      user.id, session.mode, session.difficulty, score, wave, kills, accuracy, intact, durationSec, body.outcome, now, appVersion,
     ).run();
     await db.batch(stmts);
     const row = await loadUserLeaderboardRow(db, session.mode, session.difficulty, user.id);
@@ -981,7 +1025,7 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
     await db.batch(stmts);
   }
 
-  return reply<RunFinishResponse>({ ok: true, recordUpdated, records, leaderboard });
+  return reply<RunFinishResponse>({ ok: true, recordUpdated, records, leaderboard, versionOutdated: versionDrift });
 }
 
 async function runContinue(request: Request, env: Env): Promise<Response> {

@@ -643,8 +643,8 @@ html, body {
 
 .lb-row {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto auto;
-  gap: 0.6rem;
+  grid-template-columns: 30px minmax(0, 1fr) auto auto auto;
+  gap: 0.55rem;
   align-items: center;
   padding: 0.46rem 0.62rem;
   background: var(--slate);
@@ -655,6 +655,7 @@ html, body {
 
 .lb-row > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-rank { color: var(--amber); font-weight: 600; }
+.lb-ver { color: var(--cyan); font-size: 0.66rem; background: rgba(92, 198, 255, 0.1); padding: 0.12rem 0.36rem; border-radius: 3px; white-space: nowrap; }
 .lb-score { color: var(--emerald); }
 .lb-meta { color: var(--muted); font-size: 0.68rem; white-space: nowrap; }
 
@@ -796,7 +797,7 @@ html, body {
   .stat-cell { padding: 0.42rem 0.45rem; }
   .stat-cell strong { font-size: 0.78rem; }
 
-  .lb-row { grid-template-columns: 26px minmax(0, 1fr) auto; }
+  .lb-row { grid-template-columns: 26px minmax(0, 1fr) auto auto; }
   .lb-meta { display: none; }
 
   .bottom-dock-wrap {

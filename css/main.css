@@ -349,6 +349,7 @@ h1 strong { color: var(--hot); font-weight: 900; margin-top: .12em; }
 .lb-table th, .lb-table td { padding: .52rem .55rem; text-align: left; border-bottom: 1px solid #b4c3d217; white-space: nowrap; }
 .lb-table th { color: var(--muted); font: 600 .72rem var(--mono); text-transform: uppercase; letter-spacing: .04em; }
 .lb-table .lb-num { text-align: right; font-family: var(--mono); }
+.lb-table .lb-ver { font-family: var(--mono); font-size: .74rem; color: var(--muted); }
 .lb-table .lb-rank { font-family: var(--mono); color: var(--muted); font-weight: 600; }
 .lb-table .lb-name { font-weight: 600; color: var(--paper); max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
 .lb-table tr[data-top="1"] .lb-rank { color: var(--accent); }

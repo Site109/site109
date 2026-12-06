@@ -2,6 +2,16 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.6.2] - 2026-12-06
+
+### Added & Fixed
+- **Leaderboard Version Annotation (`migrations/0006_versioning.sql`, `src/worker/accounts.ts`, `src/leaderboard.ts`, `src/portal/main.ts`)**:
+  - Added `app_version` to `leaderboard_entries` and `client_version` to `run_sessions`, tagging all newly ranked scores with their exact SemVer build (`v0.6.2+`, legacy rows marked `≤v0.6.1`) in both the in-game leaderboard table and the `www.site109.click` live leaderboard.
+- **Anti-Cheat Stale-Client Protection & Account Unbans**:
+  - `src/account.ts` now stamps `clientVersion` on every `/api/run/*` request. When `client_version !== SERVER_VERSION` (stale PWA cache or client mid-update), `src/worker/accounts.ts` skips version-dependent balance enforcement and **never triggers `anticheat_flags` or `account_bans`**, still saves personal records cleanly, and returns `versionOutdated: true` instead of penalizing players while requiring an up-to-date build for global ranking.
+  - Changed stale `waveToken` mismatches (`verifyWaveToken`) from instant severity-3 account bans to safe `409 run_expired` responses, and widened wallclock jitter tolerance on long waves.
+  - Cleared all 6 prior falsely banned accounts and 25 stale anti-cheat flags in production D1 (`site109-accounts`).
+
 ## [0.6.1] - 2026-12-05
 
 ### Improved

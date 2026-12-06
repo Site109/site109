@@ -325,9 +325,10 @@ function renderLeaderboard(): void {
     line.className = 'lb-row';
     const r = document.createElement('span'); r.className = 'lb-rank'; r.textContent = `#${row.rank}`;
     const u = document.createElement('span'); u.textContent = row.username;
+    const v = document.createElement('span'); v.className = 'lb-ver'; v.textContent = row.version && row.version !== 'legacy' ? `v${row.version}` : '≤v0.6.1';
     const s = document.createElement('span'); s.className = 'lb-score'; s.textContent = row.score.toLocaleString();
     const m = document.createElement('span'); m.className = 'lb-meta'; m.textContent = `W${row.wave} · ${row.kills}K · ${row.accuracy}%`;
-    line.append(r, u, s, m);
+    line.append(r, u, v, s, m);
     return line;
   }));
 }

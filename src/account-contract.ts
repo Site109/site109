@@ -133,6 +133,7 @@ export interface LeaderboardEntry {
   time: number;
   outcome: RunOutcome;
   achievedAt: number;
+  version?: string;
   isSelf?: boolean;
 }
 
@@ -159,6 +160,7 @@ export interface RunStartResponse {
 export interface RunWaveRequest {
   runId: string;
   waveToken: string;
+  clientVersion?: string;
   wave: number;
   score: number;
   credits: number;
@@ -182,11 +184,13 @@ export interface RunWaveResponse {
   waveToken: string;
   checkpoint: RunCheckpoint | null;
   updatedAt: number;
+  versionOutdated?: boolean;
 }
 
 export interface RunNextRequest {
   runId: string;
   waveToken: string;
+  clientVersion?: string;
   checkpoint: RunCheckpoint;
 }
 
@@ -201,6 +205,7 @@ export interface RunNextResponse {
 export interface RunArmoryRequest {
   runId: string;
   waveToken: string;
+  clientVersion?: string;
   checkpoint: RunCheckpoint;
 }
 
@@ -212,6 +217,7 @@ export interface RunArmoryResponse {
 
 export interface RunResumeRequest {
   runId: string;
+  clientVersion?: string;
 }
 
 export interface RunResumeResponse {
@@ -223,6 +229,7 @@ export interface RunResumeResponse {
 export interface RunFinishRequest {
   runId: string;
   waveToken: string;
+  clientVersion?: string;
   mode: GameMode;
   difficulty: DifficultyKey;
   wave: number;
@@ -247,11 +254,13 @@ export interface RunFinishResponse {
   recordUpdated: boolean;
   records: CloudRecords;
   leaderboard: Extract<LeaderboardSubmitResponse, { entry: LeaderboardEntry }> | null;
+  versionOutdated?: boolean;
 }
 
 export interface RunContinueRequest {
   runId: string;
   waveToken: string;
+  clientVersion?: string;
 }
 
 export interface RunContinueResponse {

@@ -871,6 +871,9 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
               if (res.leaderboard) {
                 rankEl.hidden = false;
                 text('report-rank', t(res.leaderboard.improved ? 'report_ranked_best' : 'report_ranked', { rank: res.leaderboard.entry.rank }));
+              } else if (res.versionOutdated && !isCollective) {
+                rankEl.hidden = false;
+                text('report-rank', t('report_outdated_version'));
               }
             });
           } else {

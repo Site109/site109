@@ -36,6 +36,10 @@ export function mountLeaderboard(
   let lastError: string | null = null;
   let fetchSeq = 0;
 
+  function fmtVersion(ver?: string): string {
+    return ver && ver !== 'legacy' ? 'v' + ver : t('lb_ver_legacy');
+  }
+
   function cell(text: string, className?: string): HTMLTableCellElement {
     const td = document.createElement('td');
     td.textContent = text;
@@ -83,7 +87,7 @@ export function mountLeaderboard(
       const label = document.createElement('span');
       label.textContent = t('lb_your_rank', { rank: lastData.me.rank, total: lastData.total });
       const stats = document.createElement('strong');
-      stats.textContent = `${core.fmt(lastData.me.score)} · ${t('end_wave')} ${lastData.me.wave}`;
+      stats.textContent = `${core.fmt(lastData.me.score)} · ${t('end_wave')} ${lastData.me.wave} · ${fmtVersion(lastData.me.version)}`;
       summary.append(label, stats);
     } else if (user) {
       const label = document.createElement('span');
@@ -111,6 +115,7 @@ export function mountLeaderboard(
       tr.append(
         cell('#' + entry.rank, 'lb-rank'),
         cell(entry.username, 'lb-name'),
+        cell(fmtVersion(entry.version), 'lb-ver'),
         cell(core.fmt(entry.score), 'lb-num'),
         cell(String(entry.wave), 'lb-num'),
         cell(String(entry.kills), 'lb-num'),
