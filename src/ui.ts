@@ -2,6 +2,9 @@ import { mountAccount } from './account';
 import { sanitizeCheckpoint, toGameMode } from './account-contract';
 import type { GameMode, RunCheckpoint } from './account-contract';
 import { audio } from './audio';
+import { CoopClient } from './coop';
+import { COOP_COLORS, normalizeRoomCode, sanitizeCallsign } from './coop-protocol';
+import type { CoopDifficulty, CoopRoomState, CoopRoomSummary } from './coop-protocol';
 import * as core from './core';
 import type { Language } from './core';
 import * as data from './data';
@@ -21,6 +24,8 @@ interface SpecialElements {
   'set-language': HTMLSelectElement;
   safe: HTMLInputElement; euclid: HTMLInputElement; keter: HTMLInputElement;
   'mode-solo': HTMLInputElement; 'mode-collective': HTMLInputElement;
+  'coop-name': HTMLInputElement; 'coop-code': HTMLInputElement;
+  'coop-public': HTMLInputElement; 'coop-endless': HTMLInputElement;
 }
 
 
@@ -63,6 +68,16 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
   let newBest = false;
   let lastNotes = '', lastItems = '', lastHints = '', lastRadio = '', lastSlots = '';
+  const coop = new CoopClient();
+  let coopDiff: CoopDifficulty = 'euclid';
+  let coopRooms: CoopRoomSummary[] = [];
+  const defaultCallsign = (): string => {
+    const saved = core.store.get('coopCallsign', '');
+    return (typeof saved === 'string' && saved.trim())
+      ? saved
+      : (account.username || ('Agent-' + String(Math.floor(1000 + Math.random() * 9000))));
+  };
+  $('coop-name').value = defaultCallsign();
   const selectRecord = (endless: boolean, collective: boolean, difficulty: DifficultyId) =>
     `${toGameMode(endless, collective)}_${difficulty}`;
 
@@ -96,7 +111,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const from = session.state;
     session.state = state;
     document.body.classList.toggle('playing', state === 'play');
-    const menuBackground = ['brief', 'manual', 'settings', 'credits', 'account', 'leaderboard', 'changelog'].includes(state)
+    const menuBackground = ['brief', 'coop', 'manual', 'settings', 'credits', 'account', 'leaderboard', 'changelog'].includes(state)
       && !(state === 'settings' && settingsFrom === 'pause')
       && !(state === 'leaderboard' && leaderboardFrom === 'report')
       && !(state === 'changelog' && changelogFrom === 'settings' && settingsFrom === 'pause');
@@ -107,6 +122,9 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     }
     $('hud').hidden = !run || state === 'menu';
     $('pause-open').tabIndex = state === 'play' ? 0 : -1;
+    const inCoopRun = !!(run?.coop?.connected);
+    $('pause-coop-leave').hidden = !inCoopRun;
+    $('abandon').hidden = inCoopRun;
     if (state === 'play') {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       if (from === 'pause' && run) {
@@ -162,6 +180,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (session.state === 'changelog') drawChangelog();
     if (session.state === 'armory') drawArmory();
     if (session.state === 'report') drawReport();
+    if (session.state === 'coop') drawCoop();
     if (session.state === 'leaderboard') leaderboard.draw();
     if (session.state === 'account') account.refreshProfile();
     if (run) updateHud();
@@ -172,6 +191,150 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     selectedEndless = endless;
     show('brief', 'deploy');
   }
+
+  const COOP_PHASE_KEY = {
+    lobby: 'coop_phase_lobby',
+    combat: 'coop_phase_combat',
+    armory: 'coop_phase_armory',
+    ended: 'coop_phase_ended',
+  } as const;
+  const COOP_DIFF_KEY = {
+    safe: 'diff_safe',
+    euclid: 'diff_euclid',
+    keter: 'diff_keter',
+  } as const;
+  type CoopStatusKey = 'coop_status_creating' | 'coop_status_joining' | 'coop_status_full_or_failed' | 'coop_status_bad_code' | 'coop_copied' | 'coop_became_host';
+
+  function setCoopStatus(key: CoopStatusKey | null, state: 'busy' | 'ok' | 'err' = 'busy') {
+    const el = $('coop-status');
+    el.hidden = !key;
+    if (!key) return;
+    el.dataset.state = state;
+    el.textContent = t(key);
+  }
+
+  function currentCoopName() {
+    const clean = sanitizeCallsign($('coop-name').value || defaultCallsign());
+    $('coop-name').value = clean;
+    core.store.set('coopCallsign', clean);
+    return clean;
+  }
+
+  async function refreshCoopRooms() {
+    coopRooms = await coop.listRooms();
+    if (session.state === 'coop') drawCoop();
+  }
+
+  function launchCoopRun(room: CoopRoomState) {
+    audio.init();
+    if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
+    saveCheckpointLocal(null);
+    runNonce++;
+    activeRunId = null;
+    activeWaveToken = null;
+    const diffIdx = Math.max(0, data.DIFFS.findIndex(d => d.id === room.difficulty));
+    const op = new Operation(room.endless, diffIdx, undefined, undefined, false);
+    op.attachCoop(coop);
+    run = op;
+    renderer.snap(op.player);
+    show('play');
+  }
+
+  async function joinCoopCode(rawCode: string) {
+    const code = normalizeRoomCode(rawCode);
+    if (code.length < 4) {
+      setCoopStatus('coop_status_bad_code', 'err');
+      return;
+    }
+    setCoopStatus('coop_status_joining', 'busy');
+    const ok = await coop.connect(code, currentCoopName());
+    if (!ok) {
+      setCoopStatus('coop_status_full_or_failed', 'err');
+      return;
+    }
+    setCoopStatus(null);
+    drawCoop();
+  }
+
+  function drawCoop() {
+    document.querySelectorAll<HTMLButtonElement>('#coop-diff-tabs [data-coop-diff]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.coopDiff === coopDiff));
+    });
+    const inRoom = !!(coop.connected && coop.room);
+    $('coop-setup').hidden = inRoom;
+    $('coop-room').hidden = !inRoom;
+    if (inRoom && coop.room) {
+      const room = coop.room;
+      text('coop-room-code', room.code);
+      const rttEl = $('coop-rtt');
+      rttEl.textContent = coop.rtt ? `${coop.rtt} ms · DO` : 'DO';
+      rttEl.dataset.state = coop.rtt > 160 ? 'busy' : 'ready';
+      const self = room.members.find(m => m.id === coop.selfId);
+      const isHost = coop.isHost;
+      $('coop-ready').hidden = isHost || room.phase !== 'lobby';
+      $('coop-start').hidden = !isHost || room.phase !== 'lobby';
+      text('coop-ready', t(self?.ready ? 'coop_unready_btn' : 'coop_ready_btn'));
+      $('coop-members').replaceChildren(...room.members.map(m => {
+        const card = node('div', null, 'coop-member-card');
+        if (m.id === coop.selfId) card.dataset.self = 'true';
+        const swatch = node('i', null, 'coop-member-dot');
+        swatch.style.background = COOP_COLORS[m.colorIdx % COOP_COLORS.length];
+        const info = node('div', null, 'coop-member-info');
+        const nameRow = node('strong', m.name);
+        const sub = m.id === room.hostId
+          ? t('coop_host_tag')
+          : m.down
+            ? t('coop_down_tag')
+            : m.ready ? t('coop_ready_tag') : t('coop_wait_tag');
+        const badge = node('span', sub, 'coop-member-tag');
+        badge.dataset.state = m.id === room.hostId ? 'host' : m.down ? 'down' : m.ready ? 'ready' : 'wait';
+        info.append(nameRow, badge);
+        card.append(swatch, info);
+        return card;
+      }));
+      return;
+    }
+    const list = $('coop-rooms');
+    if (!coopRooms.length) {
+      list.replaceChildren(node('p', t('coop_rooms_empty'), 'coop-empty'));
+      return;
+    }
+    list.replaceChildren(...coopRooms.map(r => {
+      const row = node('div', null, 'coop-room-row');
+      const left = node('div', null, 'coop-room-info');
+      const title = node('strong', `${r.code} · ${r.host}`);
+      const phaseLabel = t(COOP_PHASE_KEY[r.phase], { w: r.wave });
+      const diffLabel = t(COOP_DIFF_KEY[r.difficulty]);
+      const meta = node('span', `${diffLabel}${r.endless ? ' · ' + t('menu_endless') : ''} · ${phaseLabel} · ${r.players}/${r.max}`);
+      left.append(title, meta);
+      const joinBtn = node('button', t('coop_join_btn'), 'secondary');
+      joinBtn.type = 'button';
+      joinBtn.disabled = r.players >= r.max;
+      joinBtn.addEventListener('click', () => { void joinCoopCode(r.code); }, { signal });
+      row.append(left, joinBtn);
+      return row;
+    }));
+  }
+
+  coop.handlers.onError = () => {
+    if (session.state === 'coop') setCoopStatus('coop_status_full_or_failed', 'err');
+  };
+  coop.handlers.onUiRoom = (state, connected) => {
+    if (connected && state) {
+      if (state.phase === 'combat' && ((!run && session.state === 'coop') || (session.state === 'report' && state.wave === 1 && run?.phase === 'finished'))) {
+        launchCoopRun(state);
+        return;
+      }
+      if (state.phase === 'armory' && !run && session.state === 'coop') {
+        launchCoopRun(state);
+        show('armory', 'next');
+        return;
+      }
+    }
+    if (session.state === 'coop') drawCoop();
+    if (session.state === 'armory' && run?.coop?.connected) drawArmory();
+    if (session.state === 'report' && run?.coop?.connected) drawReport();
+  };
 
   function deploy() {
     audio.init();
@@ -246,6 +409,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
 
   function returnToMenu() {
     if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
+    if (coop.connected) coop.disconnect();
     runNonce++;
     activeRunId = null;
     activeWaveToken = null;
@@ -260,6 +424,29 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function next() {
     if (!run) return;
     if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
+    if (run.coop?.connected && run.coop.room) {
+      if (session.state === 'report') {
+        if (!run.coop.isHost) return;
+        run.endless = true;
+        run.player.hp = Math.min(run.healthLimit, run.player.hp + 24);
+        run.player.armor = Math.min(run.armorLimit, run.player.armor + 18);
+        run.resupply(0.35);
+        run.coop.nextWave(true);
+        run.nextWave();
+        show('play');
+        return;
+      }
+      if (!run.coop.isHost) {
+        const self = run.coop.room.members.find(m => m.id === run?.coop?.selfId);
+        run.coop.setReady(!(self?.ready));
+        drawArmory();
+        return;
+      }
+      run.coop.nextWave();
+      run.nextWave();
+      show('play');
+      return;
+    }
     const myNonce = runNonce;
     if (session.state === 'report') {
       run.endless = true;
@@ -403,6 +590,24 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       const target = Array.from(shelf.querySelectorAll('button')).find(button => button.dataset.buy === focused && !button.disabled);
       (target || $('arm-tabs').querySelector<HTMLElement>('[aria-pressed="true"]'))?.focus({ preventScroll: true });
     }
+    const isCoop = !!(current.coop?.connected && current.coop.room);
+    $('arm-menu').hidden = isCoop;
+    const armCoop = $('arm-coop-status');
+    armCoop.hidden = !isCoop;
+    if (isCoop && current.coop?.room) {
+      const members = current.coop.room.members;
+      const readyCount = members.filter(m => m.ready || m.id === current.coop?.room?.hostId).length;
+      if (current.coop.isHost) {
+        text('arm-coop-status', t('coop_armory_wait', { ready: readyCount, total: members.length }));
+        text('next', t('arm_next'));
+      } else {
+        const self = members.find(m => m.id === current.coop?.selfId);
+        text('arm-coop-status', t('coop_armory_ready', { ready: readyCount, total: members.length }));
+        text('next', t(self?.ready ? 'coop_unready_btn' : 'coop_ready_btn'));
+      }
+    } else {
+      text('next', t('arm_next'));
+    }
   }
 
   function drawReport() {
@@ -412,9 +617,11 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('result-story', t(current.result === 'win' && current.intact < 3 ? 'end_partial' : 'end_' + current.result + '_d'));
     $('result-endless').hidden = !current.endless;
     text('result-endless', current.endless ? t('end_endless_d', { n: current.wave }) : '');
+    const isCoop = !!(current.coop?.connected);
     $('new-record').hidden = !newBest;
-    $('continue').hidden = current.result !== 'win' || current.endless;
-    $('report-leaderboard').hidden = !account.online || current.collective;
+    $('continue').hidden = current.result !== 'win' || current.endless || (isCoop && !current.coop?.isHost);
+    $('retry').hidden = isCoop && !current.coop?.isHost;
+    $('report-leaderboard').hidden = !account.online || current.collective || isCoop;
     stats('result-stats', [
       ['end_score', core.fmt(current.score)], ['end_wave', current.wave], ['end_kills', current.kills],
       ['end_acc', current.accuracy + '%'], ['end_cells', current.intact + ' / 3'], ['end_time', core.fmtTime(current.time)],
@@ -447,6 +654,11 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('hud-hostiles', core.pad(s.hostiles));
     text('hud-credits', core.fmt(s.credits));
     text('hud-score', core.fmt(s.score));
+    const inCoopHud = !!(s.coop?.connected && s.coop.room);
+    $('hud-coop').hidden = !inCoopHud;
+    if (inCoopHud && s.coop?.room) {
+      text('hud-coop-info', `BETA · ${s.coop.room.code} · ${s.coop.room.members.length}/4 · ${s.coop.rtt || '--'}ms`);
+    }
     const comboWrap = $('hud-combo-wrap');
     comboWrap.hidden = s.mult <= 1;
     if (s.mult > 1) {
@@ -578,6 +790,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
         if (key === 'w_defuse') key = device + '_defuse';
         if (key === 'w_recontain') key = device + '_recontain';
         if (key === 'w_ammo') key = device + '_resupply';
+        if (key === 'w_revive') key = device + '_revive';
       }
       text('interaction-label', t(key));
       meter($('interaction-meter'), interaction.progress);
@@ -668,9 +881,75 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     returnToMenu();
   });
   on('next', next);
-  on('retry', () => { if (run) { selectedEndless = run.endless; selectedCollective = run.collective; deploy(); } });
+  on('retry', () => {
+    if (!run) return;
+    if (run.coop?.connected && run.coop.isHost) {
+      run.coop.startMatch();
+      return;
+    }
+    selectedEndless = run.endless;
+    selectedCollective = run.collective;
+    deploy();
+  });
   on('continue', next);
   on('report-menu', returnToMenu);
+  on('coop-open', () => {
+    setCoopStatus(null);
+    show('coop', coop.connected ? 'coop-leave' : 'coop-create');
+    if (!coop.connected) void refreshCoopRooms();
+  });
+  on('coop-refresh', () => { void refreshCoopRooms(); });
+  document.querySelectorAll<HTMLButtonElement>('#coop-diff-tabs [data-coop-diff]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const diff = btn.dataset.coopDiff;
+      if (diff === 'safe' || diff === 'euclid' || diff === 'keter') {
+        coopDiff = diff;
+        drawCoop();
+      }
+    }, { signal });
+  });
+  on('coop-create', async () => {
+    audio.init();
+    setCoopStatus('coop_status_creating', 'busy');
+    const code = await coop.createRoom({
+      difficulty: coopDiff,
+      endless: $('coop-endless').checked,
+      isPublic: $('coop-public').checked,
+    });
+    if (!code) {
+      setCoopStatus('coop_status_full_or_failed', 'err');
+      return;
+    }
+    await joinCoopCode(code);
+  });
+  on('coop-join', () => {
+    audio.init();
+    void joinCoopCode($('coop-code').value);
+  });
+  on('coop-copy', async () => {
+    if (!coop.room) return;
+    try {
+      await navigator.clipboard.writeText(coop.room.code);
+      setCoopStatus('coop_copied', 'ok');
+    } catch {
+      setCoopStatus(null);
+    }
+  });
+  on('coop-leave', () => {
+    coop.disconnect();
+    setCoopStatus(null);
+    drawCoop();
+    void refreshCoopRooms();
+  });
+  on('coop-ready', () => {
+    if (!coop.room) return;
+    const self = coop.room.members.find(m => m.id === coop.selfId);
+    coop.setReady(!(self?.ready));
+  });
+  on('coop-start', () => {
+    if (coop.isHost) coop.startMatch();
+  });
+  on('pause-coop-leave', returnToMenu);
   on('report-leaderboard', () => {
     leaderboardFrom = 'report';
     const mode = run ? toGameMode(run.endless, run.collective) : toGameMode(false, selectedCollective);
@@ -682,6 +961,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   on('landscape-dismiss', () => { $('landscape-guide').hidden = true; });
   on('hud-rotate-dismiss', () => { $('hud-rotate').hidden = true; });
   function closeOverlay(id: Screen) {
+    if (id === 'coop' && !run && coop.connected) coop.disconnect();
     if (id === 'settings' && settingsFrom === 'pause') show('pause', 'pause-settings');
     else if (id === 'leaderboard' && leaderboardFrom === 'report') show('report', 'report-leaderboard');
     else if (id === 'changelog' && changelogFrom === 'settings') show('settings', 'settings-changelog');
@@ -689,7 +969,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.close;
-    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog') closeOverlay(id);
+    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog' || id === 'coop') closeOverlay(id);
   }, { signal }));
   document.querySelectorAll<HTMLButtonElement>('#hud-orders [data-order]').forEach(btn => btn.addEventListener('click', () => {
     const order = btn.dataset.order;
@@ -752,7 +1032,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const state = session.state;
     if (state === 'play') show('pause', 'resume');
     else if (state === 'pause') show('play');
-    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog') closeOverlay(state);
+    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog' || state === 'coop') closeOverlay(state);
   }
 
   // Inputs handle their own arrow keys and still allow Escape to close the current screen.
@@ -777,49 +1057,72 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (input.pause) pauseOrBack();
     else if (session.state !== 'play' && (input.menuMove || input.menuSelect || input.menuBack)) gamepadMenu(input);
     if (run) {
-      if (session.state === 'play' && !input.pause) {
-        run.update(dt, input);
+      if (run.coop?.connected && (session.state === 'armory' || session.state === 'report') && run.phase === 'combat') {
+        show('play');
+        return;
+      }
+      const coopLive = !!(run.coop?.connected && (session.state === 'play' || session.state === 'pause'));
+      if (coopLive || (session.state === 'play' && !input.pause)) {
+        const effectiveInput: InputSnapshot = session.state === 'play' && !input.pause
+          ? input
+          : {
+            mx: 0, my: 0, aimX: input.aimX, aimY: input.aimY, crossX: input.crossX, crossY: input.crossY,
+            fire: false, firePressed: false, grenade: false, dash: false, reload: false,
+            interact: false, interactPressed: false, heal: false, ball: false, cola: false, sentry: false,
+            weapon: -1, weaponDelta: 0, pause: false,
+          };
+        run.update(dt, effectiveInput);
         if (run.phase === 'armory') {
-          const cp = run.toCheckpoint();
-          saveCheckpointLocal(cp);
-          if (account.username !== null) {
-            const myNonce = runNonce;
-            const wavePayload = {
-              wave: run.wave,
-              score: Math.floor(run.score),
-              credits: Math.floor(run.credits),
-              kills: run.kills,
-              shots: run.shots,
-              hits: run.hits,
-              time: Math.round(run.time * 100) / 100,
-              waveTime: Math.round(run.waveTime * 100) / 100,
-              waveKills: run.kills - run.waveKills,
-              waveShots: run.shots - run.waveShots,
-              waveHits: run.hits - run.waveHits,
-              cells: run.cells.map(c => Math.floor(c.hp)),
-              reinforced: run.waveReinforced,
-              airdropped: run.waveAirdropped,
-              checkpoint: cp,
-              tamperFlags: run.guard.listFlags,
-            };
-            runChain = runChain.then(async () => {
-              if (signal.aborted || myNonce !== runNonce || !activeRunId || !activeWaveToken) return;
-              const res = await account.reportWave({ runId: activeRunId, waveToken: activeWaveToken, ...wavePayload });
-              if (signal.aborted || myNonce !== runNonce || !res) return;
-              if ('error' in res) {
-                activeRunId = null;
-                activeWaveToken = null;
-                saveCheckpointLocal(null);
-                return;
-              }
-              activeWaveToken = res.waveToken;
-              if (res.checkpoint) saveCheckpointLocal(res.checkpoint);
-            });
+          if (!run.coop?.connected) {
+            const cp = run.toCheckpoint();
+            saveCheckpointLocal(cp);
+            if (account.username !== null) {
+              const myNonce = runNonce;
+              const wavePayload = {
+                wave: run.wave,
+                score: Math.floor(run.score),
+                credits: Math.floor(run.credits),
+                kills: run.kills,
+                shots: run.shots,
+                hits: run.hits,
+                time: Math.round(run.time * 100) / 100,
+                waveTime: Math.round(run.waveTime * 100) / 100,
+                waveKills: run.kills - run.waveKills,
+                waveShots: run.shots - run.waveShots,
+                waveHits: run.hits - run.waveHits,
+                cells: run.cells.map(c => Math.floor(c.hp)),
+                reinforced: run.waveReinforced,
+                airdropped: run.waveAirdropped,
+                checkpoint: cp,
+                tamperFlags: run.guard.listFlags,
+              };
+              runChain = runChain.then(async () => {
+                if (signal.aborted || myNonce !== runNonce || !activeRunId || !activeWaveToken) return;
+                const res = await account.reportWave({ runId: activeRunId, waveToken: activeWaveToken, ...wavePayload });
+                if (signal.aborted || myNonce !== runNonce || !res) return;
+                if ('error' in res) {
+                  activeRunId = null;
+                  activeWaveToken = null;
+                  saveCheckpointLocal(null);
+                  return;
+                }
+                activeWaveToken = res.waveToken;
+                if (res.checkpoint) saveCheckpointLocal(res.checkpoint);
+              });
+            }
           }
           category = 'weapons';
           show('armory', 'next');
         } else if (run.phase === 'finished') {
           if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
+          if (run.coop?.connected) {
+            newBest = false;
+            $('new-record').hidden = true;
+            $('report-rank').hidden = false;
+            text('report-rank', t('coop_report_unranked'));
+            show('report', run.coop.isHost ? 'retry' : 'report-menu');
+            return;
+          }
           saveCheckpointLocal(null);
           const key = selectRecord(run.endless, run.collective, run.diff.id);
           const isCollective = run.collective;

@@ -4,13 +4,15 @@ import type { Point } from './core';
 import type { Operation } from './game';
 import { map as siteMap } from './map';
 import type { CollisionBody } from './map';
-import type { Ally, Anomaly, Contact, ContainmentCell, Enemy, EnemyMind, EnemyMode, Player, Threat } from './simulation';
+import type { Ally, Anomaly, Contact, ContainmentCell, Enemy, EnemyMind, EnemyMode, Player, RemotePlayer, Threat } from './simulation';
 import { FRAG_DRAG, grenadeDangerAt, hasClearSight } from './tactics-shared';
 
-type HostileTarget = Player | Ally | Anomaly;
+type HostileTarget = Player | Ally | Anomaly | RemotePlayer;
 
 function isTargetAlive(p: HostileTarget): boolean {
-  return 'kind' in p ? !(p.dormant > 0) : p.hp > 0;
+  if ('kind' in p) return !(p.dormant > 0);
+  if ('down' in p) return !p.down && p.hp > 0;
+  return p.hp > 0;
 }
 
 /* Coalition decisions use sightings, sound and recent reports. Movement and weapons update every frame. */

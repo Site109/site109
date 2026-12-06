@@ -6,8 +6,8 @@ import type { EnemyType } from './data';
 import { fx as effects } from './fx';
 import type { Operation } from './game';
 import { map as siteMap } from './map';
-import type { Ally, Anomaly, Enemy, Player, ProjectileOptions } from './simulation';
-import { steerBody, strikeFriendly } from './tactics-shared';
+import type { Ally, Anomaly, Enemy, Player, ProjectileOptions, RemotePlayer } from './simulation';
+import { isRemoteTarget, steerBody, strikeFriendly } from './tactics-shared';
 
 const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 480, breacher: 290, sapper: 410, marksman: 880, shield: 380, adept: 600, exo: 660, archon: 580 };
 
@@ -57,13 +57,14 @@ export class ThreatSystem {
     audio.play(sound, e);
   }
 
-  private isTargetValid(t: Player | Ally | Anomaly): boolean {
+  private isTargetValid(t: Player | Ally | Anomaly | RemotePlayer): boolean {
     if ('kind' in t) return !(t.dormant > 0);
+    if ('down' in t) return !t.down && t.hp > 0;
     if ('maxArmor' in t) return !t.dead;
     return t.hp > 0;
   }
 
-  private pickTarget(e: Enemy): Player | Ally | Anomaly {
+  private pickTarget(e: Enemy): Player | Ally | Anomaly | RemotePlayer {
     const activeAnomalies = this.run.anomalies.filter(a => !(a.dormant > 0));
     if (activeAnomalies.length) {
       const cached = e.targetCache;
@@ -86,12 +87,18 @@ export class ThreatSystem {
     }
     const p = this.run.player;
     const allies = this.run.allies;
-    if (!allies.length) {
+    const remotes = this.run.remotePlayers;
+    if (!allies.length && !remotes.length) {
       e.targetCache = { ref: p, at: this.run.time };
       return p;
     }
-    let best: Player | Ally = p;
+    let best: Player | Ally | RemotePlayer = p;
     let bestScore = p.hp > 0 ? this.targetScore(e, p) : Infinity;
+    for (const r of remotes) {
+      if (r.down || r.hp <= 0) continue;
+      const score = this.targetScore(e, r);
+      if (score < bestScore) { bestScore = score; best = r; }
+    }
     for (const a of allies) {
       if (a.dead) continue;
       const score = this.targetScore(e, a);
@@ -101,9 +108,13 @@ export class ThreatSystem {
     return best;
   }
 
-  private targetScore(e: Enemy, t: Player | Ally): number {
+  private targetScore(e: Enemy, t: Player | Ally | RemotePlayer): number {
     let score = core.dist(e.x, e.y, t.x, t.y);
     if (score < 1420 && siteMap.trace(e.x, e.y, t.x, t.y) === 1) score -= 210;
+    if ('down' in t) {
+      if (t.hp > 0) score -= (1 - t.hp / Math.max(1, t.maxHp)) * 100;
+      return score;
+    }
     if (!('type' in t)) {
       const noise = this.run.enemyNoise;
       if (noise && this.run.time - noise.at < 0.7) score -= 90;
@@ -157,12 +168,13 @@ export class ThreatSystem {
       return;
     }
     if (e.type === 'zombie') {
-      const candidates: (Enemy | Player | Ally)[] = [
+      const candidates: (Enemy | Player | Ally | RemotePlayer)[] = [
         ...this.run.enemies.filter(o => o !== e && !o.dead && o.type !== 'zombie' && o.type !== 'pylon'),
         ...this.run.allies.filter(a => !a.dead),
+        ...this.run.remotePlayers.filter(r => !r.down && r.hp > 0),
       ];
       const target = candidates
-        .reduce<Enemy | Player | Ally>((nearest, o) => core.dist2(e.x, e.y, o.x, o.y) < core.dist2(e.x, e.y, nearest.x, nearest.y) ? o : nearest, this.run.player);
+        .reduce<Enemy | Player | Ally | RemotePlayer>((nearest, o) => core.dist2(e.x, e.y, o.x, o.y) < core.dist2(e.x, e.y, nearest.x, nearest.y) ? o : nearest, this.run.player);
       e.step += dt * 4;
       if (core.dist(e.x, e.y, target.x, target.y) > e.r + target.r + 6 ||
         siteMap.trace(e.x, e.y, target.x, target.y) < 1) {
@@ -175,6 +187,7 @@ export class ThreatSystem {
         e.angle = Math.atan2(target.y - e.y, target.x - e.x);
         e.cd = 0.8;
         if (target === this.run.player) this.run.damage(20, e.x, e.y);
+        else if (isRemoteTarget(target)) this.run.damageRemote(target, 20, e.x, e.y);
         else if ('maxArmor' in target) this.run.alliesSystem.strikeAlly(target, 22, e.x, e.y);
         else if ('type' in target) this.run.combat.strike(target, 33, e.x, e.y, true);
       }
@@ -427,7 +440,12 @@ export class ThreatSystem {
     let watched = alive && core.dist(a.x, a.y, p.x, p.y) < 620 &&
       Math.abs(core.angDiff(p.angle, Math.atan2(a.y - p.y, a.x - p.x))) < 0.55 && siteMap.trace(p.x, p.y, a.x, a.y) === 1;
     if (!watched && a.kind === 'scp173') {
-      watched = this.run.allies.some(u =>
+      watched = this.run.remotePlayers.some(r =>
+        !r.down && r.hp > 0 &&
+        core.dist(a.x, a.y, r.x, r.y) < 620 &&
+        Math.abs(core.angDiff(r.angle, Math.atan2(a.y - r.y, a.x - r.x))) < 0.55 &&
+        siteMap.trace(r.x, r.y, a.x, a.y) === 1,
+      ) || this.run.allies.some(u =>
         !u.dead &&
         core.dist(a.x, a.y, u.x, u.y) < 360 &&
         Math.abs(core.angDiff(u.angle, Math.atan2(a.y - u.y, a.x - u.x))) < 0.38 &&
@@ -488,6 +506,7 @@ export class ThreatSystem {
     if (a.kind === 'scp106') {
       a.cd = 0.56;
       if (prey === p) this.run.damage(46, a.x, a.y);
+      else if (isRemoteTarget(prey)) this.run.damageRemote(prey, 46, a.x, a.y);
       else if ('maxArmor' in prey) this.run.alliesSystem.strikeAlly(prey, 65, a.x, a.y, true);
       else if ('type' in prey) this.run.combat.strike(prey, this.run.collective ? 210 : 165, a.x, a.y, true);
       effects.corrosion(prey.x, prey.y, 32);
@@ -498,6 +517,8 @@ export class ThreatSystem {
         this.run.damage(a.kind === 'scp173' ? 76 : 52, a.x, a.y);
         const k = Math.atan2(p.y - a.y, p.x - a.x);
         siteMap.move(p, Math.cos(k) * 30, Math.sin(k) * 30);
+      } else if (isRemoteTarget(prey)) {
+        this.run.damageRemote(prey, a.kind === 'scp173' ? 76 : 52, a.x, a.y);
       } else if ('maxArmor' in prey) {
         this.run.alliesSystem.strikeAlly(prey, a.kind === 'scp173' ? 155 : 125, a.x, a.y, true);
         if (a.kind === 'scp049' && prey.dead) raiseZombie(prey.x, prey.y);
@@ -516,7 +537,7 @@ export class ThreatSystem {
   }
 
   /* Atlas specials: ground-pound when crowded, saturation salvo on marked ground */
-  exoSpecial(e: Enemy, dt: number, distance: number, angle: number, sight: boolean, target: Player | Ally | Anomaly = this.run.player): boolean {
+  exoSpecial(e: Enemy, dt: number, distance: number, angle: number, sight: boolean, target: Player | Ally | Anomaly | RemotePlayer = this.run.player): boolean {
     const p = target;
     if (e.stomp > 0) {
       e.stomp -= dt;
@@ -529,7 +550,7 @@ export class ThreatSystem {
           if ('kind' in p) this.run.combat.strike(p, 95, e.x, e.y, true, 160, { byEnemy: true });
           else {
             strikeFriendly(this.run, p, p === this.run.player ? 32 : 40, e.x, e.y, true);
-            siteMap.move(p, Math.cos(angle) * 60, Math.sin(angle) * 60);
+            if (!isRemoteTarget(p)) siteMap.move(p, Math.cos(angle) * 60, Math.sin(angle) * 60);
           }
         }
         e.special = 2.2;
@@ -551,8 +572,9 @@ export class ThreatSystem {
       x: p.x + core.clamp(vx * 0.46, -112, 112),
       y: p.y + core.clamp(vy * 0.46, -112, 112),
     };
-    const center = siteMap.open(predicted.x, predicted.y, p.r) &&
-      siteMap.trace(p.x, p.y, predicted.x, predicted.y, p.r) === 1 ? predicted : p;
+    const tr = isRemoteTarget(p) ? 14 : p.r;
+    const center = siteMap.open(predicted.x, predicted.y, tr) &&
+      siteMap.trace(p.x, p.y, predicted.x, predicted.y, tr) === 1 ? predicted : p;
     for (let i = 0; i < n; i++) {
       const spot = i === 0 ? center : siteMap.randomFloorNear(center.x, center.y, 58, 152, true) || p;
       const delay = 1.0 + i * 0.12;

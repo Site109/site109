@@ -42,13 +42,20 @@ import {
   hashUpgrades,
   maxShotsForTime,
 } from '../anticheat';
+import {
+  COOP_CODE_RE,
+  COOP_LOBBY_NAME,
+  normalizeRoomCode,
+} from '../coop-protocol';
 import * as data from '../data';
+export { DefenseRoom } from './coop-room';
 
 declare const __APP_VERSION__: string | undefined;
 const SERVER_VERSION = typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.6.2';
 
 interface Env {
   ACCOUNTS_DB: D1Database;
+  COOP_ROOM: DurableObjectNamespace;
   AUTH_LIMIT: RateLimit;
   PASSWORD_PEPPER: string;
   ASSETS: Fetcher;
@@ -1079,6 +1086,63 @@ async function getPortalStats(db: D1Database): Promise<Response> {
   );
 }
 
+const COOP_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+function randomRoomCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  let out = '';
+  for (let i = 0; i < 6; i++) out += COOP_ALPHABET[bytes[i] % COOP_ALPHABET.length];
+  return out;
+}
+
+async function coopRoomsList(env: Env): Promise<Response> {
+  const lobby = env.COOP_ROOM.get(env.COOP_ROOM.idFromName(COOP_LOBBY_NAME));
+  const res = await lobby.fetch('https://coop/lobby/rooms');
+  return new Response(res.body, {
+    status: res.status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+async function coopRoomCreate(request: Request, env: Env): Promise<Response> {
+  if (!sameOrigin(request)) return failure('invalid_request', 403);
+  const body = (await readBody(request, 1024)) || {};
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const code = randomRoomCode();
+    const room = env.COOP_ROOM.get(env.COOP_ROOM.idFromName('room:' + code));
+    const initRes = await room.fetch('https://coop/meta', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code,
+        difficulty: body.difficulty,
+        endless: Boolean(body.endless),
+        isPublic: body.isPublic !== false,
+      }),
+    });
+    if (initRes.status === 409) continue;
+    return new Response(initRes.body, {
+      status: initRes.status,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+  return failure('unavailable', 503);
+}
+
+async function coopRoomConnect(request: Request, env: Env, url: URL): Promise<Response> {
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== url.origin) return failure('invalid_request', 403);
+  const code = normalizeRoomCode(url.searchParams.get('code') || '');
+  if (!COOP_CODE_RE.test(code)) return failure('invalid_request', 400);
+  const room = env.COOP_ROOM.get(env.COOP_ROOM.idFromName('room:' + code));
+  const targetUrl = new URL('https://coop/ws');
+  targetUrl.search = url.search;
+  return room.fetch(new Request(targetUrl.toString(), request));
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -1092,6 +1156,15 @@ export default {
     }
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     try {
+      if (path === '/api/coop/rooms' && request.method === 'GET') {
+        return await coopRoomsList(env);
+      }
+      if (path === '/api/coop/rooms' && request.method === 'POST') {
+        return await coopRoomCreate(request, env);
+      }
+      if (path === '/api/coop/ws' && request.method === 'GET') {
+        return await coopRoomConnect(request, env, url);
+      }
       if (path === '/api/portal/stats' && request.method === 'GET') {
         return await getPortalStats(env.ACCOUNTS_DB);
       }

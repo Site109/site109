@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.0',
+    date: '2026-12-06',
+    title: {
+      en: 'Durable Objects Co-op Joint Defense Beta',
+      zh: '基于 DO 的联机协同防线 Beta',
+    },
+    items: {
+      en: [
+        'Added Durable Objects WebSocket Hibernation joint defense rooms up to 4 players with public lobby discovery 6-char room codes RTT indicator and automatic host migration',
+        'Added synchronized wave progression enemy and boss state teammate flashlight cones downed state with hold-to-revive shared bomb defusal recontainment and armory ready checks',
+      ],
+      zh: [
+        '新增基于 Cloudflare Durable Objects 的联机协同防线 Beta 支持创建公开/私密房间 6 位邀请码加入 实时延迟显示 最多 4 人联机与房主掉线自动迁移',
+        '支持波次敌人与首领状态同步 队友视野光锥 队友存活时倒地待救 协同拆弹重收容 整备室准备确认与无尽续战 会话不计入单人榜单',
+      ],
+    },
+  },
+  {
     version: '0.6.8',
     date: '2026-12-06',
     title: {

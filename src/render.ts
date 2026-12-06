@@ -8,13 +8,14 @@ import type { Operation } from './game';
 import type { InputSnapshot, InputState } from './input';
 import { map as siteMap } from './map';
 import type { RuntimeSession } from './session';
-import type { ContainmentCell, Player } from './simulation';
+import { COOP_COLORS } from './coop-protocol';
+import type { ContainmentCell, Player, RemotePlayer } from './simulation';
 import { FRAG_DRAG } from './tactics-shared';
 import { buildTour } from './tour';
 
 /* Layered renderer: floor, decals, actors, light buffer, additive glow, walls, overlays */
 type Scene = Pick<Operation, 'time' | 'alarm' | 'enemies' | 'projectiles' | 'effects' | 'devices' | 'drops' | 'lockers' | 'cells' | 'marks' | 'shake'>
-  & Partial<Pick<Operation, 'healthLimit' | 'hitMarker' | 'hitMarkerKind' | 'killMarker' | 'up' | 'allies' | 'rallyBeacon' | 'airdropZones'>>
+  & Partial<Pick<Operation, 'healthLimit' | 'hitMarker' | 'hitMarkerKind' | 'killMarker' | 'up' | 'allies' | 'rallyBeacon' | 'airdropZones' | 'remotePlayers'>>
   & { player: Player | null; anomalies: AnomalySprite[] };
 export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasElement, session: RuntimeSession, controls: InputState, signal: AbortSignal) {
   const ctx = core.canvasContext(canvas, { alpha: false });
@@ -215,6 +216,13 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const d of s.devices || []) if (d.type === 'sentry' && inView(d.x, d.y, 40)) A.sentry(ctx, d, time);
     for (const e of s.enemies) if (e.type !== 'drone' && inView(e.x, e.y, e.r + 36)) A.enemy(ctx, e, time);
     for (const a of s.allies || []) if (inView(a.x, a.y, a.r + 32)) A.ally(ctx, a, time);
+    for (const r of s.remotePlayers || []) if (inView(r.x, r.y, r.r + 36)) A.remotePlayer(ctx, r, time);
+    for (const r of s.remotePlayers || []) {
+      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
+      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
+      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
+      mini.restore();
+    }
     const p = s.player;
     if (p && p.hp > 0) A.player(ctx, p, time);
     for (const d of s.devices || []) {
@@ -392,6 +400,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       }
       lctx.globalAlpha = 1;
     }
+    for (const r of s.remotePlayers || []) {
+      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
+      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
+      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
+      mini.restore();
+    }
     const p = s.player;
     if (p && p.hp > 0) {
       const aura = M.visPoly(p.x, p.y, 210, 0, core.TAU, mobileMode ? 40 : 72, false);
@@ -425,6 +439,17 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         lctx.globalAlpha = 1;
       }
       F.drawGlow(lctx, a.x, a.y, 56, a.type === 'medic' ? '#5effa8' : a.type === 'vanguard' ? '#7ee8ff' : '#ffd27a', 0.42);
+    }
+    for (const r of s.remotePlayers || []) {
+      if (!inView(r.x, r.y, 360)) continue;
+      if (!r.down && inView(r.x, r.y, 240)) {
+        const fx = r.x + Math.cos(r.angle) * 10, fy = r.y + Math.sin(r.angle) * 10;
+        const cone = M.visPoly(fx, fy, 420, r.angle - 0.38, r.angle + 0.38, mobileMode ? 12 : 18, true);
+        lctx.globalAlpha = 0.48;
+        fillPolyAt(lctx, cone, fx, fy, allyConeGrad);
+        lctx.globalAlpha = 1;
+      }
+      F.drawGlow(lctx, r.x, r.y, 64, r.down ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length], r.down ? 0.55 : 0.45);
     }
     for (const e of s.enemies) {
       if (!inView(e.x, e.y, 170)) continue;
@@ -475,6 +500,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   }
 
   function overlays(s: Scene, time: number, input: InputSnapshot | null) {
+    for (const r of s.remotePlayers || []) {
+      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
+      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
+      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
+      mini.restore();
+    }
     const p = s.player;
     for (const d of s.devices || []) {
       if (d.type !== 'frag' || !inView(d.x, d.y, 170)) continue;
@@ -549,6 +580,25 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 7, 0, core.TAU); ctx.stroke();
       }
     }
+    for (const r of s.remotePlayers || []) {
+      if (!inView(r.x, r.y, 60)) continue;
+      const col = COOP_COLORS[r.colorIdx % COOP_COLORS.length];
+      text(ctx, r.name, r.x, r.y - r.r - 18, r.down ? '#ff8a6a' : col, 11, 'center', 700);
+      if (r.down) {
+        ctx.strokeStyle = `rgba(255,106,61,${0.5 + 0.4 * Math.sin(time * 8)})`;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.arc(r.x, r.y, r.r + 10, 0, core.TAU); ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        const w = 34;
+        ctx.fillStyle = 'rgba(8,10,12,0.78)'; ctx.fillRect(r.x - w / 2, r.y - r.r - 11, w, 4);
+        ctx.fillStyle = '#5effa8'; ctx.fillRect(r.x - w / 2, r.y - r.r - 11, w * Math.max(0, r.hp / Math.max(1, r.maxHp)), 4);
+        if (r.maxArmor > 0 && r.armor > 0) {
+          ctx.fillStyle = '#7ee8ff'; ctx.fillRect(r.x - w / 2, r.y - r.r - 14.5, w * Math.max(0, r.armor / r.maxArmor), 2.2);
+        }
+      }
+    }
     for (const e of s.enemies) {
       if (!inView(e.x, e.y, e.r + 36)) continue;
       if (e.type === 'drone') { A.drone(ctx, e, time); }
@@ -596,6 +646,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
 
   function screenLayer(s: Scene, input: InputSnapshot | null, time: number) {
     const { w, h } = view;
+    for (const r of s.remotePlayers || []) {
+      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
+      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
+      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
+      mini.restore();
+    }
     const p = s.player;
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.fillStyle = vignette;
@@ -780,6 +836,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       mini.fillStyle = (a.dormant ?? 0) > 0 && Math.sin(time * 8) > 0 ? '#7ee0a0' : '#c38bff';
       mini.beginPath(); mini.arc(a.x, a.y, 34, 0, core.TAU); mini.fill();
     }
+    for (const r of s.remotePlayers || []) {
+      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
+      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
+      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
+      mini.restore();
+    }
     const p = s.player;
     mini.fillStyle = '#ffd27a';
     mini.save(); mini.translate(p.x, p.y); mini.rotate(p.angle);
@@ -792,6 +854,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   function frame(s: Operation, input: InputSnapshot, dt: number) {
     const p = s.player;
     const time = s.time;
+    for (const r of s.remotePlayers || []) {
+      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
+      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
+      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
+      mini.restore();
+    }
     // camera with aim look-ahead
     let lx = 0, ly = 0;
     if (p.hp > 0 && input) {

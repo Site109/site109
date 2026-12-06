@@ -6,6 +6,8 @@ import { ThreatSystem } from './threats';
 import type { RunCheckpoint } from './account-contract';
 import { RunGuard } from './anticheat';
 import { audio } from './audio';
+import type { CoopClient } from './coop';
+import type { CoopRoomState, CoopWorldSnapshot } from './coop-protocol';
 import * as core from './core';
 import type { Point } from './core';
 import * as data from './data';
@@ -15,7 +17,7 @@ import { haptics } from './haptics';
 import * as translations from './i18n';
 import type { InputSnapshot } from './input';
 import { map as siteMap } from './map';
-import type { AirdropZone, Ally, Anomaly, Arm, Banner, Contact, ContainmentCell, Device, Drop, Effect, EffectSpec, Enemy, GroundMark, Interaction, Locker, Note, Outcome, Phase, Player, Projectile, RadioLine, RallyBeacon, SquadOrder, Threat, TranslationVars } from './simulation';
+import type { AirdropZone, Ally, Anomaly, Arm, Banner, Contact, ContainmentCell, Device, Drop, Effect, EffectSpec, Enemy, GroundMark, Interaction, Locker, Note, Outcome, Phase, Player, Projectile, RadioLine, RallyBeacon, RemotePlayer, SquadOrder, Threat, TranslationVars } from './simulation';
 
 export class Operation {
   readonly combat = new CombatSystem(this);
@@ -103,6 +105,16 @@ export class Operation {
   private fireBuffer = 0;
   private aimHold = 0;
   private dryFireAt = 0;
+  coop?: CoopClient;
+  remotePlayers: RemotePlayer[] = [];
+  down = false;
+  private reviveProgress = new Map<string, number>();
+  private poseAt = 0;
+  private worldAt = 0;
+  private peerHostiles = 0;
+  private enemySeq = 1;
+  private enemyIds = new WeakMap<Enemy, number>();
+  private peerEnemyById = new Map<number, Enemy>();
 
   constructor(
     public endless: boolean,
@@ -264,19 +276,165 @@ export class Operation {
     };
   }
 
+  get isCoopHost(): boolean { return !!this.coop?.isHost; }
+  get isCoopPeer(): boolean { return !!this.coop && !this.coop.isHost; }
   get healthLimit() { return 100 + 20 * this.up.hp; }
   get armorLimit() { return 50 + 25 * this.up.armor; }
   get intact() { return this.cells.filter(c => c.hp > 0).length; }
   get accuracy() { return this.shots ? Math.round(this.hits / this.shots * 100) : 0; }
-  get hostiles() { return this.queue.length + this.reinforceQueue.length + this.airdropQueue.length + this.enemies.filter(e => !e.dead).length; }
+  get hostiles() { return this.isCoopPeer ? this.peerHostiles : this.queue.length + this.reinforceQueue.length + this.airdropQueue.length + this.enemies.filter(e => !e.dead).length; }
   get mult() { return 1 + Math.min(3, Math.floor(this.combo / 5) * 0.5); }
 
   reserveLimit(i: number) { return Math.round(data.WEAPONS[i].reserve * (1 + this.up.ammo * 0.25)); }
 
-  addKillGain(scorePts: number, creditReward: number) {
+  attachCoop(coop: CoopClient) {
+    this.coop = coop;
+    if (coop.isHost && coop.room && coop.room.members.length > 1) {
+      // Scale initial wave slightly for multi-agent coop lobbies created before wave 1 started.
+      const extra = Math.max(0, Math.round(this.queue.length * 0.35 * (coop.room.members.length - 1)));
+      const pool = Object.keys(this.def.units) as EnemyType[];
+      for (let i = 0; i < extra && pool.length; i++) this.queue.push(core.pick(pool));
+    }
+    this.syncCoopMembers(coop.room);
+    coop.handlers.onRoom = (room) => {
+      if (!room) {
+        this.coop = undefined;
+        this.remotePlayers = [];
+        return;
+      }
+      this.syncCoopMembers(room);
+    };
+    coop.handlers.onNotice = (key, vars) => this.notify(key, vars, 'info');
+    coop.handlers.onPose = (msg) => {
+      const r = this.remotePlayers.find(x => x.id === msg.from);
+      if (!r) return;
+      r.tx = msg.x; r.ty = msg.y; r.ta = msg.an;
+      r.weapon = msg.wp; r.flash = Math.max(r.flash, msg.fl);
+      r.hp = msg.hp; r.maxHp = msg.mhp; r.armor = msg.ar; r.maxArmor = msg.mar;
+      r.down = msg.dn > 0; r.kills = msg.kl; r.interact = msg.it;
+      if (core.dist2(r.x, r.y, r.tx, r.ty) > 160 ** 2) { r.x = r.tx; r.y = r.ty; }
+    };
+    coop.handlers.onEvent = (from, k, d) => {
+      this.handleCoopEvent(from, k, d);
+    };
+    coop.handlers.onWorld = (snap) => {
+      if (this.isCoopPeer) this.applyCoopSnapshot(snap);
+    };
+  }
+
+  private syncCoopMembers(room: CoopRoomState | null) {
+    if (!room || !this.coop) { this.remotePlayers = []; return; }
+    const selfId = this.coop.selfId;
+    const prev = new Map(this.remotePlayers.map(r => [r.id, r]));
+    this.remotePlayers = room.members.filter(m => m.id !== selfId).map((m, idx) => {
+      const ex = prev.get(m.id);
+      if (ex) { ex.name = m.name; ex.colorIdx = m.colorIdx; ex.down = m.down; return ex; }
+      const offset = (idx + 1) * 34;
+      const sx = siteMap.start.x + ((idx % 2 === 0 ? 1 : -1) * offset);
+      const sy = siteMap.start.y + (idx >= 2 ? 26 : 0);
+      return {
+        id: m.id, name: m.name, colorIdx: m.colorIdx,
+        x: sx, y: sy, r: 13, angle: -Math.PI / 2, tx: sx, ty: sy, ta: -Math.PI / 2,
+        weapon: 1, hp: m.hp, maxHp: m.maxHp, armor: 50, maxArmor: 50,
+        down: m.down, step: 0, flash: 0, hit: 0, kills: m.kills,
+      };
+    });
+  }
+
+  private handleCoopEvent(from: string, k: string, d: Record<string, unknown>) {
+    if (k === 'shot') {
+      const x = Number(d.x) || 0, y = Number(d.y) || 0, a = Number(d.a) || 0;
+      const w = Number(d.w) || 1, dmgLv = Number(d.d) || 0, bloom = Number(d.b) || 0;
+      const r = this.remotePlayers.find(p => p.id === from);
+      if (r) r.flash = 0.08;
+      this.combat.fireAsRemote(from, x, y, a, w, dmgLv, bloom, this.isCoopPeer);
+      return;
+    }
+    if (k === 'heal') {
+      const x = Number(d.x) || 0, y = Number(d.y) || 0;
+      this.fx(x, y, { type: 'ring', radius: 75, color: '#7ee0a0', duration: 0.48, bright: true });
+      effects.light(x, y, 200, '#7ee0a0', 0.6, 1);
+      audio.play('pill', { x, y });
+      return;
+    }
+    if (k === 'cola') {
+      const x = Number(d.x) || 0, y = Number(d.y) || 0;
+      this.fx(x, y, { type: 'ring', radius: 60, color: '#ff4a57', duration: 0.4, bright: true });
+      audio.play('can', { x, y });
+      return;
+    }
+    if (k === 'dmg') {
+      if (this.isCoopPeer) this.damage(Number(d.amt) || 0, Number(d.x) || 0, Number(d.y) || 0, true);
+      return;
+    }
+    if (k === 'credit') {
+      const c = Number(d.c) || 0;
+      const kill = Number(d.kill) || 0;
+      if (c > 0) this.credits = this.guard.addCredits(c);
+      if (kill > 0) {
+        this.kills = this.guard.addKill();
+        this.combo++;
+        this.comboT = 3.2;
+        this.best = Math.max(this.best, this.combo);
+        this.killMarker = this.time + 0.2;
+        this.hitMarker = this.time + 0.2;
+        this.hitMarkerKind = 'kill';
+        audio.play('hitmarker', { ui: true, p: 3 });
+      }
+      return;
+    }
+    if (k === 'revived') {
+      if (this.down) {
+        this.down = false;
+        this.player.hp = Math.max(1, Math.round(this.healthLimit * 0.55));
+        this.player.armor = Math.min(this.armorLimit, Math.max(this.player.armor, 20));
+        this.player.invulnerable = 1.6;
+        this.notify('coop_revived');
+        audio.play('pill', { ui: true });
+      }
+      return;
+    }
+    if (this.isCoopHost) {
+      if (k === 'frag' || k === 'ball') {
+        this.devices.push({
+          type: k === 'frag' ? 'frag' : 'scp018', x: Number(d.x) || 0, y: Number(d.y) || 0, vx: Number(d.vx) || 0, vy: Number(d.vy) || 0,
+          life: k === 'frag' ? 0.88 : 7.5, duration: k === 'frag' ? 0.88 : 7.5, bounce: 0, contacts: new Map(), age: 0, r: 5,
+        });
+        audio.play('throw', { x: Number(d.x) || 0, y: Number(d.y) || 0 });
+      } else if (k === 'sentry') {
+        const sx = Number(d.x) || 0, sy = Number(d.y) || 0;
+        this.devices.push({ type: 'sentry', x: sx, y: sy, angle: Number(d.a) || 0, life: 24, duration: 24, cd: 0 });
+        audio.play('deploy', { x: sx, y: sy });
+      } else if (k === 'repair') {
+        const ci = Number(d.cell);
+        const cell = this.cells[ci];
+        if (cell) {
+          if (!cell.hp) {
+            this.anomalies = this.anomalies.filter(a => a.cell.index !== cell.index);
+            this.enemies = this.enemies.filter(e => e.type !== 'zombie' || e.from !== cell.index);
+            siteMap.setDoor(cell.index, true);
+            this.evacuateCell(cell);
+            this.notify('alert_recontain', { s: cell.scp });
+          }
+          cell.hp = Math.min(100, cell.hp + 50);
+        }
+      }
+    }
+  }
+
+  addKillGain(scorePts: number, creditReward: number, killerId?: string) {
+    this.score = this.guard.addScore(scorePts);
+    if (killerId && this.coop?.connected) {
+      const assist = Math.max(4, Math.round(creditReward * 0.45));
+      this.credits = this.guard.addCredits(assist);
+      this.coop.sendEvent('credit', { c: creditReward, kill: 1 }, killerId);
+      return;
+    }
     this.kills = this.guard.addKill();
     this.credits = this.guard.addCredits(creditReward);
-    this.score = this.guard.addScore(scorePts);
+    if (this.coop?.connected && this.remotePlayers.length) {
+      this.coop.sendEvent('credit', { c: Math.max(4, Math.round(creditReward * 0.45)), kill: 0 });
+    }
   }
 
   nextWave(serverReinforceArmed?: boolean, serverAirdropArmed?: boolean) {
@@ -291,13 +449,16 @@ export class Operation {
     this.waveHits = this.hits;
     this.waveReinforced = false;
     this.waveAirdropped = false;
+    this.down = false;
+    if (this.player.hp <= 0) this.player.hp = Math.round(this.healthLimit * 0.55);
     this.player.invulnerable = 1;
     this.drops.length = 0;
     this.lockers.forEach(l => { l.cd = 0; });
     this.def = data.buildWave(this.wave, this.endless, this.collective);
     this.queue = [];
     for (const [type, count] of Object.entries(this.def.units) as [EnemyType, number][]) {
-      for (let n = 0; n < data.waveUnitCount(count, this.diff.count, this.collective); n++) this.queue.push(type);
+      const mult = this.coop?.connected ? 1 + 0.35 * this.remotePlayers.length : 1;
+      for (let n = 0; n < Math.round(data.waveUnitCount(count, this.diff.count, this.collective) * mult); n++) this.queue.push(type);
     }
     for (let i = this.queue.length - 1; i > 0; i--) {
       const n = core.randi(0, i);
@@ -347,10 +508,10 @@ export class Operation {
   }
 
 
-  damage(amount: number, x: number, y: number) {
+  damage(amount: number, x: number, y: number, rawAmount = false) {
     const p = this.player;
-    if (this.phase !== 'combat' || this.result || p.invulnerable > 0 || p.hp <= 0) return;
-    amount *= this.diff.dmg;
+    if (this.phase !== 'combat' || this.result || p.invulnerable > 0 || p.hp <= 0 || this.down) return;
+    if (!rawAmount) amount *= this.diff.dmg;
     const { nextArmor, absorbed, remaining, broke } = absorbArmor(p.armor, amount);
     p.armor = nextArmor;
     p.hp = Math.max(0, p.hp - remaining);
@@ -371,13 +532,25 @@ export class Operation {
     if (!p.hp) {
       effects.blood(p.x, p.y, away, 22, '#8e1f1c', 260);
       effects.pool(p.x, p.y, 22);
-      this.finish('kia');
+      if (this.coop?.connected && this.remotePlayers.length) {
+        this.down = true;
+        this.notify('coop_you_down', {}, 'danger');
+      } else {
+        this.finish('kia');
+      }
     }
     else if (p.hp < 30 && !p.warned) {
       p.warned = true;
       this.notify('alert_lowhp', {}, 'danger');
       this.radio('c_site', 'com_lowhp');
     }
+  }
+
+  damageRemote(r: RemotePlayer, amount: number, x: number, y: number) {
+    if (!this.isCoopHost || r.down || r.hp <= 0) return;
+    r.hit = 0.25;
+    effects.blood(r.x, r.y, Math.atan2(r.y - y, r.x - x), 4);
+    this.coop?.sendEvent('dmg', { amt: Math.round(amount * this.diff.dmg * 10) / 10, x: Math.round(x), y: Math.round(y) }, r.id);
   }
 
   finish(result: Outcome) {
@@ -409,6 +582,7 @@ export class Operation {
       return;
     }
     this.bonus = bonus;
+    this.down = false;
     this.restored = Math.min(this.healthLimit - this.player.hp, 24);
     this.player.hp += this.restored;
     this.player.armor = Math.min(this.armorLimit, this.player.armor + 18);
@@ -472,6 +646,7 @@ export class Operation {
           this.notify('alert_recontain', { s: c.scp });
         }
         c.hp = Math.min(100, c.hp + 50);
+        if (this.isCoopPeer) this.coop?.sendEvent('repair', { cell: entry.cell });
         break;
       }
     }
@@ -491,14 +666,22 @@ export class Operation {
     this.time += dt;
     this.waveTime += dt;
     this.stepEffectsAndAudio(dt);
+    this.stepRemotePlayers(dt);
     const p = this.player;
-    if (p.hp > 0) this.updatePlayer(dt, input);
-    if (this.collective && p.hp > 0) {
+    if (p.hp > 0 && !this.down) this.updatePlayer(dt, input);
+    if (this.collective && p.hp > 0 && !this.down) {
       if (input.orderNext) this.cycleSquadOrder();
       if (input.orderRally) this.placeRallyBeacon(input.aimX, input.aimY);
     }
+    this.broadcastPose(input);
+    if (this.isCoopPeer) {
+      if (!this.result) this.updateInteract(dt, input);
+      if (this.phase === 'combat') this.combat.updateProjectiles(dt);
+      return;
+    }
     if (this.phase !== 'combat') {
       if (!this.result) this.updateInteract(dt, input);
+      if (this.isCoopHost) this.broadcastWorld();
       return;
     }
 
@@ -513,7 +696,181 @@ export class Operation {
     this.combat.updateDrops(dt);
     this.enemies = this.enemies.filter(e => !e.dead);
     this.ejectTrappedUnits();
+    if (this.isCoopHost && this.down && !this.remotePlayers.some(r => !r.down && r.hp > 0)) {
+      this.finish('kia');
+    }
     this.checkWaveClear(dt);
+    if (this.isCoopHost) this.broadcastWorld();
+  }
+
+  private stepRemotePlayers(dt: number) {
+    const smooth = 1 - Math.exp(-18 * dt);
+    for (const r of this.remotePlayers) {
+      const distMoved = Math.hypot(r.tx - r.x, r.ty - r.y);
+      r.x += (r.tx - r.x) * smooth;
+      r.y += (r.ty - r.y) * smooth;
+      r.angle += core.angDiff(r.angle, r.ta) * smooth;
+      if (distMoved > 2) r.step += Math.min(1.2, distMoved * 0.08);
+      r.flash = Math.max(0, r.flash - dt);
+      r.hit = Math.max(0, r.hit - dt);
+    }
+  }
+
+  private broadcastPose(input: InputSnapshot) {
+    if (!this.coop?.connected || this.time - this.poseAt < 0.045) return;
+    this.poseAt = this.time;
+    const p = this.player;
+    this.coop.send({
+      t: 'pose',
+      x: Math.round(p.x * 10) / 10,
+      y: Math.round(p.y * 10) / 10,
+      an: Math.round(p.angle * 1000) / 1000,
+      wp: p.weapon,
+      fl: Math.round(p.flash * 100) / 100,
+      hp: Math.round(p.hp),
+      mhp: this.healthLimit,
+      ar: Math.round(p.armor),
+      mar: this.armorLimit,
+      dn: this.down ? 1 : 0,
+      kl: this.kills,
+      it: !!input.interact && !this.down,
+    });
+  }
+
+  private enemyNetId(e: Enemy): number {
+    let id = this.enemyIds.get(e);
+    if (!id) {
+      id = this.enemySeq++;
+      this.enemyIds.set(e, id);
+    }
+    return id;
+  }
+
+  private broadcastWorld() {
+    if (!this.coop?.connected || this.time - this.worldAt < 0.06) return;
+    this.worldAt = this.time;
+    const snap: CoopWorldSnapshot = {
+      w: this.wave,
+      tm: Math.round(this.time * 10) / 10,
+      wt: Math.round(this.waveTime * 10) / 10,
+      al: Math.round(this.alarm * 100) / 100,
+      hs: this.hostiles,
+      sc: Math.floor(this.score),
+      ph: this.phase,
+      rs: this.result,
+      bn: this.banner && this.banner.until > this.time ? this.banner : null,
+      cl: this.cells.map(c => ({
+        hp: Math.round(c.hp),
+        ch: c.charge ? { x: Math.round(c.charge.x), y: Math.round(c.charge.y), fu: Math.round(c.charge.fuse * 10) / 10, pr: Math.round(c.charge.progress * 100) / 100 } : null,
+      })),
+      en: this.enemies.map(e => ({
+        id: this.enemyNetId(e), tp: e.type, x: Math.round(e.x), y: Math.round(e.y), an: Math.round(e.angle * 100) / 100,
+        hp: Math.round(e.hp), mx: Math.round(e.max), lk: Math.round(e.lock * 100) / 100, la: Math.round(e.lockAngle * 100) / 100,
+        wd: e.warded ? 1 : 0, el: e.elite ? 1 : 0, hn: e.hunter ? 1 : 0, pl: Math.round(e.planting * 100) / 100,
+      })),
+      an: this.anomalies.map(a => ({
+        ci: a.cell.index, kd: a.kind, x: Math.round(a.x), y: Math.round(a.y), an: Math.round(a.angle * 100) / 100,
+        hp: Math.round(a.health), mx: Math.round(a.maxHealth), dm: Math.round(a.dormant * 10) / 10, rc: Math.round((a.recontain || 0) * 100) / 100,
+      })),
+      dv: this.devices.map(d => d.type === 'sentry'
+        ? { tp: 'sentry', x: Math.round(d.x), y: Math.round(d.y), an: Math.round(d.angle * 100) / 100, lf: Math.round(d.life * 10) / 10, dr: d.duration }
+        : { tp: d.type, x: Math.round(d.x), y: Math.round(d.y), lf: Math.round(d.life * 100) / 100, dr: d.duration }),
+      dr: this.drops.map(d => ({ x: Math.round(d.x), y: Math.round(d.y), kd: d.kind, lf: Math.round(d.life) })),
+      pl: [{
+        id: this.coop.selfId,
+        x: Math.round(this.player.x * 10) / 10,
+        y: Math.round(this.player.y * 10) / 10,
+        an: Math.round(this.player.angle * 1000) / 1000,
+        wp: this.player.weapon,
+        fl: Math.round(this.player.flash * 100) / 100,
+        hp: Math.round(this.player.hp),
+        mhp: this.healthLimit,
+        ar: Math.round(this.player.armor),
+        mar: this.armorLimit,
+        dn: this.down ? 1 : 0,
+        kl: this.kills,
+      }],
+    };
+    this.coop.send({ t: 'world', snap });
+  }
+
+  private applyCoopSnapshot(snap: CoopWorldSnapshot) {
+    this.score = snap.sc;
+    this.alarm = snap.al;
+    this.peerHostiles = snap.hs;
+    this.banner = snap.bn ?? undefined;
+    if (snap.rs && !this.result) {
+      this.finish(snap.rs);
+    } else if (snap.ph === 'armory' && this.phase === 'combat') {
+      this.bonus = Math.round((145 + snap.w * 29 + this.intact * 32) * this.diff.reward);
+      this.credits = this.guard.addCredits(this.bonus);
+      this.down = false;
+      this.restored = Math.min(this.healthLimit - this.player.hp, 24);
+      this.player.hp = Math.max(Math.round(this.healthLimit * 0.55), this.player.hp + this.restored);
+      this.player.armor = Math.min(this.armorLimit, this.player.armor + 18);
+      this.resupply(0.35);
+      this.phase = 'armory';
+      audio.siren(false);
+      audio.setMusic(1);
+      audio.play('ding', { ui: true });
+    } else if (snap.ph === 'combat' && (snap.w > this.wave || this.phase === 'armory')) {
+      this.wave = snap.w;
+      this.phase = 'combat';
+      this.down = false;
+      this.player.hp = Math.max(this.player.hp, Math.round(this.healthLimit * 0.55));
+      this.player.invulnerable = 1.2;
+      this.projectiles.length = 0;
+      audio.play('horn', { ui: true });
+      audio.setMusic(snap.w >= data.FINAL_WAVE ? 3 : 2);
+    }
+    this.wave = snap.w;
+    for (const [i, sc] of snap.cl.entries()) {
+      const cell = this.cells[i];
+      if (!cell) continue;
+      const openDoor = sc.hp > 0;
+      if ((cell.hp > 0) !== openDoor) siteMap.setDoor(cell.index, openDoor);
+      cell.hp = sc.hp;
+      cell.charge = sc.ch ? { x: sc.ch.x, y: sc.ch.y, fuse: sc.ch.fu, max: 18, progress: sc.ch.pr, nextBeep: 0 } : null;
+    }
+    const nextEnemyMap = new Map<number, Enemy>();
+    const nextEnemies: Enemy[] = [];
+    for (const se of snap.en) {
+      const prev = this.peerEnemyById.get(se.id);
+      const def = data.ENEMY[se.tp as EnemyType];
+      const e: Enemy = prev || {
+        type: se.tp as EnemyType, x: se.x, y: se.y, r: def?.r || 13, angle: se.an,
+        hp: se.hp, max: se.mx, speed: def?.speed || 110, cd: 0, grace: 0,
+        boss: !!def?.boss, wards: 0, ward: 0, hit: 0, step: 0, swing: 0,
+        lock: se.lk, lockAngle: se.la, planting: se.pl, armed: 0, stomp: 0,
+      };
+      e.x += (se.x - e.x) * 0.45;
+      e.y += (se.y - e.y) * 0.45;
+      e.angle += core.angDiff(e.angle, se.an) * 0.5;
+      e.hp = se.hp; e.max = se.mx; e.lock = se.lk; e.lockAngle = se.la;
+      e.warded = !!se.wd; e.elite = !!se.el; e.hunter = !!se.hn; e.planting = se.pl;
+      if (prev) e.step += 0.18;
+      nextEnemyMap.set(se.id, e);
+      nextEnemies.push(e);
+    }
+    this.peerEnemyById = nextEnemyMap;
+    this.enemies = nextEnemies;
+    this.anomalies = snap.an.map(sa => ({
+      kind: sa.kd as Anomaly['kind'], cell: this.cells[sa.ci] || this.cells[0],
+      x: sa.x, y: sa.y, r: 15, angle: sa.an, health: sa.hp, maxHealth: sa.mx,
+      dormant: sa.dm, cd: 0, step: 0, hop: 0, recontain: sa.rc,
+    }));
+    this.devices = snap.dv.map(sd => sd.tp === 'sentry'
+      ? { type: 'sentry', x: sd.x, y: sd.y, angle: sd.an || 0, life: sd.lf, duration: sd.dr, cd: 0 }
+      : { type: sd.tp, x: sd.x, y: sd.y, vx: 0, vy: 0, life: sd.lf, duration: sd.dr, bounce: 0, contacts: new Map(), age: 0, r: 5 });
+    this.drops = snap.dr.map(d => ({ x: d.x, y: d.y, kind: d.kd, life: d.lf }));
+    for (const sp of snap.pl) {
+      const r = this.remotePlayers.find(x => x.id === sp.id);
+      if (!r) continue;
+      r.tx = sp.x; r.ty = sp.y; r.ta = sp.an;
+      r.weapon = sp.wp; r.flash = Math.max(r.flash, sp.fl);
+      r.hp = sp.hp; r.maxHp = sp.mhp; r.armor = sp.ar; r.maxArmor = sp.mar;
+      r.down = sp.dn > 0; r.kills = sp.kl;
+    }
   }
 
   private stepEffectsAndAudio(dt: number) {
@@ -1008,14 +1365,42 @@ export class Operation {
   updateInteract(dt: number, input: InputSnapshot) {
     const p = this.player;
     this.interaction = null;
+    const isPeer = this.isCoopPeer;
+    const activePeers = this.remotePlayers.filter(r => !r.down && r.hp > 0 && r.interact);
     const near = (point: Point, r: number) => core.dist2(p.x, p.y, point.x, point.y) < r * r && siteMap.trace(p.x, p.y, point.x, point.y) === 1;
+    const remoteInteracting = (point: Point, r: number) => activePeers.some(rm => core.dist2(rm.x, rm.y, point.x, point.y) < r * r && siteMap.trace(rm.x, rm.y, point.x, point.y) === 1);
+
+    // Revive downed co-op teammates
+    if (!this.down && this.coop?.connected) {
+      for (const rm of this.remotePlayers) {
+        if (!rm.down) { this.reviveProgress.delete(rm.id); continue; }
+        if (near(rm, 64)) {
+          const cur = (this.reviveProgress.get(rm.id) || 0) + (input.interact ? dt : -dt * 0.5);
+          const nextProg = Math.max(0, cur);
+          this.reviveProgress.set(rm.id, nextProg);
+          this.interaction = { key: 'w_revive', progress: Math.min(1, nextProg / 1.45) };
+          if (nextProg >= 1.45) {
+            this.reviveProgress.delete(rm.id);
+            rm.down = false;
+            rm.hp = Math.max(1, Math.round(rm.maxHp * 0.55));
+            this.coop.sendEvent('revived', {}, rm.id);
+            this.notify('coop_revived_ally', { name: rm.name });
+            audio.play('pill', rm);
+          }
+          break;
+        }
+      }
+    }
+
     for (const c of this.cells) {
       const charge = c.charge;
       if (!charge) continue;
-      if (near(charge, 68)) {
-        if (input.interact) charge.progress += dt;
+      const localNear = !this.down && near(charge, 68);
+      const anyUsing = (localNear && input.interact) || (!isPeer && remoteInteracting(charge, 68));
+      if (!isPeer) {
+        if (anyUsing) charge.progress += dt;
+        else if (!charge.allyDefusing && !localNear) charge.progress = 0;
         else if (!charge.allyDefusing) charge.progress = Math.max(0, charge.progress - dt * 0.5);
-        this.interaction = { key: 'w_defuse', progress: charge.progress / 1.55 };
         if (charge.progress >= 1.55) {
           c.charge = null;
           this.credits = this.guard.addCredits(70);
@@ -1024,17 +1409,20 @@ export class Operation {
           audio.play('defuse', charge);
           continue;
         }
-      } else if (!charge.allyDefusing) {
-        charge.progress = 0;
+        charge.fuse -= dt;
+        if (charge.fuse <= 0) {
+          c.charge = null;
+          this.combat.explode(charge.x, charge.y, 94, 56, 'hostile');
+          c.hp = Math.max(0, c.hp - this.diff.charge);
+          if (c.hp) this.notify('alert_cellhit', { c: c.label }, 'danger');
+          else this.breach(c);
+          continue;
+        }
       }
-      charge.fuse -= dt;
-      if (charge.fuse <= 0) {
-        c.charge = null;
-        this.combat.explode(charge.x, charge.y, 94, 56, 'hostile');
-        c.hp = Math.max(0, c.hp - this.diff.charge);
-        if (c.hp) this.notify('alert_cellhit', { c: c.label }, 'danger');
-        else this.breach(c);
-      } else if (this.time >= charge.nextBeep) {
+      if (localNear && !this.interaction) {
+        this.interaction = { key: 'w_defuse', progress: charge.progress / 1.55 };
+      }
+      if (this.time >= charge.nextBeep) {
         audio.play('beep', charge);
         charge.nextBeep = this.time + (charge.fuse < 4 ? 0.28 : 0.85);
       }
@@ -1043,24 +1431,23 @@ export class Operation {
     for (let i = this.anomalies.length - 1; i >= 0; i--) {
       const a = this.anomalies[i];
       if (!(a.dormant > 0)) { a.recontain = 0; continue; }
-      if (this.interaction) {
-        if (!a.allyRecontaining) a.recontain = Math.max(0, (a.recontain || 0) - dt * 0.45);
-        continue;
-      }
-      if (near(a, 78)) {
-        if (input.interact) a.recontain = (a.recontain || 0) + dt;
+      const localNear = !this.down && !this.interaction && near(a, 78);
+      const anyUsing = (localNear && input.interact) || (!isPeer && remoteInteracting(a, 78));
+      if (!isPeer) {
+        if (anyUsing) a.recontain = (a.recontain || 0) + dt;
         else if (!a.allyRecontaining) a.recontain = Math.max(0, (a.recontain || 0) - dt * 0.45);
-        this.interaction = { key: 'w_recontain', progress: Math.min(1, (a.recontain || 0) / 1.8) };
         if ((a.recontain || 0) >= 1.8) {
           this.recontainAnomaly(a, true);
+          continue;
         }
-      } else if (!a.allyRecontaining) {
-        a.recontain = Math.max(0, (a.recontain || 0) - dt * 0.45);
+      }
+      if (localNear) {
+        this.interaction = { key: 'w_recontain', progress: Math.min(1, (a.recontain || 0) / 1.8) };
       }
     }
     for (const locker of this.lockers) {
       locker.cd = Math.max(0, locker.cd - dt);
-      if (this.interaction || !near(locker, 68)) continue;
+      if (this.down || this.interaction || !near(locker, 68)) continue;
       this.interaction = { key: locker.cd > 0 ? 'alert_ammo_cd' : 'w_ammo', progress: locker.cd ? 1 - locker.cd / 24 : 0 };
       if (!locker.cd && input.interactPressed) {
         locker.cd = 24;

@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.0] - 2026-12-06
+
+### Added
+- **Durable Objects Co-op Joint Defense (`Beta`)**:
+  - Added `DefenseRoom` Durable Object (`src/worker/coop-room.ts`, `cloudflare.config.ts`, `src/worker/accounts.ts`) using the WebSocket Hibernation API (`acceptWebSocket` + `serializeAttachment`), supporting public room discovery (`__lobby__`), 6-character invite codes, automatic host migration, RTT heartbeat, and 15-minute idle room cleanup.
+  - Added client co-op protocol & transport (`src/coop-protocol.ts`, `src/coop.ts`), host-authoritative snapshot broadcasting and peer pose interpolation (`src/game.ts`, `src/combat.ts`, `src/threats.ts`, `src/tactics-shared.ts`, `src/enemy-ai.ts`, `src/render.ts`), plus downed teammate hold-to-revive and synchronized armory ready checks (`src/ui.ts`, `index.html`, `css/main.css`, `src/i18n.ts`).
+  - Labeled Co-op Defense clearly as `BETA` across menu, lobby, HUD pill, and match report (excluded from solo D1 leaderboard).
+
 ## [0.6.8] - 2026-12-06
 
 ### Added

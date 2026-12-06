@@ -2,7 +2,8 @@ import * as core from './core';
 import * as data from './data';
 import type { AllyType, AnomalyId, EnemyType } from './data';
 import type { CollisionBody, MapCell } from './map';
-import type { Ally, Enemy, Player, Turret } from './simulation';
+import { COOP_COLORS } from './coop-protocol';
+import type { Ally, Enemy, Player, RemotePlayer, Turret } from './simulation';
 
 /* Procedural top-down sprites. Every draw call is centred on the entity */
 interface GunSprite { len: number; w: number; mag?: number; glow?: string }
@@ -178,6 +179,22 @@ export const art = (() => {
       c.restore();
     }
     A.human(c, { ...p, hit: p.hit > 0.36 ? 0.1 : 0 }, 'player', time, { gun });
+  };
+
+  const remotePlayer = function (c: CanvasRenderingContext2D, r: RemotePlayer, time: number) {
+    const w = data.WEAPONS[r.weapon] || data.WEAPONS[1];
+    const gun = {
+      p9: { len: 11, w: 3 }, k17: { len: 19, w: 3.4, mag: 3 }, b12: { len: 18, w: 4.2 },
+      lmg: { len: 22, w: 4.6, mag: 4 }, tesla: { len: 19, w: 4.4, glow: '#9fe8ff' }, lance: { len: 26, w: 3.8, glow: '#ffb36b' },
+    }[w.id];
+    const col = COOP_COLORS[r.colorIdx % COOP_COLORS.length];
+    c.save();
+    if (r.down) c.globalAlpha = 0.48;
+    A.human(c, { x: r.x, y: r.y, r: r.r, angle: r.angle, step: r.step, flash: r.flash, hit: r.hit }, 'player', time, { gun, dead: r.down });
+    c.fillStyle = col;
+    core.circle(c, r.x, r.y, 4);
+    c.fill();
+    c.restore();
   };
 
   const GUNS: Partial<Record<EnemyType, GunSprite>> = {
@@ -451,6 +468,6 @@ export const art = (() => {
     A.human(c, a, kind, time, { gun: ALLY_GUNS[a.type], ally: true });
   };
 
-  const A = { PAL, human, player, ally, sentry, corpse, enemy, drone, exo, archon, pylon, scp173, scp049, scp106, anomaly };
+  const A = { PAL, human, player, remotePlayer, ally, sentry, corpse, enemy, drone, exo, archon, pylon, scp173, scp049, scp106, anomaly };
   return A;
 })();

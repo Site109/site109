@@ -3,7 +3,7 @@ import type { Point } from './core';
 import { fx as effects } from './fx';
 import type { Operation } from './game';
 import { map as siteMap } from './map';
-import type { Ally, Anomaly, Enemy, Player, Shot, Threat } from './simulation';
+import type { Ally, Anomaly, Enemy, Player, RemotePlayer, Shot, Threat } from './simulation';
 
 // Fraction of a frag's speed left after one second of sliding.
 export const FRAG_DRAG = 0.26;
@@ -95,8 +95,12 @@ export function closestIn<T extends Point>(
   return best;
 }
 
+export function isRemoteTarget(target: object): target is RemotePlayer {
+  return 'down' in target;
+}
+
 export function isAllyTarget(target: object): target is Ally {
-  return 'maxArmor' in target;
+  return 'maxArmor' in target && !('down' in target);
 }
 
 export function isHostileEntity(target: object): target is Enemy | Anomaly {
@@ -105,13 +109,14 @@ export function isHostileEntity(target: object): target is Enemy | Anomaly {
 
 export function strikeFriendly(
   run: Operation,
-  target: Player | Ally,
+  target: Player | Ally | RemotePlayer,
   damage: number,
   fromX: number,
   fromY: number,
   piercing = false,
 ): void {
   if (target === run.player) run.damage(damage, fromX, fromY);
+  else if (isRemoteTarget(target)) run.damageRemote(target, damage, fromX, fromY);
   else if (isAllyTarget(target)) run.alliesSystem.strikeAlly(target, damage, fromX, fromY, piercing);
 }
 

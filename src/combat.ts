@@ -8,8 +8,8 @@ import { haptics } from './haptics';
 import type { Operation } from './game';
 import type { InputSnapshot } from './input';
 import { map as siteMap } from './map';
-import type { Ally, Anomaly, Arm, Enemy, Player, ProjectileOptions, Shot, Team } from './simulation';
-import { closestIn, fireRailBeam, FRAG_DRAG, isAllyTarget, isHostileEntity, strikeFriendly } from './tactics-shared';
+import type { Ally, Anomaly, Arm, Enemy, Player, ProjectileOptions, RemotePlayer, Shot, Team } from './simulation';
+import { closestIn, fireRailBeam, FRAG_DRAG, isAllyTarget, isHostileEntity, isRemoteTarget, strikeFriendly } from './tactics-shared';
 
 export class CombatSystem {
   constructor(private readonly run: Operation) {}
@@ -55,19 +55,19 @@ export class CombatSystem {
       if (e.dormant > 0) return false;
       const armorMul = e.kind === 'scp173' && !piercing ? 0.42 : 1;
       const dealt = damage * armorMul;
-      e.health -= dealt;
+      if (!this.run.isCoopPeer) e.health -= dealt;
       const impactCol = e.kind === 'scp173' ? '#d4c9b2' : e.kind === 'scp049' ? '#708468' : '#88677b';
       effects.impact(hx, hy, impactCol, 0.9);
       if (e.kind === 'scp173') effects.dust(hx, hy, 2, '#9a917f');
       else effects.blood(hx, hy, angle, 5, e.kind === 'scp049' ? '#2c3d22' : '#1a110c', 180);
-      if (core.settings.dmgNums && !opts?.byEnemy) {
+      if (core.settings.dmgNums && !opts?.byEnemy && !this.run.isCoopPeer) {
         this.popup(e.x + core.rand(-6, 6), e.y - e.r - 8, Math.round(dealt), '#d8b6ff', dealt >= 100, e);
       }
       if (opts?.shot) {
         this.mark(opts.shot, 'normal');
-        audio.play('hitmarker', { ui: true, p: 0 });
+        if (!opts.shot.ownerId) audio.play('hitmarker', { ui: true, p: 0 });
       }
-      if (e.health <= 0) {
+      if (!this.run.isCoopPeer && e.health <= 0) {
         const hunterBonus = opts?.byEnemy ? 20 : 16;
         e.dormant = e.kind === 'scp173' ? hunterBonus + 2 : e.kind === 'scp049' ? hunterBonus : 15;
         e.health = e.maxHealth;
@@ -100,6 +100,14 @@ export class CombatSystem {
     // A shield and an adept's ward cannot multiply their damage reductions.
     if (guarded) { damage *= guard.damageTaken; knock *= guard.damageTaken; }
     else if (e.ward > 0 && !piercing) damage *= 0.55;
+    if (this.run.isCoopPeer) {
+      effects.impact(hx, hy, '#ffe6c7', 0.85);
+      if (opts?.shot) {
+        this.mark(opts.shot, 'normal');
+        audio.play('hitmarker', { ui: true, p: 0 });
+      }
+      return true;
+    }
     e.hp -= damage;
     e.hit = 0.11;
     const flinch = Math.min(4.5, 1.5 + knock * 0.012);
@@ -116,17 +124,17 @@ export class CombatSystem {
       audio.play('hit', e);
       if (opts?.shot && e.hp > 0) {
         this.mark(opts.shot, weak ? 'crit' : 'normal');
-        audio.play('hitmarker', { ui: true, p: weak ? 1 : 0 });
+        if (!opts.shot.ownerId) audio.play('hitmarker', { ui: true, p: weak ? 1 : 0 });
       }
     }
     if (e.hp <= 0) {
-      this.kill(e, angle, opts?.heavy, opts?.byAlly);
+      this.kill(e, angle, opts?.heavy, opts?.byAlly, opts?.shot?.ownerId);
       if (opts?.shot) this.mark(opts.shot, 'kill');
     }
     return true;
   }
 
-  kill(e: Enemy, angle = e.angle + Math.PI, heavy = false, byAlly = false): void {
+  kill(e: Enemy, angle = e.angle + Math.PI, heavy = false, byAlly = false, ownerId?: string): void {
     if (e.dead) return;
     e.dead = true;
     const def = data.ENEMY[e.type];
@@ -137,12 +145,14 @@ export class CombatSystem {
         this.run.best = Math.max(this.run.best, this.run.combo);
         const reward = Math.round(def.reward * this.run.diff.reward * (e.elite ? 1.4 : 1));
         const pts = Math.round(def.score * this.run.diff.score * (e.elite ? 1.4 : 1) * this.run.mult);
-        this.run.addKillGain(pts, reward);
+        this.run.addKillGain(pts, reward, ownerId);
         this.run.fx(e.x, e.y - e.r - 20, { type: 'text', vy: -26, vx: 0, text: '+' + pts, color: this.run.mult > 1 ? '#ffb547' : '#c9d1d8', duration: 0.9 });
-        this.run.killMarker = this.run.time + 0.2;
-        this.run.hitMarker = this.run.time + 0.2;
-        this.run.hitMarkerKind = 'kill';
-        audio.play('hitmarker', { ui: true, p: 3 });
+        if (!ownerId) {
+          this.run.killMarker = this.run.time + 0.2;
+          this.run.hitMarker = this.run.time + 0.2;
+          this.run.hitMarkerKind = 'kill';
+          audio.play('hitmarker', { ui: true, p: 3 });
+        }
       }
       if (!e.boss && core.chance(byAlly ? 0.14 : 0.26)) this.run.drops.push({ x: e.x, y: e.y, kind: core.pick(['ammo', 'ammo', 'plate', 'med']), life: 20 });
     }
@@ -236,7 +246,7 @@ export class CombatSystem {
     const x = p.x + Math.cos(p.angle) * w.len * reach * 0.98;
     const y = p.y + Math.sin(p.angle) * w.len * reach * 0.98;
     const damage = w.dmg * (1 + this.run.up.dmg * 0.12);
-    const shot = { hit: false };
+    const shot: Shot = { hit: false };
     slot.mag--;
     slot.cd = 1 / (w.rate * (p.cola ? 1.32 : 1));
     this.run.shots++;
@@ -247,17 +257,40 @@ export class CombatSystem {
     this.run.shake = Math.max(this.run.shake, w.shake * 1.45);
     this.run.kickX -= Math.cos(p.angle) * w.recoil * 1.15;
     this.run.kickY -= Math.sin(p.angle) * w.recoil * 1.15;
-    effects.muzzle(x, y, p.angle, w.type === 'tesla' ? '#9fe8ff' : w.type === 'rail' ? '#ffb36b' : '#ffd9a0', w.id === 'b12' || w.type === 'rail' ? 1.45 : w.id === 'p9' ? 0.85 : 1);
     if (!w.type) effects.casing(p.x + Math.cos(p.angle) * 8, p.y + Math.sin(p.angle) * 8, p.angle, w.id === 'b12');
-    audio.play(w.sound);
     haptics.pulse(w.shake * 1.2, 0.15 + w.shake, 40 + w.shake * 200);
+    const bloomUsed = w.pellets > 1 ? 0 : p.bloom;
+    if (!w.type) p.bloom = Math.min(0.12, p.bloom + w.recoil * 0.006);
+    this.emitWeaponShot(x, y, p.angle, w, damage, bloomUsed, shot, true);
+    if (this.run.coop?.connected) {
+      this.run.coop.sendEvent('shot', {
+        x: Math.round(x * 10) / 10,
+        y: Math.round(y * 10) / 10,
+        a: Math.round(p.angle * 1000) / 1000,
+        w: p.weapon,
+        d: this.run.up.dmg,
+        b: Math.round(bloomUsed * 1000) / 1000,
+      });
+    }
+  }
+
+  fireAsRemote(ownerId: string, x: number, y: number, angle: number, weaponIdx: number, dmgLv: number, bloom: number, isPeerViewOnly = false): void {
+    const w = data.WEAPONS[weaponIdx] || data.WEAPONS[1];
+    const damage = w.dmg * (1 + Math.max(0, dmgLv) * 0.12);
+    const shot: Shot = { hit: false, ownerId };
+    this.emitWeaponShot(x, y, angle, w, damage, bloom, shot, !isPeerViewOnly);
+  }
+
+  private emitWeaponShot(x: number, y: number, angle: number, w: Weapon, damage: number, bloom: number, shot: Shot, simulateHits: boolean): void {
+    effects.muzzle(x, y, angle, w.type === 'tesla' ? '#9fe8ff' : w.type === 'rail' ? '#ffb36b' : '#ffd9a0', w.id === 'b12' || w.type === 'rail' ? 1.45 : w.id === 'p9' ? 0.85 : 1);
+    audio.play(w.sound, { x, y, vol: shot.ownerId ? 0.45 : 1 });
     if (w.type === 'tesla') {
-      const targets = this.targets();
+      const targets = simulateHits ? this.targets() : [];
       const visited = new Set<Enemy | Anomaly>();
       let from: { x: number; y: number } = { x, y };
       let target = closestIn(from, targets, e =>
         core.dist(x, y, e.x, e.y) <= w.range &&
-        Math.abs(core.angDiff(p.angle, Math.atan2(e.y - y, e.x - x))) <= 0.46 &&
+        Math.abs(core.angDiff(angle, Math.atan2(e.y - y, e.x - x))) <= 0.46 &&
         siteMap.trace(x, y, e.x, e.y) === 1,
       );
       for (let n = 0; n < w.chain && target; n++) {
@@ -271,16 +304,15 @@ export class CombatSystem {
           siteMap.trace(from.x, from.y, e.x, e.y) === 1,
         );
       }
-      if (!visited.size) this.run.fx(x, y, { type: 'arc', tx: x + Math.cos(p.angle) * 34, ty: y + Math.sin(p.angle) * 34, color: w.color, duration: 0.13 });
+      if (!visited.size) this.run.fx(x, y, { type: 'arc', tx: x + Math.cos(angle) * 34, ty: y + Math.sin(angle) * 34, color: w.color, duration: 0.13 });
     } else if (w.type === 'rail') {
-      fireRailBeam(this.run, x, y, p.angle, 1100, damage, w.knock, w.color, 34, {
+      fireRailBeam(this.run, x, y, angle, 1100, damage, w.knock, w.color, 34, {
         beamDuration: 0.26, sparkColor: '#ffb36b', sparkCount: 10, sparkSpeed: 320, lightRadius: 110, shot,
       });
     } else {
-      const spread = w.spread + (w.pellets > 1 ? 0 : p.bloom);
-      p.bloom = Math.min(0.12, p.bloom + w.recoil * 0.006);
+      const spread = w.spread + bloom;
       for (let n = 0; n < w.pellets; n++) {
-        const a = p.angle + core.rand(-spread, spread);
+        const a = angle + core.rand(-spread, spread);
         this.bullet(x, y, a, w.speed, damage, 'player', { shot, knock: w.knock, color: w.color, falloff: w.falloff, len: w.len, kind: w.id });
       }
     }
@@ -294,7 +326,7 @@ export class CombatSystem {
   updateProjectiles(dt: number): void {
     const p = this.run.player;
     const live = [];
-    let friendlyTargets: (Enemy | Anomaly | Player | Ally)[] | null = null;
+    let friendlyTargets: (Enemy | Anomaly | Player | Ally | RemotePlayer)[] | null = null;
     let hostileTargets: (Enemy | Anomaly)[] | null = null;
     for (const b of this.run.projectiles) {
       b.life -= dt;
@@ -302,13 +334,14 @@ export class CombatSystem {
       const tx = b.x + Math.cos(b.angle) * b.speed * dt, ty = b.y + Math.sin(b.angle) * b.speed * dt;
       const wall = b.lob ? 1 : siteMap.trace(b.x, b.y, tx, ty);
       let limit = wall;
-      let target: Enemy | Anomaly | Player | Ally | null = null;
+      let target: Enemy | Anomaly | Player | Ally | RemotePlayer | null = null;
       if (!b.lob) {
-        let targets: (Enemy | Anomaly | Player | Ally)[];
+        let targets: (Enemy | Anomaly | Player | Ally | RemotePlayer)[];
         if (b.team === 'hostile') {
           if (!friendlyTargets) {
             friendlyTargets = [
               ...(p.hp > 0 ? [p] : []),
+              ...this.run.remotePlayers.filter(r => !r.down && r.hp > 0),
               ...this.run.allies.filter(a => !a.dead && a.grace <= 0),
               ...this.run.anomalies.filter(a => !(a.dormant > 0)),
             ];
@@ -330,9 +363,9 @@ export class CombatSystem {
       b.traveled += b.speed * dt * limit;
       const x = core.lerp(b.x, tx, limit), y = core.lerp(b.y, ty, limit);
       if (limit < 1 || b.life <= 0) {
-        if (b.blast) this.explode(x, y, b.blast, b.damage, b.team);
-        else if (target === p || (target && isAllyTarget(target))) {
-          strikeFriendly(this.run, target, b.damage, b.x, b.y, b.kind === 'rail');
+        if (b.blast && !this.run.isCoopPeer) this.explode(x, y, b.blast, b.damage, b.team);
+        else if (target === p || (target && (isAllyTarget(target) || isRemoteTarget(target)))) {
+          if (!this.run.isCoopPeer) strikeFriendly(this.run, target, b.damage, b.x, b.y, b.kind === 'rail');
         } else if (target && isHostileEntity(target)) {
           const damage = b.damage * (b.falloff ? Math.max(0.25, 1 - b.traveled / b.falloff * 0.75) : 1);
           this.strike(target, damage, b.x, b.y, b.kind === 'rail', b.knock, {
@@ -380,6 +413,13 @@ export class CombatSystem {
       this.run.damage(damage * (1 - 0.55 * d / radius) * (team === 'hostile' ? 1 : 0.24), x, y);
     }
     if (team === 'hostile') {
+      for (const r of this.run.remotePlayers) {
+        if (r.down || r.hp <= 0) continue;
+        const rd = core.dist(x, y, r.x, r.y);
+        if (rd < radius + r.r && siteMap.trace(x, y, r.x, r.y) === 1) {
+          this.run.damageRemote(r, damage * (1 - 0.55 * Math.min(1, rd / radius)), x, y);
+        }
+      }
       for (const ally of this.run.allies) {
         if (ally.dead) continue;
         const ad = core.dist(x, y, ally.x, ally.y);
@@ -413,6 +453,7 @@ export class CombatSystem {
       effects.light(p.x, p.y, 200, '#7ee0a0', 0.6, 1);
       for (let i = 0; i < 14; i++) effects.add({ t: 'ember', x: p.x + core.rand(-14, 14), y: p.y + core.rand(-14, 14), vx: core.rand(-30, 30), vy: core.rand(-50, -10), life: core.rand(0.5, 1), size: 1.6, drag: 1, color: '#7ee0a0' });
       audio.play('pill');
+      this.run.coop?.sendEvent('heal', { x: Math.round(p.x), y: Math.round(p.y) });
     }
     if (input.cola && bag.scp207 && !p.cola && p.hp > 8) {
       p.cola = 10;
@@ -420,6 +461,7 @@ export class CombatSystem {
       bag.scp207--;
       this.run.fx(p.x, p.y, { type: 'ring', radius: 60, color: '#ff4a57', duration: 0.4, bright: true });
       audio.play('can');
+      this.run.coop?.sendEvent('cola', { x: Math.round(p.x), y: Math.round(p.y) });
     }
     for (const [pressed, type, duration, throwSpeed] of [[input.grenade, 'frag', 0.88, 520], [input.ball, 'scp018', 7.5, 430]] as const) {
       if (!pressed || !bag[type]) continue;
@@ -441,13 +483,23 @@ export class CombatSystem {
       const clear = siteMap.trace(p.x, p.y, p.x + Math.cos(throwAngle) * 16, p.y + Math.sin(throwAngle) * 16);
       const sx = p.x + Math.cos(throwAngle) * Math.max(0, 11 * clear - 2);
       const sy = p.y + Math.sin(throwAngle) * Math.max(0, 11 * clear - 2);
-      this.run.devices.push({ type, x: sx, y: sy, vx: Math.cos(throwAngle) * speed, vy: Math.sin(throwAngle) * speed,
-        life: duration, duration, bounce: 0, contacts: new Map(), age: 0, r: 5 });
+      if (this.run.isCoopPeer) {
+        this.run.coop?.sendEvent(type === 'frag' ? 'frag' : 'ball', {
+          x: Math.round(sx), y: Math.round(sy), vx: Math.round(Math.cos(throwAngle) * speed), vy: Math.round(Math.sin(throwAngle) * speed),
+        });
+      } else {
+        this.run.devices.push({ type, x: sx, y: sy, vx: Math.cos(throwAngle) * speed, vy: Math.sin(throwAngle) * speed,
+          life: duration, duration, bounce: 0, contacts: new Map(), age: 0, r: 5 });
+      }
       audio.play('throw');
     }
     if (input.sentry && bag.sentry) {
       bag.sentry--;
-      this.run.devices.push({ type: 'sentry', x: p.x, y: p.y, angle: p.aim, life: 24, duration: 24, cd: 0 });
+      if (this.run.isCoopPeer) {
+        this.run.coop?.sendEvent('sentry', { x: Math.round(p.x), y: Math.round(p.y), a: Math.round(p.aim * 1000) / 1000 });
+      } else {
+        this.run.devices.push({ type: 'sentry', x: p.x, y: p.y, angle: p.aim, life: 24, duration: 24, cd: 0 });
+      }
       audio.play('deploy');
     }
   }

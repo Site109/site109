@@ -58,6 +58,12 @@ export interface Player extends CollisionBody {
   step: number; flash: number; hit: number; vx?: number; vy?: number; hurtAngle?: number; warned?: boolean;
   crossKick?: number; dryFire?: number;
 }
+export interface RemotePlayer extends CollisionBody {
+  id: string; name: string; colorIdx: number;
+  angle: number; weapon: number; hp: number; maxHp: number; armor: number; maxArmor: number;
+  down: boolean; step: number; flash: number; hit: number; kills: number; interact?: boolean;
+  tx: number; ty: number; ta: number;
+}
 export interface Charge extends Point { fuse: number; max: number; progress: number; nextBeep: number; allyDefusing?: boolean }
 export interface ContainmentCell extends MapCell { hp: number; charge: Charge | null }
 export interface Locker extends Point { cd: number }
@@ -74,7 +80,7 @@ export interface Enemy extends CollisionBody {
   flinchX?: number; flinchY?: number;
   target?: ContainmentCell | null; warded?: boolean; wardRetryAt?: number; special?: number;
   casts?: number; burst?: number; spin?: number; drones?: boolean; podReady?: boolean;
-  targetCache?: { ref: Player | Ally | Anomaly; at: number };
+  targetCache?: { ref: Player | Ally | Anomaly | RemotePlayer; at: number };
 }
 export interface Contact extends Point { at: number; vx?: number; vy?: number }
 export type EnemyMode = 'search' | 'fight' | 'cover' | 'escort' | 'evade' | 'plant';
@@ -86,7 +92,7 @@ export interface EnemyMind {
   coverReadyAt?: number; chooseAgainAt?: number; wardAt?: number;
 }
 export interface Threat extends Point { r: number; device: ThrownDevice }
-export interface Shot { hit: boolean }
+export interface Shot { hit: boolean; ownerId?: string }
 export interface ProjectileOptions {
   life?: number; len?: number; color?: string; homing?: number; blast?: number; lob?: boolean;
   shot?: Shot; knock?: number; falloff?: number; kind?: string;
