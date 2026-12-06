@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.6.6',
+    date: '2026-12-06',
+    title: {
+      en: 'Mobile Combat Controls Visibility and Framerate Overhaul',
+      zh: '移动端操作手感 视野通透度与帧率专项重构',
+    },
+    items: {
+      en: [
+        'Decoupled aim and firing on the right stick so dragging within the inner ring turns character aim and flashlight freely without firing',
+        'Moved frag and consumables out of the right-thumb fire zone fixed wall-bounce grenade physics with damped separate-axis collisions and added drag-to-preview throw trajectories plus blast rings',
+        'Made touch controls and HUD translucent broadened mobile camera zoom boosted ambient corridor brightness highlighted hostile bullets with directional incoming fire indicators and capped mobile DPR/lightmap scale for smooth framerates',
+      ],
+      zh: [
+        '重构右摇杆操控 内虚线环内可自由拖动准星与手电筒且绝对不走火 推过外圈再连续射击',
+        '将手雷与消耗品彻底移出右下开火扫区 修复手雷贴墙抽搐与无损耗弹跳并新增按住拖动抛投预测虚线及爆炸预警圈',
+        '大幅降低移动端按键与 HUD 遮挡并改为高通透形态 放宽手游视野缩放与环境亮度 强化敌军曳光弹及来袭方向预警弧 同时关闭手机全屏扫描线叠层并优化像素填充率大幅提升流畅度',
+      ],
+    },
+  },
+  {
     version: '0.6.5',
     date: '2026-12-06',
     title: {

@@ -9,7 +9,10 @@ export interface InputSnapshot {
   interactPressed: boolean; heal: boolean; ball: boolean; cola: boolean; sentry: boolean;
   weapon: number; weaponDelta: number; pause: boolean;
   orderNext?: boolean; orderRally?: boolean;
-  padAim?: boolean; menuMove?: number; menuSelect?: boolean; menuBack?: boolean;
+  padAim?: boolean; aiming?: boolean;
+  grenadeAngle?: number; grenadeRange?: number;
+  grenadePreview?: { angle: number | null; range: number };
+  menuMove?: number; menuSelect?: boolean; menuBack?: boolean;
 }
 
 type PadButtons = Record<number, boolean>;
@@ -41,6 +44,9 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
   const wheel = { total: 0, at: 0, stepAt: 0 };
   const buttonTouch = new WeakMap<Element, number>();
   let interactionTouchId: number | null = null;
+  let fragHold: { id: number; ox: number; oy: number; x: number; y: number; el: HTMLElement } | null = null;
+  let pendingGrenade: { angle?: number; range: number } | null = null;
+  const AIM_FIRE_THRESHOLD = 36;
 
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'Digit0', 'Numpad0'].includes(e.code)) {
@@ -130,6 +136,13 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       for (const tc of e.changedTouches) {
         const b = tc.target instanceof Element && tc.target.closest<HTMLElement>('[data-tb]');
         if (b && b.dataset.tb) {
+          if (b.dataset.tb === 'frag') {
+            if (!b.hasAttribute('data-empty') && !fragHold) {
+              fragHold = { id: tc.identifier, ox: tc.clientX, oy: tc.clientY, x: tc.clientX, y: tc.clientY, el: b };
+              b.classList.add('down');
+            }
+            continue;
+          }
           touch.buttons[b.dataset.tb] = 2;
           b.classList.add('down');
           buttonTouch.set(b, tc.identifier);
@@ -145,13 +158,19 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
 
     layer.addEventListener('touchmove', (e) => {
       for (const tc of e.changedTouches) {
+        if (fragHold && tc.identifier === fragHold.id) {
+          fragHold.x = tc.clientX;
+          fragHold.y = tc.clientY;
+          fragHold.el.classList.toggle('cancel', Math.hypot(fragHold.x - fragHold.ox, fragHold.y - fragHold.oy) > 120);
+          continue;
+        }
         for (const k of ['move', 'aim'] as const) {
           const t = touch[k];
           if (t && t.id === tc.identifier) {
             t.x = tc.clientX; t.y = tc.clientY;
             const control = k === 'move' ? leftKnob : rightKnob;
             let dx = t.x - t.ox, dy = t.y - t.oy;
-            const m = Math.hypot(dx, dy), mx = 54;
+            const m = Math.hypot(dx, dy), mx = k === 'aim' ? 60 : 54;
             // Smooth dynamic origin follow on the movement stick so sharp reversals respond immediately.
             if (k === 'move' && m > 64) {
               const pull = (m - 64) / m;
@@ -163,7 +182,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
             const clampedM = Math.hypot(dx, dy);
             if (clampedM > mx) { dx *= mx / clampedM; dy *= mx / clampedM; }
             control.style.transform = `translate(${dx}px,${dy}px)`;
-            if (k === 'aim') stickR.classList.toggle('firing', m > 22);
+            if (k === 'aim') stickR.classList.toggle('firing', m > AIM_FIRE_THRESHOLD);
           }
         }
       }
@@ -177,8 +196,20 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       touch.buttons.use = 0;
     };
     const end = (e: TouchEvent) => {
+      const cancelled = e.type === 'touchcancel';
       for (const tc of e.changedTouches) {
         clearInteraction(tc.identifier);
+        if (fragHold && tc.identifier === fragHold.id) {
+          const dx = tc.clientX - fragHold.ox, dy = tc.clientY - fragHold.oy;
+          const d = Math.hypot(dx, dy);
+          fragHold.el.classList.remove('down', 'cancel');
+          if (!cancelled && d <= 120) {
+            pendingGrenade = d > 18
+              ? { angle: Math.atan2(dy, dx), range: Math.max(0.35, Math.min(1, d / 85)) }
+              : { range: 0.78 };
+          }
+          fragHold = null;
+        }
         for (const k of ['move', 'aim'] as const) {
           if (touch[k]?.id === tc.identifier) {
             const el = k === 'move' ? stickL : stickR;
@@ -211,6 +242,8 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
     touch.firing = false;
     touch.buttons = {};
     interactionTouchId = null;
+    fragHold = null;
+    pendingGrenade = null;
     document.getElementById('interaction')?.classList.remove('down');
     const layer = document.getElementById('touch');
     if (!layer) return;
@@ -220,7 +253,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       if (control) control.style.transform = '';
     });
     layer.querySelectorAll('[data-tb]').forEach(el => {
-      el.classList.remove('down');
+      el.classList.remove('down', 'cancel');
       buttonTouch.delete(el);
     });
   }
@@ -270,7 +303,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
           const k = Math.min(1, (move - 0.18) / 0.82) / move;
           s.mx = lx * k; s.my = ly * k;
         }
-        if (aim > 0.3) { pad.aimX = rx; pad.aimY = ry; }
+        if (aim > 0.3) { pad.aimX = rx; pad.aimY = ry; s.aiming = true; }
         const m = Math.hypot(pad.aimX, pad.aimY) || 1;
         s.aimX = px + (pad.aimX / m) * 240; s.aimY = py + (pad.aimY / m) * 240;
         s.padAim = true;
@@ -308,18 +341,37 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       if (touch.aim) {
         const dx = touch.aim.x - touch.aim.ox, dy = touch.aim.y - touch.aim.oy;
         const m = Math.hypot(dx, dy);
-        if (m > 10) { pad.aimX = dx; pad.aimY = dy; }
-        s.fire = m > 22;
+        if (m > 10) { pad.aimX = dx; pad.aimY = dy; s.aiming = true; }
+        s.fire = m > AIM_FIRE_THRESHOLD;
       }
       s.firePressed = s.firePressed || (s.fire && !touch.firing);
       touch.firing = s.fire;
+      if (fragHold) {
+        const dx = fragHold.x - fragHold.ox, dy = fragHold.y - fragHold.oy;
+        const d = Math.hypot(dx, dy);
+        if (d <= 120) {
+          if (d > 18) {
+            pad.aimX = dx;
+            pad.aimY = dy;
+            s.aiming = true;
+            s.grenadePreview = { angle: Math.atan2(dy, dx), range: Math.max(0.35, Math.min(1, d / 85)) };
+          } else {
+            s.grenadePreview = { angle: null, range: 0.78 };
+          }
+        }
+      }
       const mm = Math.hypot(pad.aimX, pad.aimY) || 1;
       s.aimX = px + (pad.aimX / mm) * 240; s.aimY = py + (pad.aimY / mm) * 240;
       s.padAim = true;
       const tb = touch.buttons;
       const edgeB = (n: string) => { if (tb[n] === 2) { tb[n] = 1; return true; } return false; };
       s.dash = s.dash || edgeB('dash');
-      s.grenade = s.grenade || edgeB('frag');
+      if (pendingGrenade) {
+        s.grenade = true;
+        s.grenadeAngle = pendingGrenade.angle;
+        s.grenadeRange = pendingGrenade.range;
+        pendingGrenade = null;
+      }
       s.reload = s.reload || edgeB('reload');
       s.heal = s.heal || edgeB('heal');
       s.ball = s.ball || edgeB('ball');

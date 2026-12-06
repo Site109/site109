@@ -2,6 +2,19 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.6.6] - 2026-12-06
+
+### Fixed & Improved
+- **Aim vs Fire Decoupling (`src/input.ts`, `src/game.ts`, `css/main.css`)**:
+  - Raised touch auto-fire threshold to `36px` outside the `60px` right-stick range and marked `input.aiming` whenever dragging the aim stick, so players can smoothly rotate their crosshair, gun, and flashlight without firing a shot until pushing past the dashed outer ring.
+- **Anti-Misclick Grenade Isolation & Fixed Trajectory (`index.html`, `src/input.ts`, `src/combat.ts`, `src/render.ts`)**:
+  - Split `.touch-utility` (`frag` + 4 consumables) clear out of the bottom-right fire-sweep zone into a translucent top-right strip in landscape / left-bottom bar in portrait, leaving only a compact 4-key `.touch-combat` cluster (`use`, `swap`, `reload`, `dash`).
+  - Added hold-and-drag grenade aiming preview (with world trajectory line and blast radius ring, drag > `120px` to cancel, tap for controlled mid-range throw), clear-trace spawn offset away from walls, and separate-axis damped bounce (`-0.42` restitution / `0.72` friction) replacing erratic diagonal sliding oscillation.
+- **Visibility, Incoming Fire Warnings & Mobile FPS (`css/main.css`, `src/render.ts`)**:
+  - Reduced touch HUD and control opacity so bullets and enemies beneath controls stay clearly visible; hid redundant mobile labels (`figcaption`, `.containment > .hud-label`).
+  - Expanded mobile zoom floor (`0.46`), increased touch aim look-ahead (`125px`), raised mobile ambient floor brightness (`[88, 94, 110]`), boosted hostile bullet core/glow visibility, and added 12-sector incoming bullet & off-screen lock-on threat indicators around the player.
+  - Disabled full-screen CRT scanline overlay (`body::after`) on coarse/touch screens, capped mobile DPR at `1.25`, lowered mobile lightmap resolution (`0.36`), halved light ray counts, and replaced heavy `strokeText` calls with fast shadowed fills on mobile.
+
 ## [0.6.5] - 2026-12-06
 
 ### Improved

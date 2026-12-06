@@ -862,8 +862,8 @@ export class Operation {
   private stepPlayerTimers(p: Player, dt: number, input: InputSnapshot) {
     p.aim = Math.atan2(input.aimY - p.y, input.aimX - p.x);
     if (input.padAim) p.aim = this.combat.assist(p.aim);
-    // The body faces the aim while shooting or throwing and for a beat after, otherwise it turns toward the walk
-    if (input.fire || input.firePressed || this.fireBuffer || input.grenade || input.ball || input.sentry) this.aimHold = 0.35;
+    // The body faces the aim while aiming, shooting, or throwing, otherwise it smoothly turns toward the walk direction
+    if (input.aiming || input.fire || input.firePressed || this.fireBuffer || input.grenade || input.ball || input.sentry) this.aimHold = 0.35;
     else this.aimHold = Math.max(0, this.aimHold - dt);
     if (this.aimHold) p.angle = p.aim;
     else {

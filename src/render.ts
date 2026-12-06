@@ -9,6 +9,7 @@ import type { InputSnapshot, InputState } from './input';
 import { map as siteMap } from './map';
 import type { RuntimeSession } from './session';
 import type { ContainmentCell, Player } from './simulation';
+import { FRAG_DRAG } from './tactics-shared';
 import { buildTour } from './tour';
 
 /* Layered renderer: floor, decals, actors, light buffer, additive glow, walls, overlays */
@@ -20,7 +21,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   const mini = core.canvasContext(radar);
   const M = siteMap, A = art, F = effects;
   const T = M.tile;
-  const LS = 0.5;
+  const isMobileEnv = () => controls.touch || window.matchMedia('(pointer: coarse)').matches;
+  let mobileMode = isMobileEnv();
+  let lightScale = mobileMode ? 0.36 : 0.5;
   const lc = document.createElement('canvas');
   const lctx = core.canvasContext(lc);
   const view = { w: 0, h: 0, dpr: 1, zoom: 1, x: M.start.x, y: M.start.y, sx: 0, sy: 0, bx0: 0, by0: 0, bx1: 0, by1: 0 };
@@ -53,14 +56,18 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   document.fonts?.ready.then(() => { if (!signal.aborted) M.renderFloor(); });
 
   function resize() {
+    mobileMode = isMobileEnv();
+    lightScale = mobileMode ? 0.36 : 0.5;
     view.w = window.innerWidth;
     view.h = window.innerHeight;
-    view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    view.dpr = Math.min(window.devicePixelRatio || 1, mobileMode ? 1.25 : 2);
     canvas.width = Math.round(view.w * view.dpr);
     canvas.height = Math.round(view.h * view.dpr);
-    lc.width = Math.ceil(view.w * LS) + 2;
-    lc.height = Math.ceil(view.h * LS) + 2;
-    view.zoom = core.clamp(Math.min(view.w / 1120, view.h / 700), 0.56, 1.45);
+    lc.width = Math.ceil(view.w * lightScale) + 2;
+    lc.height = Math.ceil(view.h * lightScale) + 2;
+    view.zoom = mobileMode
+      ? core.clamp(Math.min(view.w / 1240, view.h / 760), 0.46, 1.45)
+      : core.clamp(Math.min(view.w / 1120, view.h / 700), 0.56, 1.45);
     for (const l of M.lamps) l.grad = null;
     const g = ctx.createRadialGradient(view.w / 2, view.h / 2, Math.min(view.w, view.h) * 0.3, view.w / 2, view.h / 2, Math.hypot(view.w, view.h) * 0.6);
     g.addColorStop(0, 'rgba(6,8,10,0)');
@@ -228,11 +235,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     ctx.lineCap = 'round';
     for (const b of s.projectiles) {
       if (b.homing || !inView(b.x, b.y, 70)) continue;
-      const tail = b.kind === 'b12' ? 11 : b.kind === 'lmg' ? 22 : b.kind === 'k17' ? 19 : (b.len || 16);
+      const tail = b.team === 'hostile' ? Math.max(b.len || 16, 26)
+        : b.kind === 'b12' ? 11 : b.kind === 'lmg' ? 22 : b.kind === 'k17' ? 19 : (b.len || 16);
       const back = Math.min(tail, b.traveled + 4);
       const bx = b.x - Math.cos(b.angle) * back, by = b.y - Math.sin(b.angle) * back;
-      const w = b.team === 'hostile' ? 2.4 : b.team === 'ally' ? 2.0 : b.kind === 'lmg' ? 2.1 : b.kind === 'b12' ? 1.9 : 1.6;
-      const col = b.team === 'hostile' ? '#ffd2c2' : b.team === 'ally' ? '#e8fff6' : '#fff8e3';
+      const w = b.team === 'hostile' ? 2.8 : b.team === 'ally' ? 2.0 : b.kind === 'lmg' ? 2.1 : b.kind === 'b12' ? 1.9 : 1.6;
+      const col = b.team === 'hostile' ? '#fff0ea' : b.team === 'ally' ? '#e8fff6' : '#fff8e3';
       line(ctx, bx, by, b.x, b.y, col, w);
     }
   }
@@ -247,13 +255,13 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         dot(ctx, b.x, b.y, b.blast ? 2.6 : 3.6, '#ffffff');
         if (b.blast) line(ctx, b.x, b.y, b.x - Math.cos(b.angle) * 14, b.y - Math.sin(b.angle) * 14, b.color, 3);
       } else {
-        const mult = b.kind === 'lmg' ? 1.9 : b.kind === 'k17' ? 1.75 : b.kind === 'b12' ? 1.25 : 1.5;
-        const back = Math.min((b.len || 16) * mult, b.traveled + 4);
-        ctx.globalAlpha = b.kind === 'lmg' ? 0.68 : 0.55;
-        const glowW = b.team === 'hostile' ? 5 : b.team === 'ally' ? 4.2 : b.kind === 'lmg' ? 4.4 : b.kind === 'b12' ? 4.0 : 3.4;
+        const mult = b.team === 'hostile' ? 2.1 : b.kind === 'lmg' ? 1.9 : b.kind === 'k17' ? 1.75 : b.kind === 'b12' ? 1.25 : 1.5;
+        const back = Math.min((b.len || 16) * mult, b.traveled + 5);
+        ctx.globalAlpha = b.team === 'hostile' ? 0.82 : b.kind === 'lmg' ? 0.68 : 0.55;
+        const glowW = b.team === 'hostile' ? 6.8 : b.team === 'ally' ? 4.2 : b.kind === 'lmg' ? 4.4 : b.kind === 'b12' ? 4.0 : 3.4;
         line(ctx, b.x - Math.cos(b.angle) * back, b.y - Math.sin(b.angle) * back, b.x, b.y, b.color, glowW);
         ctx.globalAlpha = 1;
-        if (b.team === 'hostile') F.drawGlow(ctx, b.x, b.y, 12, '#ff5a3c', 0.6);
+        if (b.team === 'hostile') F.drawGlow(ctx, b.x, b.y, 16, '#ff5a3c', 0.72);
         else if (b.team === 'ally') F.drawGlow(ctx, b.x, b.y, 10, b.color, 0.48);
         else if (b.kind === 'lmg' || b.kind === 'b12') F.drawGlow(ctx, b.x, b.y, 8, b.color, 0.35);
       }
@@ -266,7 +274,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     }
     for (const e of s.enemies) {
       if (!inView(e.x, e.y, 90) && e.lock <= 0 && e.type !== 'pylon') continue;
-      if (e.lock > 0) drawAimLaser(e.x, e.y, e.lockAngle, 1000, '#ff3d5a', e.lock <= 0.23, 0.45, 14, 8);
+      if (e.lock > 0) drawAimLaser(e.x, e.y, e.lockAngle, 1000, '#ff3d5a', e.lock <= 0.23, 0.55, 14, 8);
       if (e.type === 'adept' || e.type === 'archon' || e.type === 'pylon') F.drawGlow(ctx, e.x, e.y, e.type === 'archon' ? 70 : 34, '#5ab8ff', 0.35);
       if (e.type === 'pylon') {
         const archon = s.enemies.find(o => o.type === 'archon');
@@ -288,9 +296,11 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       }
       if (e.type === 'exo') F.drawGlow(ctx, e.x - Math.cos(e.angle) * 30, e.y - Math.sin(e.angle) * 30, 34, '#ff8a3a', 0.55);
     }
-    for (const l of M.leds) {
-      if (l.x < view.bx0 || l.x > view.bx1 || l.y < view.by0 || l.y > view.by1) continue;
-      if (Math.sin(time * (2 + l.ph) + l.ph * 7) > -0.4) F.drawGlow(ctx, l.x, l.y, 6, l.c ? '#ffb547' : '#7ee0a0', 0.9);
+    if (!mobileMode) {
+      for (const l of M.leds) {
+        if (l.x < view.bx0 || l.x > view.bx1 || l.y < view.by0 || l.y > view.by1) continue;
+        if (Math.sin(time * (2 + l.ph) + l.ph * 7) > -0.4) F.drawGlow(ctx, l.x, l.y, 6, l.c ? '#ffb547' : '#7ee0a0', 0.9);
+      }
     }
     F.drawAdd(ctx, view.bx0, view.by0, view.bx1, view.by1);
     for (const f of s.effects) {
@@ -342,11 +352,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     lctx.globalCompositeOperation = 'source-over';
     const alarm = s.alarm || 0;
     const pulse = alarm * (0.5 + 0.5 * Math.sin(time * 3.2));
-    const base = attract ? [50, 53, 64] : [60, 64, 76];
+    // Mobile screens need higher ambient floor so corridors and off-cone threats stay legible outdoors.
+    const base = attract ? [54, 58, 70] : mobileMode ? [88, 94, 110] : [62, 66, 78];
     lctx.fillStyle = `rgb(${Math.round(base[0] + pulse * 24)},${Math.round(base[1] - pulse * 8)},${Math.round(base[2] - pulse * 10)})`;
     lctx.fillRect(0, 0, W, H);
     lctx.globalCompositeOperation = 'lighter';
-    worldTransform(lctx, LS);
+    worldTransform(lctx, lightScale);
     const { bx0, by0, bx1, by1 } = view;
     for (const l of M.lamps) {
       if (l.x + l.r < bx0 || l.x - l.r > bx1 || l.y + l.r < by0 || l.y - l.r > by1) continue;
@@ -383,29 +394,32 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     }
     const p = s.player;
     if (p && p.hp > 0) {
-      const aura = M.visPoly(p.x, p.y, 210, 0, core.TAU, 72, false);
+      const aura = M.visPoly(p.x, p.y, 210, 0, core.TAU, mobileMode ? 40 : 72, false);
       fillPolyAt(lctx, aura, p.x, p.y, auraGrad);
       const fx = p.x + Math.cos(p.angle) * 10, fy = p.y + Math.sin(p.angle) * 10;
       const R = 620;
-      const cone = M.visPoly(fx, fy, R, p.angle - 0.6, p.angle + 0.6, 56, true);
-      lctx.globalAlpha = 0.45;
+      const cone = M.visPoly(fx, fy, R, p.angle - 0.6, p.angle + 0.6, mobileMode ? 32 : 56, true);
+      lctx.globalAlpha = mobileMode ? 0.72 : 0.45;
       fillPolyAt(lctx, cone, fx, fy, coneGrad);
-      const inner = M.visPoly(fx, fy, R, p.angle - 0.42, p.angle + 0.42, 38, true);
-      lctx.globalAlpha = 0.75;
-      fillPolyAt(lctx, inner, fx, fy, coneGrad);
+      if (!mobileMode) {
+        const inner = M.visPoly(fx, fy, R, p.angle - 0.42, p.angle + 0.42, 38, true);
+        lctx.globalAlpha = 0.75;
+        fillPolyAt(lctx, inner, fx, fy, coneGrad);
+      }
       lctx.globalAlpha = 1;
       if (p.cola > 0) F.drawGlow(lctx, p.x, p.y, 60, '#ff4a57', 0.3);
     }
     F.drawLights(lctx, bx0, by0, bx1, by1);
     let allyCones = 0;
+    const maxAllyCones = mobileMode ? 3 : 6;
     for (const a of s.allies || []) {
       const visible = inView(a.x, a.y, 360);
       if (!visible) continue;
-      if (inView(a.x, a.y, 220) && allyCones < 6) {
+      if (inView(a.x, a.y, 220) && allyCones < maxAllyCones) {
         allyCones++;
         const fx = a.x + Math.cos(a.angle) * 10, fy = a.y + Math.sin(a.angle) * 10;
         const R = 360;
-        const cone = M.visPoly(fx, fy, R, a.angle - 0.34, a.angle + 0.34, 16, true);
+        const cone = M.visPoly(fx, fy, R, a.angle - 0.34, a.angle + 0.34, mobileMode ? 12 : 16, true);
         lctx.globalAlpha = 0.42;
         fillPolyAt(lctx, cone, fx, fy, allyConeGrad);
         lctx.globalAlpha = 1;
@@ -422,7 +436,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const b of s.projectiles) {
       if (!inView(b.x, b.y, 85)) continue;
       if (b.homing) F.drawGlow(lctx, b.x, b.y, b.blast ? 70 : 80, b.color, 0.75);
-      else if (b.team === 'hostile') F.drawGlow(lctx, b.x, b.y, 40, '#ff6a4a', 0.5);
+      else if (b.team === 'hostile') F.drawGlow(lctx, b.x, b.y, 48, '#ff6a4a', 0.62);
       else if (b.team === 'ally') F.drawGlow(lctx, b.x, b.y, 34, b.color, 0.45);
     }
     for (const c of s.cells) {
@@ -444,7 +458,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.globalCompositeOperation = 'multiply';
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(lc, 0, 0, W / LS, H / LS);
+    ctx.drawImage(lc, 0, 0, W / lightScale, H / lightScale);
     ctx.globalCompositeOperation = 'source-over';
   }
 
@@ -460,7 +474,36 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     c.restore();
   }
 
-  function overlays(s: Scene, time: number) {
+  function overlays(s: Scene, time: number, input: InputSnapshot | null) {
+    const p = s.player;
+    for (const d of s.devices || []) {
+      if (d.type !== 'frag' || !inView(d.x, d.y, 170)) continue;
+      const pulse = 0.5 + 0.5 * Math.sin(d.life * 26);
+      ctx.strokeStyle = `rgba(255,96,60,${0.26 + pulse * 0.24})`;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.arc(d.x, d.y, 151, 0, core.TAU); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (p && input?.grenadePreview) {
+      const ang = input.grenadePreview.angle ?? p.aim;
+      const spd = 520 * core.clamp(input.grenadePreview.range, 0.3, 1);
+      const dist = spd * (1 - FRAG_DRAG ** 0.88) / -Math.log(FRAG_DRAG);
+      const sx = p.x + Math.cos(ang) * 10, sy = p.y + Math.sin(ang) * 10;
+      const clear = siteMap.trace(sx, sy, sx + Math.cos(ang) * dist, sy + Math.sin(ang) * dist);
+      const ex = sx + Math.cos(ang) * dist * clear, ey = sy + Math.sin(ang) * dist * clear;
+      ctx.strokeStyle = 'rgba(233,162,59,0.75)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.fillStyle = 'rgba(233,162,59,0.12)';
+      ctx.beginPath(); ctx.arc(ex, ey, 151, 0, core.TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(233,162,59,0.75)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(ex, ey, 151, 0, core.TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      dot(ctx, ex, ey, 4, '#e9a23b');
+    }
     for (const a of s.anomalies) {
       if (!inView(a.x, a.y, 50)) continue;
       if ((a.dormant ?? 0) > 0) {
@@ -539,9 +582,13 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.globalAlpha = Math.min(1, (1 - t) * 2.2);
       const base = f.type === 'text' ? 13 : f.big ? 17 : 13;
       const size = Math.round(base * pop);
-      ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(8,10,12,0.85)';
-      ctx.font = '700 ' + size + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.strokeText(String(f.text), f.x, f.y);
+      if (mobileMode) {
+        text(ctx, f.text, f.x + 1, f.y + 1, 'rgba(6,8,10,0.85)', size, 'center', 700);
+      } else {
+        ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(8,10,12,0.85)';
+        ctx.font = '700 ' + size + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.strokeText(String(f.text), f.x, f.y);
+      }
       text(ctx, f.text, f.x, f.y, f.color || '#ffe2a8', size, 'center', 700);
     }
     ctx.globalAlpha = 1;
@@ -569,6 +616,43 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.beginPath(); ctx.arc(c.x, c.y, 64, p.hurtAngle - 0.45, p.hurtAngle + 0.45); ctx.stroke();
     }
     if (session.state !== 'play') return;
+    // Incoming bullet & off-screen sniper direction indicators around player so players never wonder where shots came from
+    {
+      const pc = screen(p.x, p.y);
+      const buckets = new Set<number>();
+      const drawThreatArc = (ang: number, col: string, alpha: number) => {
+        const b = ((Math.round(ang / (core.TAU / 12)) % 12) + 12) % 12;
+        if (buckets.has(b)) return;
+        buckets.add(b);
+        const r = 74;
+        ctx.save();
+        ctx.translate(pc.x, pc.y);
+        ctx.rotate(ang);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(0, 0, r, -0.22, 0.22); ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(r + 8, 0); ctx.lineTo(r + 1, -4.5); ctx.lineTo(r + 1, 4.5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      };
+      for (const e of s.enemies) {
+        if (e.lock > 0 && !inView(e.x, e.y, -20)) {
+          drawThreatArc(Math.atan2(e.y - p.y, e.x - p.x), '#ff3d5a', e.lock <= 0.25 ? 0.92 : 0.65);
+        }
+      }
+      for (const b of s.projectiles) {
+        if (b.team !== 'hostile') continue;
+        const dx = p.x - b.x, dy = p.y - b.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 3600 || d2 > 462400) continue;
+        const vx = Math.cos(b.angle), vy = Math.sin(b.angle);
+        const dotP = (dx * vx + dy * vy) / Math.sqrt(d2);
+        if (dotP > 0.55 && (!inView(b.x, b.y, -20) || d2 > 52900)) {
+          drawThreatArc(Math.atan2(b.y - p.y, b.x - p.x), '#ff7854', 0.72);
+        }
+      }
+    }
     // off-screen markers
     const marks = [];
     for (const c of s.cells) if (c.charge) marks.push({ x: c.charge.x, y: c.charge.y, color: '#ff5a3c', label: c.label + ' ' + c.charge.fuse.toFixed(0) });
@@ -711,7 +795,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     // camera with aim look-ahead
     let lx = 0, ly = 0;
     if (p.hp > 0 && input) {
-      if (input.padAim) { lx = Math.cos(p.aim) * 90; ly = Math.sin(p.aim) * 90; }
+      if (input.padAim) {
+        const reach = mobileMode ? 125 : 90;
+        lx = Math.cos(p.aim) * reach; ly = Math.sin(p.aim) * reach;
+      }
       else { lx = core.clamp((input.aimX - p.x) * 0.2, -150, 150); ly = core.clamp((input.aimY - p.y) * 0.2, -110, 110); }
     }
     const ease = 1 - Math.pow(0.0025, dt || 0.016);
@@ -728,6 +815,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   }
 
   function render(s: Scene, time: number, input: InputSnapshot | null, attract: boolean) {
+    if (isMobileEnv() !== mobileMode) resize();
     const { w, h, dpr, zoom } = view;
     const hw = w / 2 / zoom + 60, hh = h / 2 / zoom + 60;
     view.bx0 = view.x - hw; view.by0 = view.y - hh; view.bx1 = view.x + hw; view.by1 = view.y + hh;
@@ -745,7 +833,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     additive(s, time);
     M.drawWalls(ctx, view.bx0, view.by0, view.bx1, view.by1);
     drawDoors(s.cells, time);
-    overlays(s, time);
+    overlays(s, time, input);
     screenLayer(s, input, time);
   }
 

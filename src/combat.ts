@@ -393,13 +393,24 @@ export class CombatSystem {
     for (const [pressed, type, duration, throwSpeed] of [[input.grenade, 'frag', 0.88, 520], [input.ball, 'scp018', 7.5, 430]] as const) {
       if (!pressed || !bag[type]) continue;
       bag[type]--;
+      const throwAngle = type === 'frag' && input.grenadeAngle !== undefined ? input.grenadeAngle : p.aim;
+      if (type === 'frag' && input.grenadeAngle !== undefined) p.angle = p.aim = throwAngle;
       let speed: number = throwSpeed;
-      if (type === 'frag' && !input.padAim) {
-        // A mouse throw bursts at the cursor, up to the full throwing range. Matches the drag in updateDevices.
-        const range = throwSpeed * (1 - FRAG_DRAG ** duration) / -Math.log(FRAG_DRAG);
-        speed *= core.clamp(core.dist(p.x, p.y, input.aimX, input.aimY) / range, 0.15, 1);
+      if (type === 'frag') {
+        if (input.grenadeRange !== undefined) {
+          speed *= core.clamp(input.grenadeRange, 0.3, 1);
+        } else if (!input.padAim) {
+          // A mouse throw bursts at the cursor, up to the full throwing range. Matches the drag in updateDevices.
+          const range = throwSpeed * (1 - FRAG_DRAG ** duration) / -Math.log(FRAG_DRAG);
+          speed *= core.clamp(core.dist(p.x, p.y, input.aimX, input.aimY) / range, 0.15, 1);
+        } else {
+          speed *= 0.78;
+        }
       }
-      this.run.devices.push({ type, x: p.x, y: p.y, vx: Math.cos(p.aim) * speed, vy: Math.sin(p.aim) * speed,
+      const clear = siteMap.trace(p.x, p.y, p.x + Math.cos(throwAngle) * 16, p.y + Math.sin(throwAngle) * 16);
+      const sx = p.x + Math.cos(throwAngle) * Math.max(0, 11 * clear - 2);
+      const sy = p.y + Math.sin(throwAngle) * Math.max(0, 11 * clear - 2);
+      this.run.devices.push({ type, x: sx, y: sy, vx: Math.cos(throwAngle) * speed, vy: Math.sin(throwAngle) * speed,
         life: duration, duration, bounce: 0, contacts: new Map(), age: 0, r: 5 });
       audio.play('throw');
     }
@@ -434,10 +445,12 @@ export class CombatSystem {
       }
       d.age += dt;
       const x = d.x, y = d.y;
-      siteMap.move(d, d.vx * dt, d.vy * dt);
+      // Separate axis steps give reliable wall reflection normals instead of diagonal sliding jitter.
       let bounce = false;
-      if (d.x === x && d.vx) { d.vx *= -1; bounce = true; }
-      if (d.y === y && d.vy) { d.vy *= -1; bounce = true; }
+      const damp = d.type === 'frag' ? -0.42 : -1;
+      const friction = d.type === 'frag' ? 0.72 : 1;
+      if (d.vx && siteMap.move(d, d.vx * dt, 0)) { d.vx *= damp; d.vy *= friction; bounce = true; }
+      if (d.vy && siteMap.move(d, 0, d.vy * dt)) { d.vy *= damp; d.vx *= friction; bounce = true; }
       if (d.type === 'frag') {
         d.vx *= FRAG_DRAG ** dt;
         d.vy *= FRAG_DRAG ** dt;
