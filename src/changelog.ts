@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.6.3',
+    date: '2026-12-06',
+    title: {
+      en: 'Fixed Strategic Airdrop Containment Cell Clipping',
+      zh: '修复战略空投协议敌军卡入收容间缺陷',
+    },
+    items: {
+      en: [
+        'Expanded strategic airdrop landing exclusions to cover blast door thresholds and a 1-tile perimeter while requiring connected line-of-sight landing spots',
+        'Added automatic cell evacuation and closed-door ejection so GOC units cannot remain trapped inside resealed containment chambers',
+      ],
+      zh: [
+        '扩大战略空投落点禁区范围 避开收容间门洞及周边缓冲带并强制要求空投点与信标联通',
+        '重新收容与修复关门时自动疏散室内残留敌我单位 并实时排查驱离被卡进已关闭收容间的敌军 NPC',
+      ],
+    },
+  },
+  {
     version: '0.6.2',
     date: '2026-12-06',
     title: {

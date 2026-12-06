@@ -468,6 +468,7 @@ export class Operation {
           this.anomalies = this.anomalies.filter(a => a.cell.index !== c.index);
           this.enemies = this.enemies.filter(e => e.type !== 'zombie' || e.from !== c.index);
           siteMap.setDoor(c.index, true);
+          this.evacuateCell(c);
           this.notify('alert_recontain', { s: c.scp });
         }
         c.hp = Math.min(100, c.hp + 50);
@@ -511,6 +512,7 @@ export class Operation {
     this.combat.updateDevices(dt);
     this.combat.updateDrops(dt);
     this.enemies = this.enemies.filter(e => !e.dead);
+    this.ejectTrappedUnits();
     this.checkWaveClear(dt);
   }
 
@@ -719,10 +721,10 @@ export class Operation {
     ];
     const candidates: Point[] = [
       ...siteMap.patrol,
-      ...this.cells.filter(c => c.hp > 0).map(c => ({ x: c.x, y: c.padY - 40 })),
-    ].filter(pt => this.dropClear(pt) && core.dist(pt.x, pt.y, p.x, p.y) >= 240);
+      ...this.cells.filter(c => c.hp > 0).map(c => ({ x: c.x, y: c.padY - 3 * siteMap.tile })),
+    ].filter(pt => this.dropClear(pt, 1) && core.dist(pt.x, pt.y, p.x, p.y) >= 240);
 
-    const pool = candidates.length ? candidates : siteMap.patrol.filter(pt => !this.insideCell(pt.x, pt.y));
+    const pool = candidates.length ? candidates : siteMap.patrol.filter(pt => this.dropClear(pt, 0.5));
     const scored = pool.map(pt => {
       let defense = 0;
       for (const u of defenders) {
@@ -748,16 +750,55 @@ export class Operation {
     return chosen.length ? chosen : [pool[0] || siteMap.patrol[0]];
   }
 
-  private insideCell(x: number, y: number): boolean {
+  private inCellBounds(x: number, y: number, padTiles = 0): ContainmentCell | undefined {
     const tx = x / siteMap.tile, ty = y / siteMap.tile;
-    return siteMap.cells.some(c => {
+    return this.cells.find(c => {
       const [rx, ry, rw, rh] = c.rect;
-      return tx >= rx && ty >= ry && tx < rx + rw && ty < ry + rh;
+      // Cover the cell interior plus the blast door row (ry - 1) and corridor margin.
+      return tx >= rx - padTiles && ty >= ry - 1 - padTiles && tx < rx + rw + padTiles && ty < ry + rh + padTiles;
     });
   }
 
-  private dropClear(pt: Point): boolean {
-    return siteMap.open(pt.x, pt.y, 16) && !this.insideCell(pt.x, pt.y);
+  private evacuateCell(c: ContainmentCell) {
+    const exitSpot = (r: number) => {
+      const candidate = siteMap.randomFloorNear(c.x, c.padY - 44, 0, 88, true) || { x: c.x, y: c.padY - 32 };
+      const clean = this.inCellBounds(candidate.x, candidate.y, 0.25) ? { x: c.x, y: c.padY - 36 } : candidate;
+      return siteMap.collide(clean.x, clean.y, r);
+    };
+    for (const e of this.enemies) {
+      if (e.dead || e.type === 'drone' || e.type === 'zombie') continue;
+      if (this.inCellBounds(e.x, e.y, 0.2)?.index === c.index) {
+        const pt = exitSpot(e.r);
+        e.x = pt.x; e.y = pt.y;
+      }
+    }
+    for (const a of this.allies) {
+      if (!a.dead && this.inCellBounds(a.x, a.y, 0.2)?.index === c.index) {
+        const pt = exitSpot(a.r);
+        a.x = pt.x; a.y = pt.y;
+      }
+    }
+    if (this.player.hp > 0 && this.inCellBounds(this.player.x, this.player.y, 0.15)?.index === c.index) {
+      const pt = exitSpot(this.player.r);
+      this.player.x = pt.x; this.player.y = pt.y;
+    }
+  }
+
+  private ejectTrappedUnits() {
+    for (const c of this.cells) {
+      if (siteMap.doorOpen[c.index]) continue;
+      for (const e of this.enemies) {
+        if (e.dead || e.type === 'drone' || e.type === 'zombie') continue;
+        if (this.inCellBounds(e.x, e.y, 0.15)?.index === c.index) {
+          const pt = siteMap.collide(c.x, c.padY - 36, e.r);
+          e.x = pt.x; e.y = pt.y;
+        }
+      }
+    }
+  }
+
+  private dropClear(pt: Point, padTiles = 0.5): boolean {
+    return siteMap.open(pt.x, pt.y, 18) && !this.inCellBounds(pt.x, pt.y, padTiles);
   }
 
   private dropCrowded(x: number, y: number): boolean {
@@ -768,17 +809,18 @@ export class Operation {
     return false;
   }
 
-  /* A pod has to land in the open, outside every containment cell, and on a tile that can path back to the beacon. */
+  /* A pod has to land in the open, clear of every containment cell/doorway, and walkably connected to the beacon. */
   private airdropSpot(zone: Point): Point {
-    const body = { x: zone.x, y: zone.y, r: 13 };
-    for (let i = 0; i < 14; i++) {
-      const pt = siteMap.randomFloorNear(zone.x, zone.y, 28, 150, false);
-      if (!pt || !this.dropClear(pt) || this.dropCrowded(pt.x, pt.y)) continue;
+    const body = { x: zone.x, y: zone.y, r: 15 };
+    for (let i = 0; i < 18; i++) {
+      const needLos = i < 12;
+      const pt = siteMap.randomFloorNear(zone.x, zone.y, 28, 130, needLos);
+      if (!pt || !this.dropClear(pt, 0.5) || this.dropCrowded(pt.x, pt.y)) continue;
       body.x = pt.x;
       body.y = pt.y;
-      if (siteMap.canWalk(body, zone.x, zone.y) || siteMap.routeCost(body, zone.x, zone.y) < 420) return pt;
+      if (siteMap.canWalk(body, zone.x, zone.y)) return pt;
     }
-    return this.dropClear(zone) ? zone : siteMap.patrol.find(pt => this.dropClear(pt)) || siteMap.entries.N[1];
+    return this.dropClear(zone, 0.5) ? zone : siteMap.patrol.find(pt => this.dropClear(pt, 0.5)) || siteMap.entries.N[1];
   }
 
   triggerStrategicAirdrop() {
@@ -994,6 +1036,7 @@ export class Operation {
     this.anomalies = this.anomalies.filter(item => item !== a);
     this.enemies = this.enemies.filter(e => e.type !== 'zombie' || e.from !== c.index);
     siteMap.setDoor(c.index, true);
+    this.evacuateCell(c);
     c.hp = Math.max(c.hp, 40);
     const dy = c.doorRow * siteMap.tile + 16;
     this.fx(a.x, a.y, { type: 'ring', color: '#7ee0a0', radius: 130, duration: 0.75, bright: true });

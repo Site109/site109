@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.6.3] - 2026-12-06
+
+### Fixed
+- **Strategic Airdrop Containment Cell Trap (`src/game.ts`)**:
+  - Updated `findWeakestDefenseZones`, `inCellBounds`, `dropClear`, and `airdropSpot` so strategic airdrop beacons and pods land in open connected corridor space (using `r = 15`, `open(pt, 18)`, `canWalk` connectivity, and LOS preference) and stay strictly clear of containment cell interiors, blast door thresholds, and surrounding buffer tiles.
+  - Added `evacuateCell` on field recontainment / armory cell repair and `ejectTrappedUnits` during combat so any unit caught inside a resealed cell or doorway is cleanly pushed out into the corridor instead of soft-locking wave clear.
+
 ## [0.6.2] - 2026-12-06
 
 ### Added & Fixed
