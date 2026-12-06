@@ -2,6 +2,15 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.6.8] - 2026-12-06
+
+### Added
+- **Auto-Fire Toggle (`autoFire`, default `false`)**:
+  - Added `Auto-fire` checkbox in Settings (`src/core.ts`, `src/account-contract.ts`, `src/ui.ts`, `index.html`, `src/i18n.ts`), synced across local & cloud saves.
+  - Added `CombatSystem.autoTarget` (`src/combat.ts`) and player integration (`src/game.ts`) so enabled players automatically engage vulnerable targets in line-of-sight weapon range (omni-directional on idle touch/gamepad aim; forward cone when manually aiming or on mouse) without interrupting manual reloads or world interactions.
+- **Hide Non-Essential HUD Toggle (`cleanHud`, default `false`)**:
+  - Added `Hide non-essential HUD` checkbox in Settings toggling `body.clean-hud` (`css/main.css`), hiding radar, score/req, combo bar, feed notifications, radio bar, hints, item chips, slot indicators, rotate pill, and redundant labels while keeping vitals, ammo, wave/hostile counters, containment alarms, boss bar, and pause controls visible.
+
 ## [0.6.7] - 2026-12-06
 
 ### Improved

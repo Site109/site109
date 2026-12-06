@@ -47,6 +47,8 @@ export interface CloudSettings {
   difficulty: number;
   hints: boolean;
   rumble: boolean;
+  autoFire: boolean;
+  cleanHud: boolean;
 }
 
 export interface SavedArm {
@@ -327,7 +329,7 @@ export function sanitizeSettings(raw: unknown): Partial<CloudSettings> | null {
   }
   const difficulty = asInt(input.difficulty, 0, 2);
   if (difficulty !== null) clean.difficulty = difficulty;
-  for (const key of ['dmgNums', 'hints', 'rumble'] as const) {
+  for (const key of ['dmgNums', 'hints', 'rumble', 'autoFire', 'cleanHud'] as const) {
     if (typeof input[key] === 'boolean') clean[key] = input[key];
   }
   if (input.lang === 'en' || input.lang === 'zh') clean.lang = input.lang;

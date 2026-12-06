@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.6.8',
+    date: '2026-12-06',
+    title: {
+      en: 'Auto-Fire and Minimal HUD Options',
+      zh: '新增自动射击与精简 HUD 隐藏开关',
+    },
+    items: {
+      en: [
+        'Added an optional Auto-fire setting off by default that tracks visible vulnerable targets within weapon range and supports manual directional aim override',
+        'Added an optional Hide non-essential HUD setting off by default that conceals radar score combo log notifications radio hints item chips and redundant headers while preserving vital combat readouts',
+      ],
+      zh: [
+        '新增自动射击选项 默认关闭 开启后在有效射程与无遮挡视野内自动锁定可伤目标开火并自动装填 支持手动拖动瞄准优先接管且不打断交互与战术换弹',
+        '新增隐藏非必要 HUD 选项 默认关闭 开启后仅保留生命 护甲 余弹 收容预警 波次敌军与暂停核心战况 隐藏雷达 分数 通知 电台等非核心界面',
+      ],
+    },
+  },
+  {
     version: '0.6.7',
     date: '2026-12-06',
     title: {

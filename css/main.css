@@ -988,6 +988,21 @@ h1 strong { text-shadow: 0 0 2.4rem #ff6a3d40; }
   box-shadow: 0 1px 6px #00000080;
 }
 
+.clean-hud #hud .radar,
+.clean-hud #hud .hud-right .requisition,
+.clean-hud #hud #hud-combo-wrap,
+.clean-hud #hud #notifications,
+.clean-hud #hud #radio,
+.clean-hud #hud #hints,
+.clean-hud #hud .slots,
+.clean-hud #hud #items,
+.clean-hud #hud .rotate-pill,
+.clean-hud #hud .containment > .hud-label,
+.clean-hud #hud .vitals-head .callsign,
+.clean-hud #hud #hud-dash { display: none !important; }
+.clean-hud #hud .vitals-head:has(#buff-cola[hidden]) { display: none; }
+.clean-hud #hud .hud-right { background: transparent; padding: 0; box-shadow: none; }
+
 /* Unified touch device & responsive layout */
 .touch::after { display: none; }
 .touch .hints,

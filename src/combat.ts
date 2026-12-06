@@ -204,6 +204,32 @@ export class CombatSystem {
     return angle + turn * pull;
   }
 
+  /* Select a visible vulnerable target for optional auto-fire */
+  autoTarget(aimAngle: number, weapon: Weapon, directionalOnly: boolean): number | null {
+    const p = this.run.player;
+    const maxRange = weapon.type === 'tesla' ? weapon.range * 0.94
+      : weapon.id === 'b12' ? 400
+      : weapon.type === 'rail' ? 760
+      : 620;
+    let bestAngle: number | null = null;
+    let bestScore = Infinity;
+    for (const e of this.targets()) {
+      if (!('kind' in e) && e.warded) continue;
+      const d = core.dist(p.x, p.y, e.x, e.y);
+      if (d < 1 || d > maxRange) continue;
+      const ang = Math.atan2(e.y - p.y, e.x - p.x);
+      const diff = Math.abs(core.angDiff(aimAngle, ang));
+      if (directionalOnly && diff > 0.38) continue;
+      if (siteMap.trace(p.x, p.y, e.x, e.y) < 1) continue;
+      const score = directionalOnly ? diff * 420 + d * 0.4 : d + diff * 40;
+      if (score < bestScore) {
+        bestScore = score;
+        bestAngle = ang;
+      }
+    }
+    return bestAngle;
+  }
+
   fire(w: Weapon, slot: Arm): void {
     const p = this.run.player;
     const reach = siteMap.trace(p.x, p.y, p.x + Math.cos(p.angle) * w.len, p.y + Math.sin(p.angle) * w.len);

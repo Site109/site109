@@ -196,6 +196,8 @@ const en = {
     set_dmg: 'Damage numbers',
     set_hints: 'Tutorial hints',
     set_rumble: 'Controller vibration',
+    set_auto_fire: 'Auto-fire',
+    set_clean_hud: 'Hide non-essential HUD',
     set_lang: 'Language',
 
     man_title: 'Field manual',
@@ -576,6 +578,8 @@ const zh: Record<keyof typeof en, string> = {
     set_dmg: '伤害数字',
     set_hints: '新手提示',
     set_rumble: '手柄振动',
+    set_auto_fire: '自动射击',
+    set_clean_hud: '隐藏非必要 HUD',
     set_lang: '语言',
 
     man_title: '战地手册',

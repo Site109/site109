@@ -854,14 +854,29 @@ export class Operation {
 
   updatePlayer(dt: number, input: InputSnapshot) {
     const p = this.player;
-    this.stepPlayerTimers(p, dt, input);
+    const autoFire = this.stepPlayerTimers(p, dt, input);
     this.stepPlayerMovement(p, dt, input);
-    this.stepPlayerCombat(p, input);
+    this.stepPlayerCombat(p, input, autoFire);
   }
 
-  private stepPlayerTimers(p: Player, dt: number, input: InputSnapshot) {
+  private stepPlayerTimers(p: Player, dt: number, input: InputSnapshot): boolean {
     p.aim = Math.atan2(input.aimY - p.y, input.aimX - p.x);
     if (input.padAim) p.aim = this.combat.assist(p.aim);
+    let autoFire = false;
+    const activeWpn = data.WEAPONS[p.weapon], activeArm = p.arms[p.weapon];
+    if (
+      core.settings.autoFire && p.hp > 0 && !p.dashTime &&
+      !activeArm.reload && !input.fire && !input.interact && !input.grenadePreview &&
+      (activeArm.mag >= 1 || (!activeWpn.regen && activeArm.reserve > 0))
+    ) {
+      const directionalOnly = !input.padAim || !!input.aiming;
+      const lockAngle = this.combat.autoTarget(p.aim, activeWpn, directionalOnly);
+      if (lockAngle !== null) {
+        p.aim = lockAngle;
+        this.aimHold = 0.25;
+        autoFire = true;
+      }
+    }
     // The body faces the aim while aiming, shooting, or throwing, otherwise it smoothly turns toward the walk direction
     if (input.aiming || input.fire || input.firePressed || this.fireBuffer || input.grenade || input.ball || input.sentry) this.aimHold = 0.35;
     else this.aimHold = Math.max(0, this.aimHold - dt);
@@ -895,6 +910,7 @@ export class Operation {
     }
     this.dashBuffer = input.dash ? 0.15 : Math.max(0, this.dashBuffer - dt);
     this.fireBuffer = input.firePressed ? 0.14 : Math.max(0, this.fireBuffer - dt);
+    return autoFire;
   }
 
   private stepPlayerMovement(p: Player, dt: number, input: InputSnapshot) {
@@ -955,18 +971,19 @@ export class Operation {
     }
   }
 
-  private stepPlayerCombat(p: Player, input: InputSnapshot) {
+  private stepPlayerCombat(p: Player, input: InputSnapshot, autoFire = false) {
     const w = data.WEAPONS[p.weapon], arm = p.arms[p.weapon];
+    const manualFire = !!(input.fire || this.fireBuffer);
     if (input.reload) this.reload(w, arm);
-    // Allow instant fire-cancel during tactical reload when rounds remain in the magazine.
-    if ((input.fire || this.fireBuffer) && arm.reload && arm.mag >= 1) arm.reload = 0;
-    if ((input.fire || this.fireBuffer) && !arm.cd && !arm.reload && !p.dashTime) {
+    // Allow instant fire-cancel during tactical reload only on manual fire input when rounds remain.
+    if (manualFire && arm.reload && arm.mag >= 1) arm.reload = 0;
+    if ((manualFire || autoFire) && !arm.cd && !arm.reload && !p.dashTime) {
       this.fireBuffer = 0;
       if (arm.mag >= 1) {
         this.combat.fire(w, arm);
         if (arm.mag < 1) this.reload(w, arm);
       } else if (!w.regen && arm.reserve) this.reload(w, arm);
-      else if (this.time >= this.dryFireAt) {
+      else if (manualFire && this.time >= this.dryFireAt) {
         this.dryFireAt = this.time + 0.25;
         p.dryFire = 1;
         audio.play('empty');

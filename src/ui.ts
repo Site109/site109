@@ -75,9 +75,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function syncSettingInputs() {
     document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(input => {
       const key = input.dataset.setting;
-      if (key === 'dmgNums' || key === 'hints' || key === 'rumble') input.checked = core.settings[key];
-      else if (key === 'master' || key === 'music' || key === 'sfx' || key === 'shake') input.value = String(core.settings[key]);
+      if (key === 'dmgNums' || key === 'hints' || key === 'rumble' || key === 'autoFire' || key === 'cleanHud') {
+        input.checked = core.settings[key];
+      } else if (key === 'master' || key === 'music' || key === 'sfx' || key === 'shake') {
+        input.value = String(core.settings[key]);
+      }
     });
+    document.body.classList.toggle('clean-hud', core.settings.cleanHud);
     audio.setVolumes();
   }
 
@@ -709,12 +713,14 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     syncSettingsToCloud();
     refresh();
   }, { signal }));
+  document.body.classList.toggle('clean-hud', core.settings.cleanHud);
   document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(input => {
     const key = input.dataset.setting;
-    if (key === 'dmgNums' || key === 'hints' || key === 'rumble') {
+    if (key === 'dmgNums' || key === 'hints' || key === 'rumble' || key === 'autoFire' || key === 'cleanHud') {
       input.checked = core.settings[key];
       input.addEventListener('input', () => {
         core.settings[key] = input.checked;
+        if (key === 'cleanHud') document.body.classList.toggle('clean-hud', input.checked);
         core.saveSettings();
         syncSettingsToCloud();
       }, { signal });

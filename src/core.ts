@@ -158,9 +158,14 @@ export interface Settings {
   difficulty: number;
   hints: boolean;
   rumble: boolean;
+  autoFire: boolean;
+  cleanHud: boolean;
 }
 
-const defaults: Settings = { master: 0.8, music: 0.55, sfx: 0.85, shake: 1, dmgNums: true, lang: 'en', difficulty: 1, hints: true, rumble: true };
+const defaults: Settings = {
+  master: 0.8, music: 0.55, sfx: 0.85, shake: 1, dmgNums: true, lang: 'en', difficulty: 1,
+  hints: true, rumble: true, autoFire: false, cleanHud: false,
+};
 
 function sanitizeSettingsObject(raw: unknown, fallback: Settings): Settings {
   const result: Settings = { ...fallback };
@@ -170,7 +175,7 @@ function sanitizeSettingsObject(raw: unknown, fallback: Settings): Settings {
     const value = saved[key];
     if (typeof value === 'number' && Number.isFinite(value)) result[key] = value;
   }
-  for (const key of ['dmgNums', 'hints', 'rumble'] as const) {
+  for (const key of ['dmgNums', 'hints', 'rumble', 'autoFire', 'cleanHud'] as const) {
     const value = saved[key];
     if (typeof value === 'boolean') result[key] = value;
   }
