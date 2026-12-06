@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.3] - 2026-12-06
+
+### Improved
+- **Main Menu Layout & Hierarchy (`index.html`, `css/main.css`)**:
+  - Grouped formation selector, difficulty selector, and launch actions into a unified flat `.deploy-console` panel with side-by-side desktop/landscape configuration grids and aligned 2-column action buttons (`:has(#resume-run:not([hidden]))` seamlessly adapts between 3-button and 4-button states).
+  - Repositioned `.launch-guide` into a dedicated secondary column on wide screens, removed heavy left accent borders in favor of soft flat surface cards, and aligned mobile portrait footer navigation (`flex: 1 1 5.2rem`) and top `.record` strip.
+
 ## [0.7.2] - 2026-12-06
 
 ### Changed

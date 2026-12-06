@@ -51,35 +51,44 @@
     </header>
 
     <div class="hero">
-      <div class="incident"><span class="signal"></span><span data-i18n="incident"></span></div>
-      <h1 id="main-title"><span data-i18n="title_site"></span><strong data-i18n="title_main"></strong></h1>
-      <p data-i18n="tagline"></p>
-
-      <fieldset class="difficulty op-mode">
-        <legend data-i18n="mode_label"></legend>
-        <div class="threat-select">
-          <input id="mode-solo" type="radio" name="combat-mode" value="solo" checked><label for="mode-solo" data-i18n="mode_solo"></label>
-          <input id="mode-collective" type="radio" name="combat-mode" value="collective"><label for="mode-collective" data-i18n="mode_collective"></label>
+      <div class="hero-main">
+        <div class="hero-head">
+          <div class="incident"><span class="signal"></span><span data-i18n="incident"></span></div>
+          <h1 id="main-title"><span data-i18n="title_site"></span><strong data-i18n="title_main"></strong></h1>
+          <p class="hero-tagline" data-i18n="tagline"></p>
         </div>
-        <p id="mode-description"></p>
-      </fieldset>
 
-      <fieldset class="difficulty">
-        <legend data-i18n="diff_label"></legend>
-        <div class="threat-select">
-          <input id="safe" type="radio" name="difficulty" value="0"><label for="safe" data-i18n="diff_safe"></label>
-          <input id="euclid" type="radio" name="difficulty" value="1"><label for="euclid" data-i18n="diff_euclid"></label>
-          <input id="keter" type="radio" name="difficulty" value="2"><label for="keter" data-i18n="diff_keter"></label>
+        <div class="deploy-console">
+          <div class="console-config">
+            <fieldset class="difficulty op-mode">
+              <legend data-i18n="mode_label"></legend>
+              <div class="threat-select">
+                <input id="mode-solo" type="radio" name="combat-mode" value="solo" checked><label for="mode-solo" data-i18n="mode_solo"></label>
+                <input id="mode-collective" type="radio" name="combat-mode" value="collective"><label for="mode-collective" data-i18n="mode_collective"></label>
+              </div>
+              <p id="mode-description"></p>
+            </fieldset>
+
+            <fieldset class="difficulty">
+              <legend data-i18n="diff_label"></legend>
+              <div class="threat-select">
+                <input id="safe" type="radio" name="difficulty" value="0"><label for="safe" data-i18n="diff_safe"></label>
+                <input id="euclid" type="radio" name="difficulty" value="1"><label for="euclid" data-i18n="diff_euclid"></label>
+                <input id="keter" type="radio" name="difficulty" value="2"><label for="keter" data-i18n="diff_keter"></label>
+              </div>
+              <p id="difficulty-description"></p>
+            </fieldset>
+          </div>
+
+          <div class="launch-actions">
+            <button type="button" class="primary" id="begin" data-i18n="menu_start"></button>
+            <button type="button" class="secondary" id="resume-run" hidden></button>
+            <button type="button" class="secondary" id="endless" data-i18n="menu_endless"></button>
+            <button type="button" class="secondary coop-entry" id="coop-open"><span data-i18n="menu_coop"></span><em class="beta-badge">BETA</em></button>
+          </div>
         </div>
-        <p id="difficulty-description"></p>
-      </fieldset>
-
-      <div class="launch-actions">
-        <button type="button" class="primary" id="begin" data-i18n="menu_start"></button>
-        <button type="button" class="secondary" id="endless" data-i18n="menu_endless"></button>
-        <button type="button" class="secondary coop-entry" id="coop-open"><span data-i18n="menu_coop"></span><em class="beta-badge">BETA</em></button>
-        <button type="button" class="secondary" id="resume-run" hidden></button>
       </div>
+
       <div class="launch-guide">
         <div id="update-guide" class="guide-card" hidden>
           <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">

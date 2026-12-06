@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.3',
+    date: '2026-12-06',
+    title: {
+      en: 'Main Menu Console Layout Refresh',
+      zh: '优化游戏主界面布局与分层排版',
+    },
+    items: {
+      en: [
+        'Consolidated formation and difficulty selectors with unified symmetric action buttons into a flat deploy console panel with adaptive two-column desktop and landscape grids',
+        'Softened guide card styling by removing heavy accent border strips and balanced the mobile footer record bar and navigation row wrapping',
+      ],
+      zh: [
+        '将作战编制 威胁等级与出击按钮收拢进统一的扁平出击控制台 桌面与横屏改为双栏对齐 小屏下主按钮与次级模式按钮严整成块不再折行错位',
+        '去除引导卡刺眼的高亮左竖条 改用低噪平面层级并整理移动端底部最高纪录与功能栏排版',
+      ],
+    },
+  },
+  {
     version: '0.7.2',
     date: '2026-12-06',
     title: {
