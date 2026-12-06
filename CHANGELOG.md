@@ -2,6 +2,17 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.6.5] - 2026-12-06
+
+### Improved
+- **Mobile Touch Ergonomics & HUD (`css/main.css`, `src/input.ts`)**:
+  - Restructured portrait and landscape touch HUD layouts: moved landscape vitals and weapon cards into compact centered capsules clear of both thumb zones, preserved compact site radar in mobile landscape, separated consumable items from primary combat actions (`dash`, `reload`, `frag`, `swap`, `use`), and kept `.hud-top` cleanly organized across narrow portrait viewports.
+  - Added smooth dynamic origin following on the movement stick, firing ring visual feedback on the aim stick, direct touch support on `#interaction` prompt bars, early touch detection across menus, and automatic touch reset on `blur`/`visibilitychange`.
+  - Hid PC keycap badges on mobile touch squad-order buttons while enlarging their hit targets.
+- **Mobile Menus & Overlays (`css/main.css`)**:
+  - Added a landscape two-column menu briefing layout for phones (`max-height: 540px`) and full-width segmented/grid action controls on portrait screens.
+  - Upgraded modal sheets (Armory, Leaderboard, Settings, Manual, Account, Report) with sticky headers and action footers, 2x2 armory summary grids, single-column narrow shop cards, larger touch sliders and checkboxes, and clean full-width action buttons.
+
 ## [0.6.4] - 2026-12-06
 
 ### Performance

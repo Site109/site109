@@ -40,6 +40,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
   };
   const wheel = { total: 0, at: 0, stepAt: 0 };
   const buttonTouch = new WeakMap<Element, number>();
+  let interactionTouchId: number | null = null;
 
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'Digit0', 'Numpad0'].includes(e.code)) {
@@ -53,7 +54,8 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code) && session.state === 'play') e.preventDefault();
   }, { signal });
   window.addEventListener('keyup', (e) => { I.keys[e.code] = false; }, { signal });
-  window.addEventListener('blur', () => { I.keys = {}; I.mouse.down = false; I.mouse.rdown = false; }, { signal });
+  window.addEventListener('blur', () => { I.keys = {}; I.mouse.down = false; I.mouse.rdown = false; resetTouch(); }, { signal });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { I.keys = {}; I.mouse.down = false; I.mouse.rdown = false; resetTouch(); } }, { signal });
   window.addEventListener('mousemove', (e) => { I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.ready = true; I.usingPad = false; }, { signal });
   window.addEventListener('mousedown', (e) => {
     if (e.target instanceof Element && e.target.closest('.ui-layer button, .ui-layer input, .panel')) return;
@@ -90,20 +92,41 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
   document.addEventListener('touchstart', blockPinch, { passive: false, signal });
   document.addEventListener('touchmove', blockPinch, { passive: false, signal });
 
-  /* Touch: left half moves, right half aims and fires, buttons on the right */
+  /* Touch: left half moves (with dynamic follow), right half aims and fires, buttons on the right */
   function setupTouch() {
+    const markTouch = () => {
+      if (!I.touch) {
+        I.touch = true;
+        document.body.classList.add('touch');
+      }
+    };
+    document.addEventListener('touchstart', markTouch, { passive: true, once: true, signal });
     const layer = document.getElementById('touch');
     if (!layer) return;
     const stickL = layer.querySelector<HTMLElement>('.stick-l'), stickR = layer.querySelector<HTMLElement>('.stick-r');
     if (!stickL || !stickR) return;
     const leftKnob = stickL.querySelector<HTMLElement>('.knob'), rightKnob = stickR.querySelector<HTMLElement>('.knob');
     if (!leftKnob || !rightKnob) return;
+    const interactionEl = document.getElementById('interaction');
+
     function place(el: HTMLElement, t: TouchStick) {
       el.style.left = t.ox + 'px'; el.style.top = t.oy + 'px'; el.classList.add('on');
     }
+
+    if (interactionEl) {
+      interactionEl.addEventListener('touchstart', (e) => {
+        markTouch();
+        if (e.changedTouches.length) {
+          interactionTouchId = e.changedTouches[0].identifier;
+          touch.buttons.use = 2;
+          interactionEl.classList.add('down');
+        }
+        e.preventDefault();
+      }, { passive: false, signal });
+    }
+
     layer.addEventListener('touchstart', (e) => {
-      I.touch = true;
-      document.body.classList.add('touch');
+      markTouch();
       for (const tc of e.changedTouches) {
         const b = tc.target instanceof Element && tc.target.closest<HTMLElement>('[data-tb]');
         if (b && b.dataset.tb) {
@@ -112,13 +135,14 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
           buttonTouch.set(b, tc.identifier);
           continue;
         }
-        const right = tc.clientX > window.innerWidth * 0.5;
+        const right = tc.clientX > window.innerWidth * 0.48;
         const t = { id: tc.identifier, ox: tc.clientX, oy: tc.clientY, x: tc.clientX, y: tc.clientY };
         if (right && !touch.aim) { touch.aim = t; place(stickR, t); }
         else if (!right && !touch.move) { touch.move = t; place(stickL, t); }
       }
       e.preventDefault();
     }, { passive: false, signal });
+
     layer.addEventListener('touchmove', (e) => {
       for (const tc of e.changedTouches) {
         for (const k of ['move', 'aim'] as const) {
@@ -128,20 +152,38 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
             const control = k === 'move' ? leftKnob : rightKnob;
             let dx = t.x - t.ox, dy = t.y - t.oy;
             const m = Math.hypot(dx, dy), mx = 54;
-            if (m > mx) { dx *= mx / m; dy *= mx / m; }
+            // Smooth dynamic origin follow on the movement stick so sharp reversals respond immediately.
+            if (k === 'move' && m > 64) {
+              const pull = (m - 64) / m;
+              t.ox = Math.max(16, Math.min(window.innerWidth * 0.54, t.ox + dx * pull));
+              t.oy = Math.max(16, Math.min(window.innerHeight - 16, t.oy + dy * pull));
+              place(stickL, t);
+              dx = t.x - t.ox; dy = t.y - t.oy;
+            }
+            const clampedM = Math.hypot(dx, dy);
+            if (clampedM > mx) { dx *= mx / clampedM; dy *= mx / clampedM; }
             control.style.transform = `translate(${dx}px,${dy}px)`;
+            if (k === 'aim') stickR.classList.toggle('firing', m > 22);
           }
         }
       }
       e.preventDefault();
     }, { passive: false, signal });
+
+    const clearInteraction = (identifier: number) => {
+      if (interactionTouchId !== identifier) return;
+      interactionTouchId = null;
+      interactionEl?.classList.remove('down');
+      touch.buttons.use = 0;
+    };
     const end = (e: TouchEvent) => {
       for (const tc of e.changedTouches) {
+        clearInteraction(tc.identifier);
         for (const k of ['move', 'aim'] as const) {
           if (touch[k]?.id === tc.identifier) {
             const el = k === 'move' ? stickL : stickR;
             const control = k === 'move' ? leftKnob : rightKnob;
-            el.classList.remove('on'); control.style.transform = '';
+            el.classList.remove('on', 'firing'); control.style.transform = '';
             touch[k] = null;
           }
         }
@@ -154,18 +196,26 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
         });
       }
     };
+    const endInteraction = (e: TouchEvent) => {
+      if (interactionTouchId === null) return;
+      for (const tc of e.changedTouches) clearInteraction(tc.identifier);
+    };
     layer.addEventListener('touchend', end, { signal });
     layer.addEventListener('touchcancel', end, { signal });
+    document.addEventListener('touchend', endInteraction, { signal });
+    document.addEventListener('touchcancel', endInteraction, { signal });
   }
 
   function resetTouch() {
     touch.move = touch.aim = null;
     touch.firing = false;
     touch.buttons = {};
+    interactionTouchId = null;
+    document.getElementById('interaction')?.classList.remove('down');
     const layer = document.getElementById('touch');
     if (!layer) return;
     layer.querySelectorAll('.stick').forEach(el => {
-      el.classList.remove('on');
+      el.classList.remove('on', 'firing');
       const control = el.querySelector<HTMLElement>('.knob');
       if (control) control.style.transform = '';
     });

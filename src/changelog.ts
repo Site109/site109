@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.6.5',
+    date: '2026-12-06',
+    title: {
+      en: 'Mobile UI Layout and Touch Control Ergonomics Upgrade',
+      zh: '移动端界面布局美化与触控操控体验升级',
+    },
+    items: {
+      en: [
+        'Redesigned portrait and landscape touch HUD separating consumables from combat buttons centering compact landscape vitals and freeing left and right thumb stick zones',
+        'Added dynamic follow origin on the movement stick firing ring feedback on the aim stick direct touch on prompt bars and automatic touch cleanup on focus loss',
+        'Refined mobile menus and sheets with landscape two-column briefing sticky headers and footers larger sliders and clean full-width action grids',
+      ],
+      zh: [
+        '重构横竖屏移动端战局 HUD 与触控按键布局 分离道具栏与战斗主区 居中收纳横屏状态胶囊 全面释放左右双摇杆操作区',
+        '新增移动摇杆动态跟随 瞄准开火视觉光环 交互条直接点按与切屏防卡键保护 并隐藏移动端多余键盘提示',
+        '优化手机端主菜单横屏双栏简报 弹窗吸顶吸底操作栏 加粗滑块与大尺寸分段选择 提升单双手排版美感与操作效率',
+      ],
+    },
+  },
+  {
     version: '0.6.4',
     date: '2026-12-06',
     title: {
