@@ -326,7 +326,9 @@ export class Operation {
     if (!room || !this.coop) { this.remotePlayers = []; return; }
     const selfId = this.coop.selfId;
     const prev = new Map(this.remotePlayers.map(r => [r.id, r]));
-    this.remotePlayers = room.members.filter(m => m.id !== selfId).map((m, idx) => {
+    const nextList = room.members.filter(m => m.id !== selfId);
+    const joinedNew = nextList.some(m => !prev.has(m.id));
+    this.remotePlayers = nextList.map((m, idx) => {
       const ex = prev.get(m.id);
       if (ex) { ex.name = m.name; ex.colorIdx = m.colorIdx; ex.down = m.down; return ex; }
       const offset = (idx + 1) * 34;
@@ -339,6 +341,7 @@ export class Operation {
         down: m.down, step: 0, flash: 0, hit: 0, kills: m.kills,
       };
     });
+    if (joinedNew && this.isCoopHost) this.broadcastWorld(true);
   }
 
   private handleCoopEvent(from: string, k: string, d: Record<string, unknown>) {
@@ -394,17 +397,51 @@ export class Operation {
       }
       return;
     }
+    if (k === 'frag' || k === 'ball') {
+      this.devices.push({
+        type: k === 'frag' ? 'frag' : 'scp018', x: Number(d.x) || 0, y: Number(d.y) || 0, vx: Number(d.vx) || 0, vy: Number(d.vy) || 0,
+        life: k === 'frag' ? 0.88 : 7.5, duration: k === 'frag' ? 0.88 : 7.5, bounce: 0, contacts: new Map(), age: 0, r: 5,
+      });
+      audio.play('throw', { x: Number(d.x) || 0, y: Number(d.y) || 0 });
+      return;
+    }
+    if (k === 'sentry') {
+      const sx = Number(d.x) || 0, sy = Number(d.y) || 0;
+      this.devices.push({ type: 'sentry', x: sx, y: sy, angle: Number(d.a) || 0, life: 24, duration: 24, cd: 0 });
+      audio.play('deploy', { x: sx, y: sy });
+      return;
+    }
+    if (k === 'boom') {
+      if (this.isCoopPeer) {
+        const bx = Number(d.x) || 0, by = Number(d.y) || 0, br = Number(d.r) || 120;
+        const dist = core.dist(bx, by, this.player.x, this.player.y);
+        this.shake = Math.max(this.shake, Math.min(1, 0.9 / (1 + dist / 380)));
+        this.fx(bx, by, { type: 'ring', radius: br * 1.1, color: '#ffb070', bright: true, duration: 0.45 });
+        effects.explosion(bx, by, br * 0.55);
+        audio.play(br > 80 ? 'explosion' : 'smallboom', { x: bx, y: by });
+      }
+      return;
+    }
+    if (k === 'note') {
+      if (this.isCoopPeer && typeof d.k === 'string') {
+        this.notify(d.k, (d.v as TranslationVars) || {}, (d.tone as string) || 'info');
+      }
+      return;
+    }
     if (this.isCoopHost) {
-      if (k === 'frag' || k === 'ball') {
-        this.devices.push({
-          type: k === 'frag' ? 'frag' : 'scp018', x: Number(d.x) || 0, y: Number(d.y) || 0, vx: Number(d.vx) || 0, vy: Number(d.vy) || 0,
-          life: k === 'frag' ? 0.88 : 7.5, duration: k === 'frag' ? 0.88 : 7.5, bounce: 0, contacts: new Map(), age: 0, r: 5,
-        });
-        audio.play('throw', { x: Number(d.x) || 0, y: Number(d.y) || 0 });
-      } else if (k === 'sentry') {
-        const sx = Number(d.x) || 0, sy = Number(d.y) || 0;
-        this.devices.push({ type: 'sentry', x: sx, y: sy, angle: Number(d.a) || 0, life: 24, duration: 24, cd: 0 });
-        audio.play('deploy', { x: sx, y: sy });
+      if (k === 'pickup') {
+        const px = Number(d.x) || 0, py = Number(d.y) || 0, kd = String(d.kd || '');
+        let bestIdx = -1, bestD2 = 96 ** 2;
+        for (let i = 0; i < this.drops.length; i++) {
+          const drop = this.drops[i];
+          if (kd && drop.kind !== kd) continue;
+          const d2 = core.dist2(px, py, drop.x, drop.y);
+          if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+        }
+        if (bestIdx !== -1) {
+          this.drops.splice(bestIdx, 1);
+          this.broadcastWorld(true);
+        }
       } else if (k === 'repair') {
         const ci = Number(d.cell);
         const cell = this.cells[ci];
@@ -417,6 +454,7 @@ export class Operation {
             this.notify('alert_recontain', { s: cell.scp });
           }
           cell.hp = Math.min(100, cell.hp + 50);
+          this.broadcastWorld(true);
         }
       }
     }
@@ -491,6 +529,7 @@ export class Operation {
     if (translations.STR.en[intercept]) this.radio('c_goc', intercept, {}, 4.8);
     audio.play('horn', { ui: true });
     audio.setMusic(this.def.boss ? 3 : 2);
+    if (this.isCoopHost) this.broadcastWorld(true);
   }
 
   radio(from: string, key: string, vars: TranslationVars = {}, delay = 0) {
@@ -592,6 +631,7 @@ export class Operation {
     audio.siren(false);
     audio.setMusic(1);
     audio.play('ding', { ui: true });
+    if (this.isCoopHost) this.broadcastWorld(true);
   }
 
   resupply(fraction: number) {
@@ -647,6 +687,7 @@ export class Operation {
         }
         c.hp = Math.min(100, c.hp + 50);
         if (this.isCoopPeer) this.coop?.sendEvent('repair', { cell: entry.cell });
+        else if (this.isCoopHost) this.broadcastWorld(true);
         break;
       }
     }
@@ -675,8 +716,13 @@ export class Operation {
     }
     this.broadcastPose(input);
     if (this.isCoopPeer) {
+      this.stepCoopPeerEntities(dt);
       if (!this.result) this.updateInteract(dt, input);
-      if (this.phase === 'combat') this.combat.updateProjectiles(dt);
+      if (this.phase === 'combat') {
+        this.combat.updateProjectiles(dt);
+        this.combat.updateDevices(dt);
+        this.combat.updateDrops(dt);
+      }
       return;
     }
     if (this.phase !== 'combat') {
@@ -701,6 +747,35 @@ export class Operation {
     }
     this.checkWaveClear(dt);
     if (this.isCoopHost) this.broadcastWorld();
+  }
+
+  private stepCoopPeerEntities(dt: number) {
+    const smooth = 1 - Math.exp(-16 * dt);
+    for (const e of this.enemies) {
+      e.hit = Math.max(0, e.hit - dt);
+      if (e.tx === undefined || e.ty === undefined) continue;
+      const d = Math.hypot(e.tx - e.x, e.ty - e.y);
+      if (d > 160) {
+        e.x = e.tx; e.y = e.ty;
+      } else {
+        e.x += (e.tx - e.x) * smooth;
+        e.y += (e.ty - e.y) * smooth;
+        if (d > 1.2) e.step += Math.min(0.6, d * 0.045);
+      }
+      if (e.ta !== undefined) e.angle += core.angDiff(e.angle, e.ta) * smooth;
+    }
+    for (const a of this.anomalies) {
+      if (a.tx === undefined || a.ty === undefined) continue;
+      const d = Math.hypot(a.tx - a.x, a.ty - a.y);
+      if (d > 160) {
+        a.x = a.tx; a.y = a.ty;
+      } else {
+        a.x += (a.tx - a.x) * smooth;
+        a.y += (a.ty - a.y) * smooth;
+        if (d > 1.2) a.step += Math.min(0.5, d * 0.04);
+      }
+      if (a.ta !== undefined) a.angle += core.angDiff(a.angle, a.ta) * smooth;
+    }
   }
 
   private stepRemotePlayers(dt: number) {
@@ -746,8 +821,8 @@ export class Operation {
     return id;
   }
 
-  private broadcastWorld() {
-    if (!this.coop?.connected || this.time - this.worldAt < 0.06) return;
+  private broadcastWorld(force = false) {
+    if (!this.coop?.connected || (!force && this.time - this.worldAt < 0.06)) return;
     this.worldAt = this.time;
     const snap: CoopWorldSnapshot = {
       w: this.wave,
@@ -758,7 +833,15 @@ export class Operation {
       sc: Math.floor(this.score),
       ph: this.phase,
       rs: this.result,
-      bn: this.banner && this.banner.until > this.time ? this.banner : null,
+      bn: this.banner && this.banner.until > this.time
+        ? {
+          title: this.banner.title,
+          subtitle: this.banner.subtitle,
+          vars: this.banner.vars,
+          rem: Math.max(0.1, Math.round((this.banner.until - this.time) * 10) / 10),
+          end: this.banner.end,
+        }
+        : null,
       cl: this.cells.map(c => ({
         hp: Math.round(c.hp),
         ch: c.charge ? { x: Math.round(c.charge.x), y: Math.round(c.charge.y), fu: Math.round(c.charge.fuse * 10) / 10, pr: Math.round(c.charge.progress * 100) / 100 } : null,
@@ -798,7 +881,9 @@ export class Operation {
     this.score = snap.sc;
     this.alarm = snap.al;
     this.peerHostiles = snap.hs;
-    this.banner = snap.bn ?? undefined;
+    this.banner = snap.bn
+      ? { title: snap.bn.title, subtitle: snap.bn.subtitle, vars: snap.bn.vars, until: this.time + snap.bn.rem, end: snap.bn.end }
+      : undefined;
     if (snap.rs && !this.result) {
       this.finish(snap.rs);
     } else if (snap.ph === 'armory' && this.phase === 'combat') {
@@ -815,13 +900,14 @@ export class Operation {
       audio.play('ding', { ui: true });
     } else if (snap.ph === 'combat' && (snap.w > this.wave || this.phase === 'armory')) {
       this.wave = snap.w;
+      this.def = data.buildWave(this.wave, this.endless, this.collective);
       this.phase = 'combat';
       this.down = false;
       this.player.hp = Math.max(this.player.hp, Math.round(this.healthLimit * 0.55));
       this.player.invulnerable = 1.2;
       this.projectiles.length = 0;
       audio.play('horn', { ui: true });
-      audio.setMusic(snap.w >= data.FINAL_WAVE ? 3 : 2);
+      audio.setMusic(this.def.boss ? 3 : 2);
     }
     this.wave = snap.w;
     for (const [i, sc] of snap.cl.entries()) {
@@ -843,25 +929,45 @@ export class Operation {
         boss: !!def?.boss, wards: 0, ward: 0, hit: 0, step: 0, swing: 0,
         lock: se.lk, lockAngle: se.la, planting: se.pl, armed: 0, stomp: 0,
       };
-      e.x += (se.x - e.x) * 0.45;
-      e.y += (se.y - e.y) * 0.45;
-      e.angle += core.angDiff(e.angle, se.an) * 0.5;
+      e.tx = se.x;
+      e.ty = se.y;
+      e.ta = se.an;
+      if (!prev) { e.x = se.x; e.y = se.y; e.angle = se.an; }
+      if (se.hp < e.hp) e.hit = 0.1;
       e.hp = se.hp; e.max = se.mx; e.lock = se.lk; e.lockAngle = se.la;
       e.warded = !!se.wd; e.elite = !!se.el; e.hunter = !!se.hn; e.planting = se.pl;
-      if (prev) e.step += 0.18;
       nextEnemyMap.set(se.id, e);
       nextEnemies.push(e);
     }
     this.peerEnemyById = nextEnemyMap;
     this.enemies = nextEnemies;
-    this.anomalies = snap.an.map(sa => ({
-      kind: sa.kd as Anomaly['kind'], cell: this.cells[sa.ci] || this.cells[0],
-      x: sa.x, y: sa.y, r: 15, angle: sa.an, health: sa.hp, maxHealth: sa.mx,
-      dormant: sa.dm, cd: 0, step: 0, hop: 0, recontain: sa.rc,
-    }));
-    this.devices = snap.dv.map(sd => sd.tp === 'sentry'
-      ? { type: 'sentry', x: sd.x, y: sd.y, angle: sd.an || 0, life: sd.lf, duration: sd.dr, cd: 0 }
-      : { type: sd.tp, x: sd.x, y: sd.y, vx: 0, vy: 0, life: sd.lf, duration: sd.dr, bounce: 0, contacts: new Map(), age: 0, r: 5 });
+    const prevAnoms = new Map(this.anomalies.map(a => [a.cell.index, a]));
+    this.anomalies = snap.an.map(sa => {
+      const prevA = prevAnoms.get(sa.ci);
+      const a: Anomaly = prevA || {
+        kind: sa.kd as Anomaly['kind'], cell: this.cells[sa.ci] || this.cells[0],
+        x: sa.x, y: sa.y, r: 15, angle: sa.an, health: sa.hp, maxHealth: sa.mx,
+        dormant: sa.dm, cd: 0, step: 0, hop: 0, recontain: sa.rc,
+      };
+      a.tx = sa.x; a.ty = sa.y; a.ta = sa.an;
+      if (!prevA) { a.x = sa.x; a.y = sa.y; a.angle = sa.an; }
+      a.health = sa.hp; a.maxHealth = sa.mx; a.dormant = sa.dm; a.recontain = sa.rc;
+      return a;
+    });
+    const prevThrown = this.devices.filter(d => d.type !== 'sentry');
+    this.devices = snap.dv.map(sd => {
+      if (sd.tp === 'sentry') {
+        return { type: 'sentry', x: sd.x, y: sd.y, angle: sd.an || 0, life: sd.lf, duration: sd.dr, cd: 0 };
+      }
+      const match = prevThrown.find(d => d.type === sd.tp && core.dist2(d.x, d.y, sd.x, sd.y) < 160 ** 2);
+      if (match) {
+        match.x += (sd.x - match.x) * 0.35;
+        match.y += (sd.y - match.y) * 0.35;
+        match.life = sd.lf;
+        return match;
+      }
+      return { type: sd.tp, x: sd.x, y: sd.y, vx: 0, vy: 0, life: sd.lf, duration: sd.dr, bounce: 0, contacts: new Map(), age: 0, r: 5 };
+    });
     this.drops = snap.dr.map(d => ({ x: d.x, y: d.y, kind: d.kd, life: d.lf }));
     for (const sp of snap.pl) {
       const r = this.remotePlayers.find(x => x.id === sp.id);
@@ -1394,6 +1500,10 @@ export class Operation {
           this.score = this.guard.addScore(Math.round(300 * this.diff.score));
           this.notify('alert_defused');
           audio.play('defuse', charge);
+          if (this.isCoopHost && this.remotePlayers.length) {
+            this.coop?.sendEvent('credit', { c: 45, kill: 0 });
+            this.coop?.sendEvent('note', { k: 'alert_defused' });
+          }
           continue;
         }
         charge.fuse -= dt;
@@ -1463,6 +1573,10 @@ export class Operation {
     if (byPlayer) {
       this.credits = this.guard.addCredits(110);
       this.score = this.guard.addScore(Math.round(450 * this.diff.score));
+      if (this.isCoopHost && this.remotePlayers.length) {
+        this.coop?.sendEvent('credit', { c: 65, kill: 0 });
+        this.coop?.sendEvent('note', { k: 'alert_recontain', v: { s: c.scp } });
+      }
     }
   }
 

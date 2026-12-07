@@ -428,6 +428,9 @@ export class CombatSystem {
     this.run.fx(x, y, { type: 'ring', radius: radius * 1.1, color: '#ffb070', bright: true, duration: 0.45 });
     effects.explosion(x, y, radius * 0.55);
     audio.play(radius > 80 ? 'explosion' : 'smallboom', { x, y });
+    if (!this.run.isCoopPeer && this.run.coop?.connected && this.run.remotePlayers.length) {
+      this.run.coop.sendEvent('boom', { x: Math.round(x), y: Math.round(y), r: Math.round(radius) });
+    }
   }
 
   useItems(input: InputSnapshot): void {
@@ -470,32 +473,35 @@ export class CombatSystem {
       const clear = siteMap.trace(p.x, p.y, p.x + Math.cos(throwAngle) * 16, p.y + Math.sin(throwAngle) * 16);
       const sx = p.x + Math.cos(throwAngle) * Math.max(0, 11 * clear - 2);
       const sy = p.y + Math.sin(throwAngle) * Math.max(0, 11 * clear - 2);
-      if (this.run.isCoopPeer) {
-        this.run.coop?.sendEvent(type === 'frag' ? 'frag' : 'ball', {
-          x: Math.round(sx), y: Math.round(sy), vx: Math.round(Math.cos(throwAngle) * speed), vy: Math.round(Math.sin(throwAngle) * speed),
+      const vx = Math.cos(throwAngle) * speed;
+      const vy = Math.sin(throwAngle) * speed;
+      this.run.devices.push({
+        type, x: sx, y: sy, vx, vy,
+        life: duration, duration, bounce: 0, contacts: new Map(), age: 0, r: 5,
+      });
+      if (this.run.coop?.connected && this.run.remotePlayers.length) {
+        this.run.coop.sendEvent(type === 'frag' ? 'frag' : 'ball', {
+          x: Math.round(sx), y: Math.round(sy), vx: Math.round(vx), vy: Math.round(vy),
         });
-      } else {
-        this.run.devices.push({ type, x: sx, y: sy, vx: Math.cos(throwAngle) * speed, vy: Math.sin(throwAngle) * speed,
-          life: duration, duration, bounce: 0, contacts: new Map(), age: 0, r: 5 });
       }
       audio.play('throw');
     }
     if (input.sentry && bag.sentry) {
       bag.sentry--;
-      if (this.run.isCoopPeer) {
-        this.run.coop?.sendEvent('sentry', { x: Math.round(p.x), y: Math.round(p.y), a: Math.round(p.aim * 1000) / 1000 });
-      } else {
-        this.run.devices.push({ type: 'sentry', x: p.x, y: p.y, angle: p.aim, life: 24, duration: 24, cd: 0 });
+      this.run.devices.push({ type: 'sentry', x: p.x, y: p.y, angle: p.aim, life: 24, duration: 24, cd: 0 });
+      if (this.run.coop?.connected && this.run.remotePlayers.length) {
+        this.run.coop.sendEvent('sentry', { x: Math.round(p.x), y: Math.round(p.y), a: Math.round(p.aim * 1000) / 1000 });
       }
       audio.play('deploy');
     }
   }
 
   updateDevices(dt: number): void {
+    const isPeer = this.run.isCoopPeer;
     for (const d of this.run.devices) {
       d.life -= dt;
       if (d.life <= 0) {
-        if (d.type === 'frag') this.explode(d.x, d.y, 151, 240, 'player');
+        if (!isPeer && d.type === 'frag') this.explode(d.x, d.y, 151, 240, 'player');
         continue;
       }
       if (d.type === 'sentry') {
@@ -504,7 +510,7 @@ export class CombatSystem {
         if (!e) continue;
         const aim = Math.atan2(e.y - d.y, e.x - d.x);
         d.angle = core.turnTo(d.angle, aim, dt * 8);
-        if (d.cd <= 0 && Math.abs(core.angDiff(d.angle, aim)) < 0.16) {
+        if (!isPeer && d.cd <= 0 && Math.abs(core.angDiff(d.angle, aim)) < 0.16) {
           const mx = d.x + Math.cos(d.angle) * 18, my = d.y + Math.sin(d.angle) * 18;
           this.bullet(mx, my, d.angle + core.rand(-0.04, 0.04), 1350, 23, 'sentry', { color: '#ffd27a' });
           effects.muzzle(mx, my, d.angle, '#ffd27a', 0.7);
@@ -536,6 +542,7 @@ export class CombatSystem {
         d.vy *= mult;
         audio.play('ball', { ...d, p: Math.min(1, d.bounce / 5) });
       }
+      if (isPeer) continue;
       for (const e of this.targets()) {
         if ((d.contacts.get(e) || 0) <= this.run.time && core.segCircle(x, y, d.x, d.y, e.x, e.y, e.r + d.r) >= 0) {
           this.strike(e, 106 + Math.min(140, d.bounce * 30), x, y, true, 300);
@@ -571,6 +578,9 @@ export class CombatSystem {
         p.hp = Math.min(this.run.healthLimit, p.hp + 12);
       }
       audio.play('pickup');
+      if (this.run.isCoopPeer) {
+        this.run.coop?.sendEvent('pickup', { x: Math.round(d.x), y: Math.round(d.y), kd: d.kind });
+      }
       return false;
     });
   }

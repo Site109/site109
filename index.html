@@ -531,7 +531,22 @@
             <button type="button" class="secondary" id="coop-copy" data-i18n="coop_copy"></button>
           </div>
         </div>
+        <div class="coop-room-cfg" id="coop-room-cfg">
+          <div id="coop-room-host-cfg" class="coop-room-host-cfg" hidden>
+            <div class="tab-strip coop-diff-tabs" id="coop-room-diff-tabs" role="group">
+              <button type="button" data-coop-room-diff="safe" aria-pressed="false" data-i18n="diff_safe"></button>
+              <button type="button" data-coop-room-diff="euclid" aria-pressed="true" data-i18n="diff_euclid"></button>
+              <button type="button" data-coop-room-diff="keter" aria-pressed="false" data-i18n="diff_keter"></button>
+            </div>
+            <div class="coop-room-toggles">
+              <label class="coop-check"><input id="coop-room-endless" type="checkbox"><span data-i18n="menu_endless"></span></label>
+              <label class="coop-check"><input id="coop-room-public" type="checkbox"><span data-i18n="coop_public"></span></label>
+            </div>
+          </div>
+          <p id="coop-room-cfg-text" class="coop-room-cfg-text"></p>
+        </div>
         <div id="coop-members" class="coop-members"></div>
+        <p id="coop-room-summary" class="coop-room-summary"></p>
         <footer class="sheet-footer coop-room-footer">
           <button type="button" class="flat" id="coop-leave" data-i18n="coop_leave"></button>
           <div class="coop-room-actions">

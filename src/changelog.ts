@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.5',
+    date: '2026-12-07',
+    title: {
+      en: 'Co-op Defense Sync Polish Reconnect and Room Controls',
+      zh: '集中优化联机共同防御 60fps 丝滑同步 断线重连与协同机制',
+    },
+    items: {
+      en: [
+        'Added automatic WebSocket reconnect with persistent DO client identity and color recovery off-screen downed teammate beacons and host-synced room difficulty/endless/public controls',
+        'Smoothed peer enemy and anomaly movement at 60fps fixed relative banner timers shared thrown devices explosions defuse/recontain credits and peer supply drop pickups',
+      ],
+      zh: [
+        '新增联机意外断线自动重连与 DO 身份色彩保留 屏幕边缘倒地战友方位追踪指示 与房内难度/无尽/公开实时切换及全员就绪提示',
+        '优化客机敌军与异常体 60fps 平滑插值消除卡顿 统一横幅倒计时避免时差错位 实现投掷爆炸 补给箱拾取 与拆弹重收容全队共享收益',
+      ],
+    },
+  },
+  {
     version: '0.7.4',
     date: '2026-12-07',
     title: {

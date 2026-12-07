@@ -711,6 +711,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     }
     // off-screen markers
     const marks = [];
+    for (const r of s.remotePlayers || []) {
+      if (r.down) marks.push({ x: r.x, y: r.y, color: Math.sin(time * 10) > 0 ? '#ff5a3c' : '#ffb547', label: r.name.slice(0, 4) });
+    }
     for (const c of s.cells) if (c.charge) marks.push({ x: c.charge.x, y: c.charge.y, color: '#ff5a3c', label: c.label + ' ' + c.charge.fuse.toFixed(0) });
     for (const e of s.enemies) {
       if (e.boss) marks.push({ x: e.x, y: e.y, color: '#ff9a4a', label: '!' });

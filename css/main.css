@@ -1280,6 +1280,30 @@ h1 strong { text-shadow: 0 0 2.4rem #ff6a3d40; }
 }
 #coop-room-code { display: block; font: 700 1.45rem/1.15 var(--mono); letter-spacing: .14em; color: var(--paper); }
 .coop-room-meta, .coop-room-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.coop-room-cfg {
+  background: #101419;
+  border-radius: 5px;
+  padding: .62rem .82rem;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+.coop-room-host-cfg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+.coop-room-toggles { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.coop-room-cfg-text, .coop-room-summary {
+  margin: 0;
+  font: 500 .78rem var(--mono);
+  color: var(--soft);
+}
+.coop-room-summary[data-ready=true] { color: var(--safe); }
+.coop-hud-pill[data-state=reconnecting] { color: var(--accent); background: #261e12d9; }
+.coop-armory-status[data-ready=true] { color: var(--safe); background: #7ee0a01a; }
 .coop-room-footer { justify-content: space-between; margin-top: .25rem; padding-top: .7rem; }
 .coop-armory-status {
   font: 600 .84rem var(--mono);

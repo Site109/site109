@@ -26,6 +26,7 @@ interface SpecialElements {
   'mode-solo': HTMLInputElement; 'mode-collective': HTMLInputElement;
   'coop-name': HTMLInputElement; 'coop-code': HTMLInputElement;
   'coop-public': HTMLInputElement; 'coop-endless': HTMLInputElement;
+  'coop-room-public': HTMLInputElement; 'coop-room-endless': HTMLInputElement;
 }
 
 
@@ -121,7 +122,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     }
     $('hud').hidden = !run || state === 'menu';
     $('pause-open').tabIndex = state === 'play' ? 0 : -1;
-    const inCoopRun = !!(run?.coop?.connected);
+    const inCoopRun = !!(run?.coop?.connected || run?.coop?.reconnecting);
     $('pause-coop-leave').hidden = !inCoopRun;
     $('abandon').hidden = inCoopRun;
     if (state === 'play') {
@@ -273,6 +274,27 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       $('coop-ready').hidden = isHost || room.phase !== 'lobby';
       $('coop-start').hidden = !isHost || room.phase !== 'lobby';
       text('coop-ready', t(self?.ready ? 'coop_unready_btn' : 'coop_ready_btn'));
+      const hostCfg = $('coop-room-host-cfg');
+      hostCfg.hidden = !isHost || room.phase !== 'lobby';
+      if (!hostCfg.hidden) {
+        document.querySelectorAll<HTMLButtonElement>('#coop-room-diff-tabs [data-coop-room-diff]').forEach(btn => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.coopRoomDiff === room.difficulty));
+        });
+        $('coop-room-endless').checked = room.endless;
+        $('coop-room-public').checked = room.isPublic;
+      }
+      const cfgParts = [
+        t(COOP_DIFF_KEY[room.difficulty]),
+        room.endless ? t('menu_endless') : t('menu_start'),
+        t(room.isPublic ? 'coop_public' : 'coop_private_tag'),
+        t(COOP_PHASE_KEY[room.phase], { w: room.wave }),
+      ];
+      text('coop-room-cfg-text', cfgParts.join(' · '));
+      const readyCount = room.members.filter(m => m.ready || m.id === room.hostId).length;
+      const allReady = readyCount >= room.members.length;
+      const summaryEl = $('coop-room-summary');
+      summaryEl.dataset.ready = String(allReady);
+      summaryEl.textContent = t(allReady ? 'coop_lobby_all_ready' : 'coop_lobby_wait', { ready: readyCount, total: room.members.length });
       $('coop-members').replaceChildren(...room.members.map(m => {
         const card = node('div', null, 'coop-member-card');
         if (m.id === coop.selfId) card.dataset.self = 'true';
@@ -318,8 +340,24 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   coop.handlers.onError = () => {
     if (session.state === 'coop') setCoopStatus('coop_status_full_or_failed', 'err');
   };
+  let wasCoopReconnecting = false;
+  coop.handlers.onReconnect = (attempt, max) => {
+    wasCoopReconnecting = true;
+    if (session.state === 'coop') {
+      const el = $('coop-status');
+      el.hidden = false;
+      el.dataset.state = 'busy';
+      el.textContent = t('coop_reconnecting', { n: attempt, m: max });
+    } else if (run) {
+      run.notify('coop_reconnecting', { n: attempt, m: max }, 'danger');
+    }
+  };
   coop.handlers.onUiRoom = (state, connected) => {
     if (connected && state) {
+      if (wasCoopReconnecting) {
+        wasCoopReconnecting = false;
+        run?.notify('coop_reconnected', {}, 'info');
+      }
       if (state.phase === 'combat' && ((!run && session.state === 'coop') || (session.state === 'report' && state.wave === 1 && run?.phase === 'finished'))) {
         launchCoopRun(state);
         return;
@@ -333,6 +371,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (session.state === 'coop') drawCoop();
     if (session.state === 'armory' && run?.coop?.connected) drawArmory();
     if (session.state === 'report' && run?.coop?.connected) drawReport();
+    if (run && session.state === 'play') updateHud();
   };
 
   function deploy() {
@@ -596,8 +635,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (isCoop && current.coop?.room) {
       const members = current.coop.room.members;
       const readyCount = members.filter(m => m.ready || m.id === current.coop?.room?.hostId).length;
+      const allReady = readyCount >= members.length;
+      armCoop.dataset.ready = String(allReady);
       if (current.coop.isHost) {
-        text('arm-coop-status', t('coop_armory_wait', { ready: readyCount, total: members.length }));
+        text('arm-coop-status', t(allReady ? 'coop_armory_all_ready' : 'coop_armory_wait', { ready: readyCount, total: members.length }));
         text('next', t('arm_next'));
       } else {
         const self = members.find(m => m.id === current.coop?.selfId);
@@ -605,6 +646,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
         text('next', t(self?.ready ? 'coop_unready_btn' : 'coop_ready_btn'));
       }
     } else {
+      armCoop.dataset.ready = 'false';
       text('next', t('arm_next'));
     }
   }
@@ -653,10 +695,17 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('hud-hostiles', core.pad(s.hostiles));
     text('hud-credits', core.fmt(s.credits));
     text('hud-score', core.fmt(s.score));
-    const inCoopHud = !!(s.coop?.connected && s.coop.room);
-    $('hud-coop').hidden = !inCoopHud;
-    if (inCoopHud && s.coop?.room) {
-      text('hud-coop-info', `BETA · ${s.coop.room.code} · ${s.coop.room.members.length}/4 · ${s.coop.rtt || '--'}ms`);
+    const hudCoopEl = $('hud-coop');
+    const inCoopHud = !!(s.coop && (s.coop.connected && s.coop.room || s.coop.reconnecting));
+    hudCoopEl.hidden = !inCoopHud;
+    if (inCoopHud && s.coop) {
+      if (s.coop.reconnecting) {
+        hudCoopEl.dataset.state = 'reconnecting';
+        text('hud-coop-info', t('coop_reconnecting', { n: '...', m: 3 }));
+      } else if (s.coop.room) {
+        hudCoopEl.dataset.state = 'ready';
+        text('hud-coop-info', `BETA · ${s.coop.room.code} · ${s.coop.room.members.length}/4 · ${s.coop.rtt || '--'}ms`);
+      }
     }
     const comboWrap = $('hud-combo-wrap');
     comboWrap.hidden = s.mult <= 1;
@@ -927,6 +976,28 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     audio.init();
     void joinCoopCode($('coop-code').value);
   });
+  $('coop-code').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      audio.init();
+      void joinCoopCode($('coop-code').value);
+    }
+  }, { signal });
+  $('coop-name').addEventListener('change', () => { currentCoopName(); }, { signal });
+  document.querySelectorAll<HTMLButtonElement>('#coop-room-diff-tabs [data-coop-room-diff]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const diff = btn.dataset.coopRoomDiff;
+      if (coop.isHost && (diff === 'safe' || diff === 'euclid' || diff === 'keter')) {
+        coop.updateConfig({ difficulty: diff });
+      }
+    }, { signal });
+  });
+  $('coop-room-endless').addEventListener('change', () => {
+    if (coop.isHost) coop.updateConfig({ endless: $('coop-room-endless').checked });
+  }, { signal });
+  $('coop-room-public').addEventListener('change', () => {
+    if (coop.isHost) coop.updateConfig({ isPublic: $('coop-room-public').checked });
+  }, { signal });
   on('coop-copy', async () => {
     if (!coop.room) return;
     try {

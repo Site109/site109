@@ -115,7 +115,7 @@ export interface CoopWorldSnapshot {
   sc: number;
   ph: 'combat' | 'armory' | 'finished';
   rs: 'win' | 'kia' | 'lost' | null;
-  bn?: { title: string; subtitle: string; vars: Record<string, string | number>; until: number; end?: boolean } | null;
+  bn?: { title: string; subtitle: string; vars: Record<string, string | number>; rem: number; end?: boolean } | null;
   cl: CoopWorldCell[];
   en: CoopWorldEnemy[];
   an: CoopWorldAnomaly[];
@@ -138,7 +138,9 @@ export type CoopEventKind =
   | 'note'
   | 'loadout'
   | 'revived'
-  | 'repair';
+  | 'repair'
+  | 'pickup'
+  | 'boom';
 
 export type CoopClientMessage =
   | { t: 'ready'; ready: boolean }

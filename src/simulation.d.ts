@@ -71,6 +71,7 @@ export interface Anomaly extends CollisionBody {
   kind: AnomalyId; cell: ContainmentCell; angle: number; health: number; maxHealth: number; dormant: number;
   cd: number; step: number; hop: number; watched?: boolean;
   powerCd?: number; recontain?: number; allyRecontaining?: boolean;
+  tx?: number; ty?: number; ta?: number;
 }
 export interface Enemy extends CollisionBody {
   type: EnemyType; angle: number; hp: number; max: number; speed: number; cd: number; grace: number;
@@ -81,6 +82,7 @@ export interface Enemy extends CollisionBody {
   target?: ContainmentCell | null; warded?: boolean; wardRetryAt?: number; special?: number;
   casts?: number; burst?: number; spin?: number; drones?: boolean; podReady?: boolean;
   targetCache?: { ref: Player | Ally | Anomaly | RemotePlayer; at: number };
+  tx?: number; ty?: number; ta?: number;
 }
 export interface Contact extends Point { at: number; vx?: number; vy?: number }
 export type EnemyMode = 'search' | 'fight' | 'cover' | 'escort' | 'evade' | 'plant';

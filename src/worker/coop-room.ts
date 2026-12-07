@@ -27,6 +27,7 @@ interface StoredRoomMeta {
   isPublic: boolean;
   wave: number;
   hostId: string;
+  recentColors?: Record<string, { colorIdx: number; at: number }>;
 }
 
 type LobbyIndex = Record<string, CoopRoomSummary>;
@@ -239,12 +240,24 @@ export class DefenseRoom implements DurableObject {
       if (!meta.code) {
         meta.code = code;
       }
+      const now = Date.now();
+      const reqCid = (url.searchParams.get('cid') || '').trim();
+      const validCid = /^[a-z0-9-]{4,16}$/i.test(reqCid) && !currentMembers.some(x => x.member.id === reqCid);
+      const clientId = validCid ? reqCid : crypto.randomUUID().slice(0, 8);
       const usedColors = new Set(currentMembers.map(x => x.member.colorIdx));
-      let colorIdx = 0;
-      while (usedColors.has(colorIdx) && colorIdx < COOP_COLORS_COUNT) colorIdx++;
-      if (colorIdx >= COOP_COLORS_COUNT) colorIdx = currentMembers.length % COOP_COLORS_COUNT;
+      const rememberedColor = validCid ? meta.recentColors?.[clientId]?.colorIdx : undefined;
+      let colorIdx = rememberedColor !== undefined && !usedColors.has(rememberedColor) ? rememberedColor : 0;
+      if (colorIdx === 0 && usedColors.has(0)) {
+        while (usedColors.has(colorIdx) && colorIdx < COOP_COLORS_COUNT) colorIdx++;
+        if (colorIdx >= COOP_COLORS_COUNT) colorIdx = currentMembers.length % COOP_COLORS_COUNT;
+      }
+      if (meta.recentColors) {
+        delete meta.recentColors[clientId];
+        for (const [k, rec] of Object.entries(meta.recentColors)) {
+          if (now - rec.at > 120_000) delete meta.recentColors[k];
+        }
+      }
 
-      const clientId = crypto.randomUUID().slice(0, 8);
       const isHost = currentMembers.length === 0 || !meta.hostId || !currentMembers.some(x => x.member.id === meta.hostId);
       if (isHost) meta.hostId = clientId;
       await this.saveMeta(meta);
@@ -409,6 +422,10 @@ export class DefenseRoom implements DurableObject {
     try { ws.close(1000, 'closed'); } catch { /* already closed */ }
     const remaining = this.members().filter(x => x.ws !== ws);
     const meta = await this.loadMeta();
+    if (leaving?.id) {
+      meta.recentColors = meta.recentColors || {};
+      meta.recentColors[leaving.id] = { colorIdx: leaving.colorIdx, at: Date.now() };
+    }
     if (remaining.length === 0) {
       meta.phase = 'lobby';
       meta.wave = 0;

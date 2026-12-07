@@ -2,6 +2,19 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.5] - 2026-12-07
+
+### Improved
+- **Co-op Networking & Reconnect (`src/coop.ts`, `src/worker/coop-room.ts`, `src/coop-protocol.ts`)**:
+  - Added automatic WebSocket reconnect (up to 3 backoff attempts) preserving mid-match run state and passing previous `cid` so DO rooms restore the operative's ID and color slot (`recentColors`).
+  - Replaced absolute banner timestamps in `CoopWorldSnapshot` with relative remaining seconds (`rem`), eliminating cross-client clock skew on banners.
+- **Co-op Simulation & Combat Synergy (`src/game.ts`, `src/combat.ts`, `src/render.ts`, `src/simulation.d.ts`)**:
+  - Added per-frame 60fps exponential interpolation (`tx`/`ty`/`ta`) for peer enemies and anomalies, synced `this.def` on peer wave changes, and added immediate `broadcastWorld(true)` pushes on phase transitions and new member joins.
+  - Symmetrized grenade/SCP-018/sentry throwables, explosion shockwaves (`boom`), peer ground-drop pickups (`pickup`), and team-wide defusal/recontainment credits (`credit` + `note`).
+  - Added pulsing off-screen directional markers for downed teammates in `render.ts`.
+- **Co-op Lobby & HUD Polish (`index.html`, `src/ui.ts`, `src/i18n.ts`, `css/main.css`)**:
+  - Added live room config readout and host-only difficulty/endless/public controls inside `#coop-room`, `Enter` to join by room code, ready-count summary banners in both lobby and armory, and live reconnecting status in the HUD pill.
+
 ## [0.7.4] - 2026-12-07
 
 ### Improved

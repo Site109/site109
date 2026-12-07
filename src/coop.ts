@@ -17,18 +17,28 @@ export interface CoopHandlers {
   onUiRoom?: (state: CoopRoomState | null, connected: boolean) => void;
   onNotice?: (key: string, vars?: Record<string, string | number>) => void;
   onError?: (code: string) => void;
+  onReconnect?: (attempt: number, max: number) => void;
   onPose?: (msg: Extract<CoopServerMessage, { t: 'pose' }>) => void;
   onEvent?: (from: string, kind: CoopEventKind, data: Record<string, unknown>) => void;
   onWorld?: (snap: CoopWorldSnapshot) => void;
 }
 
+const MAX_RECONNECT_ATTEMPTS = 3;
+
 export class CoopClient {
   private ws: WebSocket | null = null;
   private pingTimer: number | undefined;
+  private retryTimer: number | undefined;
+  private intentionalClose = false;
+  private lastCode = '';
+  private lastName = '';
+  private lastSelfId = '';
+  private retryCount = 0;
   selfId = '';
   room: CoopRoomState | null = null;
   rtt = 0;
   connecting = false;
+  reconnecting = false;
   handlers: CoopHandlers = {};
 
   get connected(): boolean {
@@ -65,14 +75,22 @@ export class CoopClient {
     }
   }
 
-  connect(rawCode: string, rawName: string): Promise<boolean> {
+  connect(rawCode: string, rawName: string, resumeCid = ''): Promise<boolean> {
     const code = normalizeRoomCode(rawCode);
     const name = sanitizeCallsign(rawName);
     if (!code) return Promise.resolve(false);
-    this.disconnect();
+    this.closeSocketOnly();
+    this.intentionalClose = false;
+    this.lastCode = code;
+    this.lastName = name;
+    if (!resumeCid) {
+      this.retryCount = 0;
+      this.reconnecting = false;
+    }
     this.connecting = true;
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${location.host}/api/coop/ws?code=${encodeURIComponent(code)}&name=${encodeURIComponent(name)}`;
+    const cidPart = resumeCid ? `&cid=${encodeURIComponent(resumeCid)}` : '';
+    const wsUrl = `${proto}//${location.host}/api/coop/ws?code=${encodeURIComponent(code)}&name=${encodeURIComponent(name)}${cidPart}`;
     return new Promise((resolve) => {
       let settled = false;
       const finish = (ok: boolean) => {
@@ -102,7 +120,10 @@ export class CoopClient {
         }
         if (msg.t === 'welcome') {
           this.selfId = msg.selfId;
+          this.lastSelfId = msg.selfId;
           this.room = msg.state;
+          this.retryCount = 0;
+          this.reconnecting = false;
           this.handlers.onRoom?.(this.room, true);
           this.handlers.onUiRoom?.(this.room, true);
           finish(true);
@@ -146,12 +167,29 @@ export class CoopClient {
         if (this.ws !== sock) return;
         this.stopPing();
         this.ws = null;
+        this.rtt = 0;
+        const wasSettled = settled;
+        finish(false);
+        if (!this.intentionalClose && wasSettled && this.lastCode && this.retryCount < MAX_RECONNECT_ATTEMPTS) {
+          this.retryCount++;
+          this.reconnecting = true;
+          const attempt = this.retryCount;
+          this.handlers.onReconnect?.(attempt, MAX_RECONNECT_ATTEMPTS);
+          this.handlers.onUiRoom?.(this.room, false);
+          this.clearRetry();
+          this.retryTimer = window.setTimeout(() => {
+            this.retryTimer = undefined;
+            if (!this.intentionalClose && this.lastCode) {
+              void this.connect(this.lastCode, this.lastName, this.lastSelfId);
+            }
+          }, attempt === 1 ? 1200 : attempt === 2 ? 2400 : 3800);
+          return;
+        }
+        this.reconnecting = false;
         this.room = null;
         this.selfId = '';
-        this.rtt = 0;
         this.handlers.onRoom?.(null, false);
         this.handlers.onUiRoom?.(null, false);
-        finish(false);
       });
       sock.addEventListener('error', () => {
         if (!settled) this.handlers.onError?.('coop_conn_failed');
@@ -159,8 +197,32 @@ export class CoopClient {
     });
   }
 
-  disconnect(): void {
+  private clearRetry(): void {
+    if (this.retryTimer !== undefined) {
+      window.clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    }
+  }
+
+  private closeSocketOnly(): void {
     this.stopPing();
+    this.clearRetry();
+    const sock = this.ws;
+    this.ws = null;
+    if (sock) {
+      try { sock.close(1000, 'reconnect'); } catch { /* ignore */ }
+    }
+  }
+
+  disconnect(): void {
+    this.intentionalClose = true;
+    this.reconnecting = false;
+    this.retryCount = 0;
+    this.lastCode = '';
+    this.lastName = '';
+    this.lastSelfId = '';
+    this.stopPing();
+    this.clearRetry();
     const sock = this.ws;
     this.ws = null;
     this.room = null;
