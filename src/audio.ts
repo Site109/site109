@@ -248,15 +248,18 @@ export const audio = (() => {
       const kind = o.p || 0;
       const v = 0.97 + Math.random() * 0.06;
       if (kind === 3) {
-        tone(t, 'sine', 1800, 2900, 0.06, 0.18, d);
-        tone(t, 'sine', 160, 65, 0.08, 0.24, d);
+        tone(t, 'sine', 1950, 3100, 0.065, 0.2, d);
+        tone(t, 'sine', 180, 58, 0.095, 0.28, d);
+        tone(t + 0.028, 'sine', 3300, 2900, 0.045, 0.12, d);
       } else if (kind === 2) {
         tone(t, 'triangle', 1200 * v, 950, 0.045, 0.13, d);
       } else if (kind === 1) {
-        tone(t, 'sine', 3100 * v, 2700, 0.04, 0.17, d);
-        tone(t + 0.025, 'sine', 3600, 3400, 0.04, 0.12, d);
+        tone(t, 'sine', 3200 * v, 2800, 0.042, 0.19, d);
+        tone(t, 'triangle', 220, 95, 0.032, 0.18, d);
+        tone(t + 0.024, 'sine', 3750, 3500, 0.04, 0.14, d);
       } else {
-        tone(t, 'sine', 2750 * v, 2350, 0.036, 0.15, d);
+        tone(t, 'sine', 2800 * v, 2400, 0.036, 0.16, d);
+        tone(t, 'triangle', 195 * v, 80, 0.024, 0.15, d);
       }
     },
     kill(t, d) { tone(t, 'sine', 1700, 2700, 0.07, 0.12, d); tone(t + 0.03, 'sine', 900, 900, 0.08, 0.08, d); },

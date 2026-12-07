@@ -58,7 +58,6 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
   let lastCheckAt = 0;
   let activeMeta: SwMeta | null = null;
   let feedbackKey: string | null = null;
-  const hadController = Boolean(navigator.serviceWorker.controller);
 
   const setText = (el: HTMLElement, key: string) => translations.setI18nText(el, key);
 
@@ -213,11 +212,6 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
     }
     syncRegistration();
     void refreshActiveMeta();
-    if (registration?.waiting && registration.active) {
-      applyingUpdate = true;
-      try { sessionStorage.setItem('s109_updated', '1'); } catch { /* sessionStorage unavailable */ }
-      registration.waiting.postMessage('APPLY_UPDATE');
-    }
   };
 
   const checkForUpdates = async (manual: boolean) => {
@@ -296,11 +290,7 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
   document.getElementById('set-language')?.addEventListener('change', onLangChange, { signal });
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (applyingUpdate || hadController) {
-      try { sessionStorage.setItem('s109_updated', '1'); } catch { /* sessionStorage unavailable */ }
-      location.reload();
-      return;
-    }
+    if (applyingUpdate && safeToReload()) { location.reload(); return; }
     applyingUpdate = false;
     update.disabled = false;
     settingsUpdate.disabled = false;
@@ -315,9 +305,8 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
     if (signal.aborted) return;
     registration = reg;
     lastCheckAt = Date.now();
-    reg.addEventListener('updatefound', watchWorker, { signal });
+    registration.addEventListener('updatefound', watchWorker, { signal });
     watchWorker();
-    void reg.update().catch(() => undefined);
   }).catch(() => {
     if (!signal.aborted) {
       settingsCheckUpdate.hidden = true;

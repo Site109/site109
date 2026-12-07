@@ -46,7 +46,8 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
   let interactionTouchId: number | null = null;
   let fragHold: { id: number; ox: number; oy: number; x: number; y: number; el: HTMLElement } | null = null;
   let pendingGrenade: { angle?: number; range: number } | null = null;
-  const AIM_FIRE_THRESHOLD = 34;
+  const AIM_FIRE_START = 30;
+  const AIM_FIRE_HOLD = 21;
 
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'Digit0', 'Numpad0'].includes(e.code)) {
@@ -186,7 +187,10 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
             const clampedM = Math.hypot(dx, dy);
             if (clampedM > mx) { dx *= mx / clampedM; dy *= mx / clampedM; }
             control.style.transform = `translate(${dx}px,${dy}px)`;
-            if (k === 'aim') stickR.classList.toggle('firing', m > AIM_FIRE_THRESHOLD);
+            if (k === 'aim') {
+              const fireThreshold = stickR.classList.contains('firing') ? AIM_FIRE_HOLD : AIM_FIRE_START;
+              stickR.classList.toggle('firing', m > fireThreshold);
+            }
           }
         }
       }
@@ -340,13 +344,14 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       if (touch.move) {
         const dx = touch.move.x - touch.move.ox, dy = touch.move.y - touch.move.oy;
         const m = Math.hypot(dx, dy);
-        if (m > 7) { const f = Math.min(1, (m - 7) / 35); s.mx = (dx / m) * f; s.my = (dy / m) * f; }
+        if (m > 6) { const f = Math.min(1, (m - 6) / 30); s.mx = (dx / m) * f; s.my = (dy / m) * f; }
       }
       if (touch.aim) {
         const dx = touch.aim.x - touch.aim.ox, dy = touch.aim.y - touch.aim.oy;
         const m = Math.hypot(dx, dy);
-        if (m > 6) { pad.aimX = dx; pad.aimY = dy; s.aiming = true; }
-        s.fire = m > AIM_FIRE_THRESHOLD;
+        if (m > 5) { pad.aimX = dx; pad.aimY = dy; s.aiming = true; }
+        const fireThreshold = touch.firing ? AIM_FIRE_HOLD : AIM_FIRE_START;
+        s.fire = m > fireThreshold;
       }
       s.firePressed = s.firePressed || (s.fire && !touch.firing);
       touch.firing = s.fire;

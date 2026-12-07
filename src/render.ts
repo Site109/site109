@@ -770,11 +770,11 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     if (hitLeft > 0) {
       const kill = (s.killMarker ?? 0) > s.time;
       const kind = kill ? 'kill' : (s.hitMarkerKind || 'normal');
-      const dur = kill ? 0.2 : 0.16;
+      const dur = kill ? 0.22 : 0.16;
       const u = core.clamp(1 - hitLeft / dur, 0, 1);
-      const pop = 1 + (1 - core.easeOut(u)) * 0.42;
-      const inner = (kind === 'kill' ? 6.5 : 5.5) * pop;
-      const outer = (kind === 'kill' ? 15.5 : kind === 'crit' ? 14 : kind === 'shield' ? 11 : 12.5) * pop;
+      const pop = 1 + (1 - core.easeOut(u)) * (kill ? 0.62 : 0.45);
+      const inner = (kind === 'kill' ? 6.8 : 5.5) * pop;
+      const outer = (kind === 'kill' ? 16.5 : kind === 'crit' ? 14.5 : kind === 'shield' ? 11 : 12.8) * pop;
       const c2 = kind === 'kill' ? '#ff5a3c' : kind === 'crit' ? '#ffb547' : kind === 'shield' ? '#8ae6ff' : '#ffffff';
       ctx.globalAlpha = core.clamp(hitLeft * 9, 0, 1);
       const lw = kind === 'kill' ? 2.5 : kind === 'crit' ? 2.2 : 1.9;

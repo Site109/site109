@@ -108,7 +108,6 @@ export class Operation {
   coop?: CoopClient;
   remotePlayers: RemotePlayer[] = [];
   down = false;
-  autoFireUsed = false;
   private reviveProgress = new Map<string, number>();
   private poseAt = 0;
   private worldAt = 0;
@@ -128,7 +127,6 @@ export class Operation {
     siteMap.reset();
     effects.reset();
     this.diff = data.DIFFS[difficulty] || data.DIFFS[1];
-    this.autoFireUsed = Boolean(saved?.autoFireUsed) || core.settings.autoFire;
     this.lockers = siteMap.lockers.map(locker => ({ ...locker, cd: 0 }));
     if (saved) {
       this.applySavedScalars(saved);
@@ -226,7 +224,6 @@ export class Operation {
       runId: this.runId,
       endless: this.endless,
       collective: this.collective,
-      ...(this.autoFireUsed ? { autoFireUsed: true } : {}),
       difficulty: this.diff.id,
       wave: this.wave,
       score: Math.floor(this.score),
@@ -1214,30 +1211,14 @@ export class Operation {
 
   updatePlayer(dt: number, input: InputSnapshot) {
     const p = this.player;
-    const autoFire = this.stepPlayerTimers(p, dt, input);
+    this.stepPlayerTimers(p, dt, input);
     this.stepPlayerMovement(p, dt, input);
-    this.stepPlayerCombat(p, input, autoFire);
+    this.stepPlayerCombat(p, input);
   }
 
-  private stepPlayerTimers(p: Player, dt: number, input: InputSnapshot): boolean {
-    if (core.settings.autoFire) this.autoFireUsed = true;
+  private stepPlayerTimers(p: Player, dt: number, input: InputSnapshot): void {
     p.aim = Math.atan2(input.aimY - p.y, input.aimX - p.x);
     if (input.padAim) p.aim = this.combat.assist(p.aim);
-    let autoFire = false;
-    const activeWpn = data.WEAPONS[p.weapon], activeArm = p.arms[p.weapon];
-    if (
-      core.settings.autoFire && p.hp > 0 && !p.dashTime &&
-      !activeArm.reload && !input.fire && !input.interact && !input.grenadePreview &&
-      (activeArm.mag >= 1 || (!activeWpn.regen && activeArm.reserve > 0))
-    ) {
-      const directionalOnly = !input.padAim || !!input.aiming;
-      const lockAngle = this.combat.autoTarget(p.aim, activeWpn, directionalOnly);
-      if (lockAngle !== null) {
-        p.aim = lockAngle;
-        this.aimHold = 0.25;
-        autoFire = true;
-      }
-    }
     // The body faces the aim while aiming, shooting, or throwing, otherwise it smoothly turns toward the walk direction
     if (input.aiming || input.fire || input.firePressed || this.fireBuffer || input.grenade || input.ball || input.sentry) this.aimHold = 0.35;
     else this.aimHold = Math.max(0, this.aimHold - dt);
@@ -1269,9 +1250,8 @@ export class Operation {
       const equipped = p.arms.flatMap((arm, i) => arm.owned ? [i] : []);
       this.equip(equipped[(equipped.indexOf(p.weapon) + input.weaponDelta + equipped.length) % equipped.length]);
     }
-    this.dashBuffer = input.dash ? 0.15 : Math.max(0, this.dashBuffer - dt);
-    this.fireBuffer = input.firePressed ? 0.14 : Math.max(0, this.fireBuffer - dt);
-    return autoFire;
+    this.dashBuffer = input.dash ? 0.18 : Math.max(0, this.dashBuffer - dt);
+    this.fireBuffer = input.firePressed ? 0.18 : Math.max(0, this.fireBuffer - dt);
   }
 
   private stepPlayerMovement(p: Player, dt: number, input: InputSnapshot) {
@@ -1298,7 +1278,7 @@ export class Operation {
       this.walkY = Math.sin(p.dashAngle) * speed;
     } else {
       // A brief ramp gives the operative some weight without dulling direction changes.
-      const blend = 1 - Math.exp(-(move > 0.05 ? 32 : 42) * dt);
+      const blend = 1 - Math.exp(-(move > 0.05 ? 36 : 48) * dt);
       this.walkX += (input.mx / norm * speed - this.walkX) * blend;
       this.walkY += (input.my / norm * speed - this.walkY) * blend;
       const stepX = this.walkX * dt, stepY = this.walkY * dt;
@@ -1314,31 +1294,34 @@ export class Operation {
     if (move > 0.2) p.bloom = Math.min(0.09, p.bloom + dt * 0.05);
   }
 
-  /* Nudge past doorway and pillar lips when one lateral flank is clear */
+  /* Nudge past doorway and pillar lips on both axial and diagonal clips when one flank is clear */
   private cornerSlide(p: Player, prevX: number, prevY: number, stepX: number, stepY: number) {
     const req = Math.hypot(stepX, stepY);
-    if (req < 0.05 || Math.hypot(p.x - prevX, p.y - prevY) >= req * 0.35) return;
+    if (req < 0.05 || Math.hypot(p.x - prevX, p.y - prevY) >= req * 0.45) return;
     const probe = 10;
-    if (Math.abs(stepX) > Math.abs(stepY) * 1.8) {
+    const tryX = Math.abs(stepX) >= Math.abs(stepY) * 0.6;
+    const tryY = Math.abs(stepY) >= Math.abs(stepX) * 0.6;
+    if (tryX && Math.abs(stepX) > 0.02) {
       const sx = p.x + Math.sign(stepX) * probe;
       const openDown = siteMap.open(sx, p.y + probe, p.r);
       const openUp = siteMap.open(sx, p.y - probe, p.r);
-      if (openDown !== openUp) siteMap.move(p, 0, (openDown ? 1 : -1) * req * 0.72);
-    } else if (Math.abs(stepY) > Math.abs(stepX) * 1.8) {
+      if (openDown !== openUp) { siteMap.move(p, 0, (openDown ? 1 : -1) * req * 0.78); return; }
+    }
+    if (tryY && Math.abs(stepY) > 0.02) {
       const sy = p.y + Math.sign(stepY) * probe;
       const openRight = siteMap.open(p.x + probe, sy, p.r);
       const openLeft = siteMap.open(p.x - probe, sy, p.r);
-      if (openRight !== openLeft) siteMap.move(p, (openRight ? 1 : -1) * req * 0.72, 0);
+      if (openRight !== openLeft) siteMap.move(p, (openRight ? 1 : -1) * req * 0.78, 0);
     }
   }
 
-  private stepPlayerCombat(p: Player, input: InputSnapshot, autoFire = false) {
+  private stepPlayerCombat(p: Player, input: InputSnapshot) {
     const w = data.WEAPONS[p.weapon], arm = p.arms[p.weapon];
     const manualFire = !!(input.fire || this.fireBuffer);
     if (input.reload) this.reload(w, arm);
-    // Allow instant fire-cancel during tactical reload only on manual fire input when rounds remain.
+    // Allow instant fire-cancel during tactical reload on manual fire input when rounds remain.
     if (manualFire && arm.reload && arm.mag >= 1) arm.reload = 0;
-    if ((manualFire || autoFire) && !arm.cd && !arm.reload && !p.dashTime) {
+    if (manualFire && !arm.cd && !arm.reload && !p.dashTime) {
       this.fireBuffer = 0;
       if (arm.mag >= 1) {
         this.combat.fire(w, arm);

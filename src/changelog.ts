@@ -7,6 +7,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.4',
+    date: '2026-12-07',
+    title: {
+      en: 'Tighter Handling Stronger Hit Feedback and Manual Updates',
+      zh: '操作手感与打击反馈进阶优化 移除自动射击并恢复手动更新',
+    },
+    items: {
+      en: [
+        'Improved touch stick hysteresis (30px start / 21px hold) tighter walk acceleration and braking omnidirectional corner slide and longer dash/fire input buffering',
+        'Sharpened hitstop layering weak-point impact rings directional kill sparks crosshair hitmarker pop and multi-layer hitmarker audio',
+        'Removed the Auto-fire setting and restored standard manual PWA update prompts',
+      ],
+      zh: [
+        '优化触屏开火滞回手感 摇杆起停响应 全向过门角导滑与冲刺射击预输入缓冲 扫射不再断触 走位停点更跟手',
+        '增强弱点暴击光环 击杀微顿帧 定向火花 准星命中/击杀叉号弹跳与多层打击音效反馈',
+        '移除自动射击选项 并将 PWA 更新策略恢复为由玩家手动确认更新',
+      ],
+    },
+  },
+  {
     version: '0.7.3',
     date: '2026-12-06',
     title: {

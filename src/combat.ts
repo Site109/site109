@@ -118,9 +118,17 @@ export class CombatSystem {
     if (core.settings.dmgNums) this.popup(e.x + core.rand(-6, 6), e.y - e.r - 8, Math.round(damage), weak ? '#ffb070' : '#f2efe4', weak || damage >= 100, e);
     if (!guarded) {
       const metal = e.type === 'drone' || e.type === 'exo' || e.type === 'pylon';
-      effects.impact(hx, hy, weak ? '#ffb547' : metal ? '#ffd27a' : '#ffe6c7', weak ? 1.3 : 0.95);
-      if (metal || weak) effects.sparks(hx, hy, weak ? '#ffb547' : e.type === 'pylon' ? '#8ae6ff' : '#ffd27a', weak ? 9 : 6, 280, angle + Math.PI, 0.85);
-      if (!metal) effects.blood(hx, hy, angle, weak ? 8 : 6, e.type === 'zombie' ? '#3d4a1c' : e.type === 'adept' || e.type === 'archon' ? '#3a6fd8' : '#8e1f1c', 210);
+      effects.impact(hx, hy, weak ? '#ffb547' : metal ? '#ffd27a' : '#ffe6c7', weak ? 1.45 : 1.05);
+      if (weak) {
+        this.run.fx(hx, hy, { type: 'ring', radius: 24, color: '#ffb547', duration: 0.16, bright: true });
+        if (!opts?.shot?.ownerId && this.run.hitstopCd <= 0) {
+          this.run.hitstop = Math.max(this.run.hitstop, 0.014);
+          this.run.hitstopCd = 0.16;
+          haptics.pulse(0.28, 0.16, 40);
+        }
+      }
+      if (metal || weak) effects.sparks(hx, hy, weak ? '#ffb547' : e.type === 'pylon' ? '#8ae6ff' : '#ffd27a', weak ? 11 : 7, 290, angle + Math.PI, 0.9);
+      if (!metal) effects.blood(hx, hy, angle, weak ? 9 : 6, e.type === 'zombie' ? '#3d4a1c' : e.type === 'adept' || e.type === 'archon' ? '#3a6fd8' : '#8e1f1c', 225);
       audio.play('hit', e);
       if (opts?.shot && e.hp > 0) {
         this.mark(opts.shot, weak ? 'crit' : 'normal');
@@ -158,20 +166,25 @@ export class CombatSystem {
     }
     if (e.type === 'drone' || e.type === 'pylon') {
       effects.explosion(e.x, e.y, e.type === 'pylon' ? 40 : 30);
+      effects.sparks(e.x, e.y, '#ffd27a', 10, 310, angle, 1.4);
       audio.play('smallboom', e);
     } else if (e.type !== 'exo' && e.type !== 'archon') {
       const blood = e.type === 'zombie' ? 'rgba(40,52,22,0.55)' : e.type === 'adept' ? 'rgba(40,80,170,0.45)' : 'rgba(92,16,16,0.55)';
       effects.pool(e.x, e.y, e.r * 1.4, blood);
       const fall = angle + core.rand(-0.6, 0.6);
       effects.stamp(e.x, e.y, e.r * 2.5, c => art.corpse(c, e, fall));
-      effects.blood(e.x, e.y, angle, 12, e.type === 'zombie' ? '#3d4a1c' : '#8e1f1c', 260);
-      effects.impact(e.x, e.y, '#ffb070', 1.2);
-      this.run.fx(e.x, e.y, { type: 'ring', radius: e.r * 2.2, color: '#ff8a6a', duration: 0.24 });
+      effects.blood(e.x, e.y, angle, 14, e.type === 'zombie' ? '#3d4a1c' : '#8e1f1c', 275);
+      effects.sparks(e.x, e.y, '#ffb070', 6, 270, angle, 0.9);
+      effects.impact(e.x, e.y, '#ffb070', 1.35);
+      this.run.fx(e.x, e.y, { type: 'ring', radius: e.r * 2.4, color: '#ff8a6a', duration: 0.24, bright: true });
     }
-    if (e.elite) this.run.hitstop = Math.max(this.run.hitstop, 0.04);
-    else if (heavy && !e.boss && this.run.hitstopCd <= 0) {
-      this.run.hitstop = Math.max(this.run.hitstop, 0.022);
-      this.run.hitstopCd = 0.18;
+    if (e.elite) {
+      this.run.hitstop = Math.max(this.run.hitstop, 0.042);
+      haptics.pulse(0.45, 0.25, 70);
+    } else if (!e.boss && this.run.hitstopCd <= 0) {
+      this.run.hitstop = Math.max(this.run.hitstop, heavy ? 0.024 : 0.014);
+      this.run.hitstopCd = 0.16;
+      if (!byAlly && !ownerId) haptics.pulse(heavy ? 0.35 : 0.18, 0.12, 35);
     }
     if (e.boss) {
       this.run.hitstop = 0.22;
@@ -212,32 +225,6 @@ export class CombatSystem {
       pull = Math.abs(diff) <= coreCone ? 1 : 0.86;
     }
     return angle + turn * pull;
-  }
-
-  /* Select a visible vulnerable target for optional auto-fire */
-  autoTarget(aimAngle: number, weapon: Weapon, directionalOnly: boolean): number | null {
-    const p = this.run.player;
-    const maxRange = weapon.type === 'tesla' ? weapon.range * 0.94
-      : weapon.id === 'b12' ? 400
-      : weapon.type === 'rail' ? 760
-      : 620;
-    let bestAngle: number | null = null;
-    let bestScore = Infinity;
-    for (const e of this.targets()) {
-      if (!('kind' in e) && e.warded) continue;
-      const d = core.dist(p.x, p.y, e.x, e.y);
-      if (d < 1 || d > maxRange) continue;
-      const ang = Math.atan2(e.y - p.y, e.x - p.x);
-      const diff = Math.abs(core.angDiff(aimAngle, ang));
-      if (directionalOnly && diff > 0.38) continue;
-      if (siteMap.trace(p.x, p.y, e.x, e.y) < 1) continue;
-      const score = directionalOnly ? diff * 420 + d * 0.4 : d + diff * 40;
-      if (score < bestScore) {
-        bestScore = score;
-        bestAngle = ang;
-      }
-    }
-    return bestAngle;
   }
 
   fire(w: Weapon, slot: Arm): void {

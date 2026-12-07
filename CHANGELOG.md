@@ -2,6 +2,22 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.4] - 2026-12-07
+
+### Improved
+- **Controls & Movement (`src/input.ts`, `src/game.ts`, `css/main.css`)**:
+  - Added touch aim-fire hysteresis (`AIM_FIRE_START = 30`, `AIM_FIRE_HOLD = 21`) with aligned inner stick ring (`52.1%`) so micro-adjustments during sustained fire no longer drop shots.
+  - Lowered movement deadzone (`6px` / `30px` ramp) and aim deadzone (`5px`), sharpened walk start/stop damping (`36` / `48`), extended dash & fire input buffers (`0.18s`), and upgraded `cornerSlide` to smooth diagonal wall/doorframe clips.
+- **Combat Hit Feedback (`src/combat.ts`, `src/audio.ts`, `src/render.ts`)**:
+  - Added crit shock rings, micro hitstop + haptics on weak-point hits and lethal strikes (throttled by `hitstopCd`), directional kill sparks, brighter crosshair hitmarker pop scaling, and punchier low-mid/high layered `hitmarker` audio.
+
+### Removed
+- Removed the experimental `Auto-fire` setting (`index.html`, `src/core.ts`, `src/account-contract.ts`, `src/combat.ts`, `src/game.ts`, `src/ui.ts`, `src/i18n.ts`).
+
+### Changed
+- **Restored Manual PWA Updates (`src/worker/sw.ts`, `src/pwa.ts`)**:
+  - Reverted temporary forced `skipWaiting()` / `win.navigate()` behavior back to normal user-triggered PWA update prompts in safe menu states.
+
 ## [0.7.3] - 2026-12-06
 
 ### Improved

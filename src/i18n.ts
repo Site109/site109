@@ -196,7 +196,6 @@ const en = {
     set_dmg: 'Damage numbers',
     set_hints: 'Tutorial hints',
     set_rumble: 'Controller vibration',
-    set_auto_fire: 'Auto-fire',
     set_clean_hud: 'Hide non-essential HUD',
     set_lang: 'Language',
 
@@ -328,7 +327,6 @@ const en = {
     report_ranked: 'Leaderboard rank #{rank}', report_ranked_best: 'New leaderboard best · Rank #{rank}',
     report_guest_rank: 'Sign in to submit scores to the leaderboard',
     report_unranked_collective: 'Collective Ops runs are currently unranked',
-    report_unranked_autofire: 'Auto-fire was enabled in this run · Leaderboard excluded',
     order_auto: 'Auto', order_defend: 'Hold', order_assault: 'Push', order_beacon: 'Ping',
     order_auto_note: 'Squad posture · Autonomous',
     order_defend_note: 'Squad posture · Hold perimeter',
@@ -621,7 +619,6 @@ const zh: Record<keyof typeof en, string> = {
     set_dmg: '伤害数字',
     set_hints: '新手提示',
     set_rumble: '手柄振动',
-    set_auto_fire: '自动射击',
     set_clean_hud: '隐藏非必要 HUD',
     set_lang: '语言',
 
@@ -753,7 +750,6 @@ const zh: Record<keyof typeof en, string> = {
     report_ranked: '排行榜第 {rank} 名', report_ranked_best: '刷新个人上榜纪录 · 第 {rank} 名',
     report_guest_rank: '登录后可将成绩提交至排行榜',
     report_unranked_collective: '集体作战模式暂不计入排行榜',
-    report_unranked_autofire: '本局曾开启自动射击 · 成绩不计入排行榜',
     order_auto: '自主', order_defend: '协防', order_assault: '突击', order_beacon: '标记点',
     order_auto_note: '友军指令 · 全图自主作战',
     order_defend_note: '友军指令 · 协防当前防区',
