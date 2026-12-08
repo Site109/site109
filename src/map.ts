@@ -58,7 +58,7 @@ export interface SiteMap {
 /* Site-109 layout, collision, ray casting, flow fields and static prerender */
 export const map: SiteMap = (() => {
   const T = TILE;
-  const W = 96, H = 76;
+  const W = 128, H = 98;
   let M: SiteMap;
   const tiles = new Uint8Array(W * H).fill(1); // 0 floor 1 wall 2 prop 3 door
   const ftype = new Uint8Array(W * H);
@@ -129,6 +129,31 @@ export const map: SiteMap = (() => {
   carve(82, 51, 3, 6, FL.grate);
   carve(81, 48, 5, 3, FL.grate);
 
+  // Expanded East Wing: Helipad H-01, Cryo Annex & Reactor Core
+  carve(93, 7, 5, 5, FL.grate);
+  carve(98, 2, 26, 16, FL.helipad);
+  carve(109, 18, 4, 5, FL.grate);
+  carve(93, 34, 5, 4, FL.grate);
+  carve(98, 23, 26, 20, FL.cryo);
+  carve(90, 44, 23, 4, FL.grate);
+  carve(109, 43, 4, 1, FL.grate);
+  carve(109, 48, 4, 3, FL.grate);
+  carve(91, 57, 7, 4, FL.grate);
+  carve(98, 51, 26, 23, FL.reactor);
+
+  // Expanded Deep South Wing: Backup Command, Sub-Level Transit & Lower Freight Bay
+  carve(11, 65, 4, 7, FL.grate);
+  carve(5, 72, 17, 13, FL.office);
+  carve(5, 85, 17, 9, FL.server);
+  carve(22, 82, 3, 4, FL.grate);
+  carve(41, 73, 3, 5, FL.grate);
+  carve(52, 73, 3, 5, FL.grate);
+  carve(25, 78, 47, 16, FL.concrete);
+  carve(72, 82, 3, 4, FL.grate);
+  carve(82, 71, 4, 7, FL.grate);
+  carve(109, 74, 4, 4, FL.grate);
+  carve(75, 78, 49, 16, FL.depot);
+
   // Plaza and lobby
   prop(37, 4, 2, 1, PR.barrier); prop(57, 4, 2, 1, PR.barrier); prop(35, 6, 1, 1, PR.planter); prop(60, 6, 1, 1, PR.planter);
   prop(44, 14, 8, 1, PR.counter);
@@ -181,6 +206,38 @@ export const map: SiteMap = (() => {
   prop(73, 53, 4, 2, PR.container); prop(75, 58, 4, 2, PR.container);
   prop(75, 62, 2, 2, PR.pallet); prop(87, 59, 4, 3, PR.container);
   prop(86, 65, 2, 2, PR.pallet); prop(90, 54, 1, 2, PR.locker);
+  // East Helipad H-01
+  prop(100, 5, 4, 2, PR.container); prop(100, 13, 2, 2, PR.pallet);
+  prop(120, 4, 2, 2, PR.radar); prop(120, 12, 2, 1, PR.barrier); prop(105, 15, 2, 1, PR.barrier);
+  // Cryo Annex
+  prop(101, 25, 2, 3, PR.cryoPod); prop(105, 25, 2, 3, PR.cryoPod);
+  prop(116, 25, 2, 3, PR.cryoPod); prop(120, 25, 2, 3, PR.cryoPod);
+  prop(109, 31, 4, 1, PR.console);
+  prop(101, 35, 3, 1, PR.bench2); prop(117, 35, 3, 1, PR.bench2);
+  prop(123, 31, 1, 2, PR.locker);
+  // Reactor Core
+  prop(103, 56, 4, 4, PR.turbine); prop(115, 56, 4, 4, PR.turbine);
+  prop(101, 53, 2, 1, PR.barrier); prop(119, 53, 2, 1, PR.barrier);
+  prop(109, 64, 4, 1, PR.console);
+  prop(100, 68, 2, 2, PR.generator); prop(120, 68, 2, 2, PR.generator);
+  prop(123, 62, 1, 2, PR.locker);
+  // Backup Command
+  prop(5, 75, 1, 2, PR.locker);
+  prop(11, 76, 4, 1, PR.console);
+  prop(7, 81, 2, 1, PR.cubicle); prop(17, 81, 2, 1, PR.cubicle);
+  prop(6, 86, 1, 4, PR.rack); prop(19, 86, 1, 4, PR.rack);
+  prop(12, 92, 3, 1, PR.shelf);
+  // Sub-Level Transit
+  prop(25, 80, 1, 2, PR.locker);
+  prop(32, 81, 2, 1, PR.barrier); prop(38, 81, 2, 1, PR.bench);
+  prop(47, 80, 3, 1, PR.desk);
+  prop(56, 81, 2, 1, PR.bench); prop(62, 81, 2, 1, PR.barrier);
+  prop(31, 88, 5, 2, PR.railCar); prop(58, 88, 5, 2, PR.railCar);
+  // Lower Freight Bay
+  prop(80, 81, 3, 5, PR.truck);
+  prop(90, 81, 4, 2, PR.container); prop(98, 81, 4, 2, PR.container);
+  prop(116, 81, 2, 2, PR.pallet);
+  prop(92, 89, 2, 2, PR.pallet); prop(106, 84, 2, 1, PR.barrier); prop(114, 88, 4, 2, PR.container);
 
   /* x and padY mark the charge point outside the blast door, y is the cell interior */
   const DOOR_ROW = 48;
@@ -202,19 +259,22 @@ export const map: SiteMap = (() => {
   const entries: SiteMap['entries'] = {
     N: [{ x: 45.5 * T, y: 2 * T }, { x: 48 * T, y: 2.4 * T }, { x: 50.5 * T, y: 2 * T }],
     W: [{ x: 6 * T, y: 4.2 * T }, { x: 8 * T, y: 4.6 * T }, { x: 10 * T, y: 4.2 * T }],
-    E: [{ x: 86 * T, y: 4.2 * T }, { x: 88 * T, y: 4.6 * T }, { x: 90 * T, y: 4.2 * T }],
+    E: [{ x: 86 * T, y: 4.2 * T }, { x: 88 * T, y: 4.6 * T }, { x: 112 * T, y: 4.2 * T }, { x: 116 * T, y: 4.5 * T }],
   };
   const start: Point = { x: 48 * T, y: 31.5 * T };
   const LOGO = { x: 48 * T, y: 29.5 * T, r: 96 };
   const lockers: Point[] = [
     { x: 4.65 * T, y: 32 * T }, { x: 29.35 * T, y: 38 * T }, { x: 66.65 * T, y: 39 * T }, { x: 91.35 * T, y: 34 * T },
     { x: 6.55 * T, y: 54 * T }, { x: 89.45 * T, y: 55 * T },
+    { x: 122.35 * T, y: 32 * T }, { x: 122.35 * T, y: 63 * T }, { x: 6.65 * T, y: 76 * T }, { x: 26.65 * T, y: 81 * T },
   ];
   const patrol: Point[] = [
     { x: 48 * T, y: 29.5 * T }, { x: 48 * T, y: 40 * T }, { x: 14 * T, y: 46 * T }, { x: 9 * T, y: 36 * T },
     { x: 24 * T, y: 26.5 * T }, { x: 48 * T, y: 12.5 * T }, { x: 71 * T, y: 26.5 * T }, { x: 86 * T, y: 36 * T }, { x: 82 * T, y: 46 * T },
     { x: 83.5 * T, y: 54.5 * T }, { x: 79.5 * T, y: 67.5 * T }, { x: 48 * T, y: 66 * T },
     { x: 30.5 * T, y: 61.5 * T }, { x: 13.5 * T, y: 54.5 * T }, { x: 13.5 * T, y: 46.5 * T },
+    { x: 111 * T, y: 9.5 * T }, { x: 111 * T, y: 38 * T }, { x: 111 * T, y: 68 * T },
+    { x: 96 * T, y: 86 * T }, { x: 48 * T, y: 84 * T }, { x: 13 * T, y: 80 * T },
   ];
 
   const lampSpecs: [number, number, number, string, number, number?][] = [
@@ -242,12 +302,21 @@ export const map: SiteMap = (() => {
     [48, 65.5, 254, '#a1dadf', 0.85], [55.5, 69, 192, '#d3edff', 0.73], [65.5, 67.5, 162, '#bacde1', 0.7],
     [77, 66, 206, '#ffc080', 0.77], [86, 64, 219, '#ffb575', 0.8], [82, 54.5, 220, '#e5e3cf', 0.8],
     [83.5, 49.5, 136, '#ffaf69', 0.65],
+    // East Wing & Deep South lights
+    [104, 8, 260, '#d6e2ff', 0.8], [118, 9, 260, '#d6e2ff', 0.8], [111, 20, 175, '#bfe6ff', 0.6],
+    [104, 30, 230, '#8fe2ff', 0.8], [118, 30, 230, '#8fe2ff', 0.8], [111, 39, 230, '#a6ecff', 0.75],
+    [104, 54, 240, '#ffb469', 0.85], [118, 54, 240, '#ffb469', 0.85], [111, 68, 250, '#ff984d', 0.8, 1],
+    [13, 68, 165, '#e8be88', 0.6], [13, 79, 230, '#a6d2ff', 0.78], [13, 88, 210, '#7eb4ff', 0.62],
+    [35, 83, 240, '#dce8ff', 0.78], [48, 84, 260, '#dce8ff', 0.85], [62, 83, 240, '#dce8ff', 0.78],
+    [84, 86, 240, '#ffd498', 0.75], [102, 86, 250, '#ffd498', 0.78], [116, 84, 230, '#ffbf78', 0.72],
   ];
   const lamps: Lamp[] = lampSpecs.map((l) => ({ x: l[0] * T, y: l[1] * T, r: l[2], color: l[3], i: l[4], flicker: !!l[5], poly: null }));
   const beacons: Point[] = [
     { x: 8.5 * T, y: 44.5 * T }, { x: 87.5 * T, y: 44.5 * T }, { x: 48 * T, y: 37.5 * T },
     { x: 34.5 * T, y: 23.5 * T }, { x: 61.5 * T, y: 23.5 * T }, { x: 10 * T, y: 15.5 * T }, { x: 86 * T, y: 15.5 * T },
     { x: 22.5 * T, y: 61.5 * T }, { x: 57.5 * T, y: 67.5 * T }, { x: 83.5 * T, y: 52.5 * T },
+    { x: 111 * T, y: 9.5 * T }, { x: 111 * T, y: 39 * T }, { x: 111 * T, y: 68 * T },
+    { x: 48 * T, y: 84 * T }, { x: 13 * T, y: 79 * T }, { x: 96 * T, y: 86 * T },
   ];
 
   /* queries */
@@ -535,6 +604,7 @@ export const map: SiteMap = (() => {
     const floorColors: Record<number, string> = {
       [FL.cell]: '#e8b04a2e', [FL.rot]: '#e8b04a2e', [FL.yard]: '#a0aab91a',
       [FL.utility]: '#d6a46635', [FL.decon]: '#8dd5d53c',
+      [FL.helipad]: '#b8c4d424', [FL.cryo]: '#82d8ff34', [FL.reactor]: '#f0a45a30',
     };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = tiles[idx(x, y)], f = ftype[idx(x, y)];

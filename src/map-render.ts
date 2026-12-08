@@ -55,13 +55,19 @@ const LABELS: MapLabel[] = [
   { t: 'PUMP STATION', x: 14.5, y: 53, s: 14, color: '#edc39680' },
   { t: 'DECONTAMINATION', x: 48, y: 62, s: 15, color: '#a9e8e880' },
   { t: 'TRANSFER DOCK', x: 83.5, y: 56.5, s: 14, color: '#edc39680' },
+  { t: 'HELIPAD  H-01', x: 111, y: 15.8, s: 14, color: '#e6e2d252' },
+  { t: 'CRYO ANNEX', x: 111, y: 24, s: 13, color: '#9ee6ff75' },
+  { t: 'REACTOR CORE', x: 111, y: 52.5, s: 14, color: '#ffb56b7a' },
+  { t: 'BACKUP COMMAND', x: 13.5, y: 74, s: 11, color: '#a8d0ff6e' },
+  { t: 'SUB-LEVEL TRANSIT', x: 48, y: 84, s: 14, color: '#d8dee658' },
+  { t: 'LOWER FREIGHT BAY', x: 100, y: 79.8, s: 13, color: '#edc39675' },
 ];
 
 const FACE = 12;
 const FACE_COLOR: Record<number, string> = {
   [FL.concrete]: '#3b434d', [FL.grate]: '#373f48', [FL.lobby]: '#4f463a', [FL.lab]: '#4d5b6c', [FL.cell]: '#46413a', [FL.rot]: '#3f3329',
   [FL.server]: '#2d3646', [FL.med]: '#4b5f5c', [FL.depot]: '#444b3d', [FL.office]: '#4e4a40', [FL.yard]: '#605f58',
-  [FL.utility]: '#4a5049', [FL.decon]: '#4a626b',
+  [FL.utility]: '#4a5049', [FL.decon]: '#4a626b', [FL.helipad]: '#525458', [FL.cryo]: '#455c6c', [FL.reactor]: '#4c463d',
 };
 
 const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
@@ -281,6 +287,62 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       for (let dy = 12; dy < h - 12; dy += 22) g.fillRect(82 * T, y + dy, 3 * T, 3);
       stripes(g, 82 * T, y + h - 8, 3 * T, 8, 0.7);
     });
+    // East helipad deck markings and H-01 landing circle
+    add(98 * T, 3 * T, 124 * T, 17 * T, g => {
+      const cx = 111 * T, cy = 9.5 * T;
+      stripes(g, 99 * T, 3 * T + 4, 24 * T, 9, 0.48);
+      g.strokeStyle = 'rgba(235,205,110,0.28)'; g.lineWidth = 4;
+      core.circle(g, cx, cy, 4.1 * T); g.stroke();
+      g.strokeStyle = 'rgba(235,235,225,0.22)'; g.lineWidth = 2;
+      g.setLineDash([12, 10]);
+      core.circle(g, cx, cy, 4.6 * T); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = 'rgba(235,205,110,0.24)';
+      g.fillRect(cx - 42, cy - 52, 16, 104);
+      g.fillRect(cx + 26, cy - 52, 16, 104);
+      g.fillRect(cx - 26, cy - 9, 52, 18);
+    });
+    for (let i = 0; i < 4; i++) puddle((101 + rnd() * 20) * T, (4.5 + rnd() * 10) * T, 16 + rnd() * 22);
+    // Cryo annex floor coolant lines and entry strips
+    add(98 * T, 23 * T, 124 * T, 43 * T, g => {
+      g.fillStyle = 'rgba(110,210,255,0.16)';
+      g.fillRect(99 * T, 23 * T + 18, 24 * T, 3);
+      g.fillRect(99 * T, 42 * T + 10, 24 * T, 3);
+      g.fillStyle = 'rgba(130,220,255,0.12)';
+      g.fillRect(108 * T, 29 * T, 6 * T, 5 * T);
+      g.strokeStyle = 'rgba(130,220,255,0.28)'; g.lineWidth = 2;
+      g.strokeRect(108 * T, 29 * T, 6 * T, 5 * T);
+    });
+    // Reactor core hazard borders around turbines
+    for (const [tx, ty] of [[103, 56], [115, 56]]) {
+      add(tx * T - 8, ty * T - 8, (tx + 4) * T + 8, (ty + 4) * T + 10, g => {
+        g.strokeStyle = 'rgba(245,175,80,0.52)'; g.lineWidth = 2;
+        g.strokeRect(tx * T - 6, ty * T - 6, 4 * T + 12, 4 * T + 12);
+      });
+      puddle((tx + 2) * T, (ty + 4.7) * T, 26);
+    }
+    add(98 * T, 51 * T, 124 * T, 74 * T, g => {
+      stripes(g, 99 * T, 51 * T + 4, 24 * T, 8, 0.45);
+      stripes(g, 99 * T, 73 * T + 20, 24 * T, 8, 0.45);
+    });
+    // Sub-level transit twin rail tracks (matching Transfer Dock craft)
+    add(26 * T, 86 * T, 71 * T, 93 * T, g => {
+      const x = 26 * T, w = 45 * T;
+      g.fillStyle = 'rgba(10,12,16,0.48)'; g.fillRect(x, 87 * T, w, 4 * T);
+      g.fillStyle = '#25282c';
+      for (let tx = x + 6; tx < x + w - 6; tx += 18) g.fillRect(tx, 87.2 * T, 5, 3.6 * T);
+      for (const ry of [87.8 * T, 90.2 * T]) {
+        g.fillStyle = '#191d22'; g.fillRect(x, ry - 3, w, 6);
+        g.fillStyle = '#8b95a0'; g.fillRect(x, ry - 1, w, 2);
+      }
+      g.fillStyle = 'rgba(230,185,75,0.45)'; g.fillRect(x, 86.7 * T, w, 3);
+    });
+    // Lower freight bay bay lanes and safety border
+    add(76 * T, 79 * T, 123 * T, 93 * T, g => {
+      stripes(g, 76 * T + 6, 78 * T + 4, 46 * T, 8, 0.48);
+      g.fillStyle = 'rgba(214,164,52,0.22)';
+      g.fillRect(77 * T, 86 * T, 44 * T, 2.5);
+    });
   })();
 
   let logoStamp: HTMLCanvasElement | null = null;
@@ -393,6 +455,27 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
         g.fillStyle = '#242d30';
         for (const bx of [4, T - 6]) for (const by of [4, T - 6]) g.fillRect(px + bx, py + by, 2, 2);
       }
+    } else if (f === FL.helipad) {
+      const b = 46 + v * 0.6;
+      g.fillStyle = rgb(b, b + 2, b + 5); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.22)';
+      if (x % 4 === 0) g.fillRect(px, py, 1, T);
+      if (y % 4 === 0) g.fillRect(px, py, T, 1);
+      g.fillStyle = 'rgba(255,255,255,0.03)';
+      for (let k = 0; k < 4; k++) g.fillRect(px + hash(x, y, 70 + k) * T, py + hash(x, y, 80 + k) * T, 1.5, 1.5);
+    } else if (f === FL.cryo) {
+      const b = 74 + v * 0.4;
+      g.fillStyle = rgb(b - 10, b + 4, b + 16); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(10,28,44,0.24)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
+      g.fillStyle = 'rgba(180,235,255,0.08)'; g.fillRect(px + 2, py + 2, T - 4, 1.2);
+      if (((x + y) & 1) === 0) { g.fillStyle = 'rgba(140,220,255,0.04)'; g.fillRect(px + 4, py + 4, T - 8, T - 8); }
+    } else if (f === FL.reactor) {
+      const tone = 50 + hash(x >> 1, y >> 1, 19) * 7 + v * 0.5;
+      g.fillStyle = rgb(tone + 3, tone, tone - 4); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(px, py, T, 1.5); g.fillRect(px, py, 1.5, T);
+      g.fillStyle = 'rgba(255,190,100,0.04)'; g.fillRect(px + 2, py + 2, T - 4, 1);
+      g.fillStyle = '#25221e';
+      for (const [bx, by] of [[4, 4], [T - 6, 4], [4, T - 6], [T - 6, T - 6]]) g.fillRect(px + bx, py + by, 2, 2);
     } else {
       const b = 42 + v;
       g.fillStyle = rgb(b, b + 1, b + 3); g.fillRect(px, py, T, T);
@@ -626,6 +709,69 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
         block(g, x + 9, y + 7, w - 22, h - 22, '#8a7350', '#62502f', 5, 2);
         g.fillStyle = 'rgba(230,220,190,0.3)'; g.fillRect(x + w / 2 - 6, y + 7, 3, h - 27);
         break;
+      case PR.turbine: {
+        block(g, x + 4, y + 4, w - 8, h - 8, '#4e483d', '#2b2722', 9, 5);
+        const cx = x + w / 2, cy = y + h / 2 - 8;
+        g.fillStyle = '#1b1f24'; core.circle(g, cx, cy + 2, 42); g.fill();
+        const ring = g.createLinearGradient(cx - 38, cy - 38, cx + 38, cy + 38);
+        ring.addColorStop(0, '#96805a'); ring.addColorStop(0.5, '#595c57'); ring.addColorStop(1, '#313538');
+        g.fillStyle = ring; core.circle(g, cx, cy, 38); g.fill();
+        g.fillStyle = '#11161b'; core.circle(g, cx, cy, 26); g.fill();
+        for (let i = 0; i < 10; i++) {
+          const a = i * (core.TAU / 10);
+          g.save(); g.translate(cx, cy); g.rotate(a);
+          g.fillStyle = i & 1 ? '#707880' : '#4a525a';
+          g.fillRect(6, -2.2, 18, 4.4);
+          g.restore();
+        }
+        const coreGlow = g.createRadialGradient(cx, cy, 0, cx, cy, 14);
+        coreGlow.addColorStop(0, '#a6f4ff'); coreGlow.addColorStop(0.55, '#46b4e6'); coreGlow.addColorStop(1, '#1a384c');
+        g.fillStyle = coreGlow; core.circle(g, cx, cy, 11); g.fill();
+        stripes(g, x + 10, y + h - 20, w - 20, 6, 0.78);
+        screen(g, cx - 16, y + 10, 32, 9, '#ffb547');
+        break;
+      }
+      case PR.cryoPod: {
+        block(g, x + 3, y + 3, w - 6, h - 6, '#7a94a6', '#384b58', 8, 5);
+        block(g, x + 8, y + 9, w - 16, h - 24, '#1b3546', '#14232d', 5, 7);
+        const glass = g.createLinearGradient(x + 12, y + 12, x + w - 12, y + h - 28);
+        glass.addColorStop(0, '#bfefff'); glass.addColorStop(0.42, '#4ba2cc'); glass.addColorStop(1, '#17384d');
+        g.fillStyle = glass; core.rr(g, x + 12, y + 12, w - 24, h - 36, 6); g.fill();
+        g.strokeStyle = 'rgba(235,252,255,0.6)'; g.lineWidth = 1.8;
+        g.beginPath(); g.moveTo(x + 17, y + 18); g.lineTo(x + 17, y + h - 32); g.stroke();
+        g.fillStyle = '#9fe8ff'; g.fillRect(x + 12, y + h - 24, w - 24, 2);
+        screen(g, x + w / 2 - 10, y + h - 17, 20, 7, '#7ee8ff');
+        break;
+      }
+      case PR.console:
+        block(g, x + 2, y + 2, w - 4, h - 5, '#303740', '#1b2026', 6);
+        g.fillStyle = '#404a56'; g.fillRect(x + 6, y + 4, w - 12, 3);
+        for (let i = 0; i < p.w; i++) {
+          screen(g, x + i * T + 5, y + 7, T - 10, 10, i === 1 ? 'rgba(255,180,85,0.55)' : 'rgba(100,200,255,0.5)');
+          g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + i * T + 7, y + 19, T - 14, 3);
+        }
+        break;
+      case PR.railCar:
+        g.fillStyle = 'rgba(0,0,0,0.48)'; core.rr(g, x + 5, y + 8, w - 6, h - 6, 4); g.fill();
+        block(g, x + 2, y + 3, w - 4, h - 6, '#50565c', '#2c3136', 6, 3);
+        g.fillStyle = 'rgba(0,0,0,0.32)';
+        for (let i = x + 12; i < x + w - 10; i += 14) g.fillRect(i, y + 5, 2, h - 15);
+        block(g, x + 12, y + 8, w * 0.42, h - 22, '#735838', '#4d3922', 5, 2);
+        block(g, x + w * 0.56, y + 8, w * 0.34, h - 22, '#3d586e', '#263948', 5, 2);
+        stripes(g, x + 4, y + h - 12, w - 8, 4, 0.72);
+        break;
+      case PR.radar: {
+        block(g, x + 4, y + 4, w - 8, h - 8, '#555a60', '#31353a', 6, 5);
+        const cx = x + w / 2, cy = y + h / 2 - 4;
+        g.fillStyle = '#24282d'; core.circle(g, cx, cy, 18); g.fill();
+        const dish = g.createLinearGradient(cx - 16, cy - 16, cx + 16, cy + 16);
+        dish.addColorStop(0, '#cfd6de'); dish.addColorStop(0.55, '#86909a'); dish.addColorStop(1, '#4c545c');
+        g.fillStyle = dish; core.ellipse(g, cx, cy, 16, 12, -0.5); g.fill();
+        g.strokeStyle = '#2a2f36'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(cx - 8, cy + 5); g.lineTo(cx, cy - 5); g.lineTo(cx + 8, cy + 5); g.stroke();
+        g.fillStyle = '#e9a23b'; core.circle(g, cx, cy - 5, 2.5); g.fill();
+        break;
+      }
     }
   }
 

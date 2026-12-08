@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.6',
+    date: '2026-12-08',
+    title: {
+      en: 'Expanded Site-109 East and Sub-Level Sectors',
+      zh: '扩展 Site-109 东翼与深南地下防线扇区',
+    },
+    items: {
+      en: [
+        'Expanded the site grid to 128x98 while keeping original sector coordinates intact adding Helipad H-01 Cryo Annex Reactor Core Backup Command Sub-Level Transit and Lower Freight Bay with 4 additional tactical supply lockers',
+        'Added matching procedural floor finishes and hand-crafted industrial props including turbines cryo pods multi-screen consoles tracked railcars and radar dishes',
+      ],
+      zh: [
+        '保持原有扇区坐标不变将站点扩建至 128x98 新增停机坪 H-01 低温研究区 反应堆核心区 备用指挥中心 地下轻轨站台与下层货运库并新增 4 处可用战术补给柜',
+        '高度延续原版工业美术风格与质感 新增停机坪/冷库/反应堆地砖 以及涡轮冷却机组 冰冷休眠舱 多屏中控台 轻轨平板车与对空雷达等高精道具',
+      ],
+    },
+  },
+  {
     version: '0.7.5',
     date: '2026-12-07',
     title: {

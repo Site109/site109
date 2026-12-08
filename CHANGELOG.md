@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.6] - 2026-12-08
+
+### Added
+- **Site-109 Sector Expansion (`src/map.ts`, `src/map-const.ts`, `src/map-render.ts`, `src/render.ts`)**:
+  - Expanded the facility layout from `96x76` to `128x98` while preserving all existing `(0..94, 0..74)` room and containment coordinates for seamless save compatibility.
+  - Added 6 interconnected sectors: East **Helipad H-01** (with expanded East intrusion routes), **Cryo Annex**, **Reactor Core**, South **Backup Command**, **Sub-Level Transit** twin-rail station, and **Lower Freight Bay**, plus 4 new interactive ammo/armor lockers (10 total) and updated menu camera tour.
+  - Authored matching procedural floor materials (`FL.helipad`, `FL.cryo`, `FL.reactor`) and 5 industrial props (`PR.turbine`, `PR.cryoPod`, `PR.console`, `PR.railCar`, `PR.radar`) built with the exact existing `block()`, `stripes()`, `screen()`, and deterministic wear/shadow styling.
+
 ## [0.7.5] - 2026-12-07
 
 ### Improved
