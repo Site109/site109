@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.9] - 2026-12-09
+
+### Changed
+- **Surveillance Start Page & Mainstream Game Lobby (`index.html`, `css/main.css`, `src/ui.ts`, `src/session.ts`, `src/render.ts`, `src/pwa.ts`, `src/i18n.ts`)**:
+  - Separated the live Site-109 corridor surveillance tour into a dedicated `'start'` title screen (`#start`) before entering the lobby.
+  - Rebuilt `#menu` into a flat-layered Command Lobby hub with top navigation (`Lobby`, `Manual`, `Leaderboard`, `Changelog`, `Credits`, `Settings`, `Account`, `Surveillance`), left Operative & Guides column, center Sector Briefing stage, and right Deployment Console, adapted across desktop, mobile portrait, and mobile landscape.
+
 ## [0.7.8] - 2026-12-09
 
 ### Changed

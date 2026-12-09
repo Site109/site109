@@ -248,7 +248,7 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
     }
   };
 
-  const safeToReload = () => session.state === 'menu' || (session.state === 'settings' && document.getElementById('hud')?.hidden !== false);
+  const safeToReload = () => session.state === 'start' || session.state === 'menu' || (session.state === 'settings' && document.getElementById('hud')?.hidden !== false);
   const triggerUpdate = () => {
     if (!registration?.waiting || !safeToReload()) return;
     applyingUpdate = true;
@@ -278,7 +278,7 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
   settingsChangelog.addEventListener('click', () => { openChangelog?.(); }, { signal });
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && session.state === 'menu') void checkForUpdates(false);
+    if (!document.hidden && (session.state === 'start' || session.state === 'menu')) void checkForUpdates(false);
   }, { signal });
   window.addEventListener('online', () => { void checkForUpdates(false); }, { signal });
 
@@ -287,6 +287,7 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
     if (feedbackKey) setFeedback(feedbackKey);
   };
   document.getElementById('language')?.addEventListener('click', onLangChange, { signal });
+  document.getElementById('start-language')?.addEventListener('click', onLangChange, { signal });
   document.getElementById('set-language')?.addEventListener('change', onLangChange, { signal });
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {

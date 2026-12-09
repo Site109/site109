@@ -120,7 +120,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       screen.hidden = screen !== active && !(screen.id === 'menu' && menuBackground);
       screen.inert = screen !== active;
     }
-    $('hud').hidden = !run || state === 'menu';
+    $('hud').hidden = !run || state === 'menu' || state === 'start';
     $('pause-open').tabIndex = state === 'play' ? 0 : -1;
     const inCoopRun = !!(run?.coop?.connected || run?.coop?.reconnecting);
     $('pause-coop-leave').hidden = !inCoopRun;
@@ -150,6 +150,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       $(id).setAttribute('aria-label', dismissLabel);
     }
     text('language', core.settings.lang === 'zh' ? 'English' : '简体中文');
+    text('start-language', core.settings.lang === 'zh' ? 'English' : '简体中文');
+    const appVersion = typeof __APP_VERSION__ === 'string' ? 'v' + __APP_VERSION__ : 'v0.7.8';
+    text('start-version', appVersion);
+    text('lobby-version', appVersion);
     $('set-language').value = core.settings.lang;
     const difficulty = data.DIFFS[core.settings.difficulty] || data.DIFFS[1];
     $(difficulty.id).checked = true;
@@ -161,6 +165,17 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       record[selectRecord(true, selectedCollective, difficulty.id)] || 0,
     );
     text('best', best ? core.fmt(best) : t('best_none'));
+    text('lobby-operator-name', account.username || t('lobby_guest'));
+    text('lobby-account-btn', t(account.username ? 'lobby_account_manage' : 'lobby_account_signin'));
+    $('lobby-account-btn').hidden = !account.online;
+    text('lobby-best-scope', `${t(selectedCollective ? 'mode_collective' : 'mode_solo')} · ${t('diff_' + difficulty.id)}`);
+    text('lobby-title', `${t(selectedCollective ? 'mode_collective' : 'mode_solo')} · ${t('diff_' + difficulty.id)}`);
+    text('lobby-stage-desc', t(selectedCollective ? 'lobby_mode_collective_note' : 'lobby_mode_solo_note'));
+    text('lobby-stage-waves', t('lobby_waves_10'));
+    text('lobby-stage-threat', t(`lobby_${difficulty.id}_mul`));
+    const startResume = $('start-resume-badge');
+    startResume.hidden = !checkpoint;
+    if (checkpoint) text('start-resume-badge', t('start_resume_ready', { n: checkpoint.wave + 1 }));
     const resumeBtn = $('resume-run');
     resumeBtn.hidden = !checkpoint;
     if (checkpoint) {
@@ -878,6 +893,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     onApiReady() {
       $('leaderboard-open').hidden = false;
       $('report-leaderboard').hidden = false;
+      $('lobby-account-btn').hidden = false;
     },
   }, signal);
 
@@ -889,6 +905,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     account.syncSettings(core.cloudSettingsSnapshot());
   }
 
+  on('enter-lobby', () => { audio.init(); show('menu', 'begin'); });
+  on('start-open', () => show('start', 'enter-lobby'));
+  on('start-language', () => setLanguage(core.settings.lang === 'zh' ? 'en' : 'zh'));
+  on('lobby-account-btn', () => $('account-open').click());
   on('begin', () => launch(false));
   on('endless', () => launch(true));
   on('resume-run', resumeSavedRun);
@@ -1274,7 +1294,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     }
   }
 
-  show('menu');
+  show('start', 'enter-lobby');
   return {
     update,
     openChangelog: () => {

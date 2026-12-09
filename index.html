@@ -37,28 +37,194 @@
     </div>
   </div>
 
-  <main id="menu" class="screen menu ui-layer" aria-labelledby="main-title">
-    <div class="surveillance" aria-hidden="true"></div>
-    <header class="masthead">
+  <section id="start" class="screen start-screen ui-layer" aria-labelledby="start-title">
+    <div class="start-scrim" aria-hidden="true"></div>
+    <header class="masthead start-masthead">
       <div class="identity">
         <span class="seal" aria-hidden="true"></span>
         <div><strong data-i18n="brand"></strong><span data-i18n="connection"></span></div>
       </div>
       <div class="masthead-actions">
-        <button type="button" class="language flat" id="account-open" data-i18n="account_open" hidden></button>
-        <button type="button" class="language flat" id="language"></button>
+        <span class="start-version-pill" id="start-version"></span>
+        <button type="button" class="language flat" id="start-language"></button>
       </div>
     </header>
 
-    <div class="hero">
-      <div class="hero-main">
-        <div class="hero-head">
-          <div class="incident"><span class="signal"></span><span data-i18n="incident"></span></div>
-          <h1 id="main-title"><span data-i18n="title_site"></span><strong data-i18n="title_main"></strong></h1>
-          <p class="hero-tagline" data-i18n="tagline"></p>
-        </div>
+    <aside class="feed-label" aria-hidden="true">
+      <div><span class="signal"></span><span data-i18n="feed_live"></span></div>
+      <span data-i18n="feed_name"></span>
+    </aside>
+    <div class="site-status" aria-hidden="true">
+      <span data-i18n="hud_cells"></span>
+      <span>A <i></i> 173</span><span>B <i></i> 049</span><span>C <i></i> 106</span>
+    </div>
 
-        <div class="deploy-console">
+    <div class="start-hero">
+      <div class="incident"><span class="signal"></span><span data-i18n="incident"></span></div>
+      <h1 id="start-title"><span data-i18n="title_site"></span><strong data-i18n="title_main"></strong></h1>
+      <p class="hero-tagline" data-i18n="tagline"></p>
+      <div class="start-cta-row">
+        <button type="button" class="primary start-enter-btn" id="enter-lobby" data-i18n="start_enter"></button>
+        <span class="start-resume-badge" id="start-resume-badge" hidden></span>
+      </div>
+      <p class="start-hint" data-i18n="start_hint"></p>
+    </div>
+  </section>
+
+  <main id="menu" class="screen lobby ui-layer" aria-labelledby="lobby-title" hidden>
+    <div class="lobby-backdrop" aria-hidden="true"></div>
+    <header class="lobby-topbar">
+      <div class="lobby-brand">
+        <div class="identity">
+          <span class="seal" aria-hidden="true"></span>
+          <div><strong data-i18n="title_site"></strong><span data-i18n="lobby_tag"></span></div>
+        </div>
+        <button type="button" class="flat lobby-cam-btn" id="start-open">
+          <span class="signal"></span><span data-i18n="lobby_surveillance"></span>
+        </button>
+      </div>
+
+      <nav class="lobby-nav" aria-label="Lobby navigation">
+        <span class="lobby-nav-tab active" aria-current="page" data-i18n="lobby_overview"></span>
+        <button type="button" class="lobby-nav-tab" id="manual-open" data-i18n="menu_manual"></button>
+        <button type="button" class="lobby-nav-tab" id="leaderboard-open" data-i18n="menu_leaderboard" hidden></button>
+        <button type="button" class="lobby-nav-tab" id="changelog-open" data-i18n="menu_changelog"></button>
+        <button type="button" class="lobby-nav-tab" id="credits-open" data-i18n="menu_credits"></button>
+      </nav>
+
+      <div class="masthead-actions lobby-utils">
+        <button type="button" class="flat lobby-util-btn" id="update-game" data-i18n="pwa_update" hidden></button>
+        <button type="button" class="flat lobby-util-btn" id="account-open" data-i18n="account_open" hidden></button>
+        <button type="button" class="flat lobby-util-btn" id="settings-open" data-i18n="menu_settings"></button>
+        <button type="button" class="language flat lobby-util-btn" id="language"></button>
+      </div>
+    </header>
+
+    <div class="lobby-workspace">
+      <aside class="lobby-aside">
+        <section class="lobby-card operator-card" aria-label="Operator profile">
+          <div class="lobby-card-head">
+            <span class="eyebrow" data-i18n="lobby_operator"></span>
+            <button type="button" class="flat lobby-inline-action" id="lobby-account-btn" hidden></button>
+          </div>
+          <strong class="operator-name" id="lobby-operator-name"></strong>
+          <div class="lobby-record-box">
+            <div class="lobby-record-meta">
+              <span data-i18n="best"></span>
+              <em id="lobby-best-scope"></em>
+            </div>
+            <b id="best"></b>
+          </div>
+        </section>
+
+        <div class="launch-guide">
+          <div id="update-guide" class="guide-card" hidden>
+            <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 12a8 8 0 10-2.3 5.65M20 4v5h-5"/>
+            </svg>
+            <div class="guide-body">
+              <strong data-i18n="pwa_update_title"></strong>
+              <span id="update-guide-hint" data-i18n="pwa_update_hint"></span>
+            </div>
+            <button type="button" class="flat guide-note" id="update-guide-changelog" data-i18n="menu_changelog"></button>
+            <button type="button" class="secondary guide-action" id="update-guide-apply" data-i18n="pwa_update_now"></button>
+            <button type="button" class="guide-dismiss" id="update-dismiss" aria-label="Dismiss">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          </div>
+          <div id="updated-guide" class="guide-card" hidden>
+            <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 13l4 4L19 7"/>
+            </svg>
+            <div class="guide-body">
+              <strong id="updated-title"></strong>
+              <span data-i18n="pwa_updated_sub"></span>
+            </div>
+            <button type="button" class="secondary guide-action" id="updated-changelog" data-i18n="pwa_view_notes"></button>
+            <button type="button" class="guide-dismiss" id="updated-dismiss" aria-label="Dismiss">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          </div>
+          <div id="account-guide" class="guide-card" hidden>
+            <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="9.5" cy="7.5" r="3.5"/>
+              <path d="M3.5 19.5a6 6 0 0112 0M18.5 8v5M16 10.5h5"/>
+            </svg>
+            <div class="guide-body">
+              <strong data-i18n="account_guide_title"></strong>
+              <span data-i18n="account_guide_sub"></span>
+            </div>
+            <button type="button" class="secondary guide-action" id="account-guide-open" data-i18n="account_guide_btn"></button>
+            <button type="button" class="guide-dismiss" id="account-guide-dismiss" aria-label="Dismiss">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          </div>
+          <div id="landscape-guide" class="guide-card landscape-hint">
+            <svg class="guide-icon rotate-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="7" y="3" width="10" height="18" rx="2"/>
+              <line x1="10.5" y1="18" x2="13.5" y2="18"/>
+            </svg>
+            <div class="guide-body">
+              <strong data-i18n="rotate_title"></strong>
+              <span data-i18n="rotate_sub"></span>
+            </div>
+            <button type="button" class="guide-dismiss" id="landscape-dismiss" aria-label="Dismiss">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          </div>
+          <div id="install-guide" class="guide-card" hidden>
+            <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v11m0 0l-4-4m4 4l4-4M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/>
+            </svg>
+            <div class="guide-body">
+              <strong id="install-title" data-i18n="pwa_install_title"></strong>
+              <span id="install-hint" data-i18n="pwa_offline_play"></span>
+              <div id="install-steps" class="install-steps" hidden>
+                <span class="step-chip">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M8 2.5L5.2 5.3M8 2.5l2.8 2.8M3.5 7.5v5.5a1 1 0 001 1h7a1 1 0 001-1V7.5"/></svg>
+                  <span data-i18n="pwa_ios_s1"></span>
+                </span>
+                <svg class="step-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5L8 6 4 9.5"/></svg>
+                <span class="step-chip">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M8 5.2v5.6M5.2 8h5.6"/></svg>
+                  <span data-i18n="pwa_ios_s2"></span>
+                </span>
+              </div>
+            </div>
+            <button type="button" class="secondary guide-action" id="install-game" data-i18n="pwa_install" aria-describedby="install-hint" hidden></button>
+            <button type="button" class="guide-dismiss" id="install-dismiss" aria-label="Dismiss">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <section class="lobby-stage" aria-live="polite">
+        <div class="stage-badge-row">
+          <span class="incident stage-incident"><span class="signal"></span><span data-i18n="incident"></span></span>
+          <span class="stage-vector-pill" data-i18n="lobby_vectors"></span>
+        </div>
+        <h1 id="lobby-title" class="lobby-stage-title"></h1>
+        <p class="stage-desc" id="lobby-stage-desc"></p>
+        <div class="stage-metrics">
+          <div class="stage-metric">
+            <span data-i18n="hud_cells"></span>
+            <strong data-i18n="lobby_cells_list"></strong>
+          </div>
+          <div class="stage-metric">
+            <span data-i18n="lobby_grid"></span>
+            <strong>164 × 124</strong>
+          </div>
+          <div class="stage-metric">
+            <span id="lobby-stage-waves"></span>
+            <strong id="lobby-stage-threat"></strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="lobby-dock">
+        <div class="deploy-console lobby-console">
+          <span class="eyebrow console-title" data-i18n="lobby_deploy_title"></span>
           <div class="console-config">
             <fieldset class="difficulty op-mode">
               <legend data-i18n="mode_label"></legend>
@@ -80,116 +246,19 @@
             </fieldset>
           </div>
 
+          <button type="button" class="secondary resume-banner-btn" id="resume-run" hidden></button>
+
           <div class="launch-actions">
             <button type="button" class="primary" id="begin" data-i18n="menu_start"></button>
-            <button type="button" class="secondary" id="resume-run" hidden></button>
             <button type="button" class="secondary" id="endless" data-i18n="menu_endless"></button>
             <button type="button" class="secondary coop-entry" id="coop-open"><span data-i18n="menu_coop"></span><em class="beta-badge">BETA</em></button>
           </div>
         </div>
-      </div>
-
-      <div class="launch-guide">
-        <div id="update-guide" class="guide-card" hidden>
-          <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20 12a8 8 0 10-2.3 5.65M20 4v5h-5"/>
-          </svg>
-          <div class="guide-body">
-            <strong data-i18n="pwa_update_title"></strong>
-            <span id="update-guide-hint" data-i18n="pwa_update_hint"></span>
-          </div>
-          <button type="button" class="flat guide-note" id="update-guide-changelog" data-i18n="menu_changelog"></button>
-          <button type="button" class="secondary guide-action" id="update-guide-apply" data-i18n="pwa_update_now"></button>
-          <button type="button" class="guide-dismiss" id="update-dismiss" aria-label="Dismiss">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-          </button>
-        </div>
-        <div id="updated-guide" class="guide-card" hidden>
-          <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 13l4 4L19 7"/>
-          </svg>
-          <div class="guide-body">
-            <strong id="updated-title"></strong>
-            <span data-i18n="pwa_updated_sub"></span>
-          </div>
-          <button type="button" class="secondary guide-action" id="updated-changelog" data-i18n="pwa_view_notes"></button>
-          <button type="button" class="guide-dismiss" id="updated-dismiss" aria-label="Dismiss">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-          </button>
-        </div>
-        <div id="account-guide" class="guide-card" hidden>
-          <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="9.5" cy="7.5" r="3.5"/>
-            <path d="M3.5 19.5a6 6 0 0112 0M18.5 8v5M16 10.5h5"/>
-          </svg>
-          <div class="guide-body">
-            <strong data-i18n="account_guide_title"></strong>
-            <span data-i18n="account_guide_sub"></span>
-          </div>
-          <button type="button" class="secondary guide-action" id="account-guide-open" data-i18n="account_guide_btn"></button>
-          <button type="button" class="guide-dismiss" id="account-guide-dismiss" aria-label="Dismiss">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-          </button>
-        </div>
-        <div id="landscape-guide" class="guide-card landscape-hint">
-          <svg class="guide-icon rotate-svg" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="7" y="3" width="10" height="18" rx="2"/>
-            <line x1="10.5" y1="18" x2="13.5" y2="18"/>
-          </svg>
-          <div class="guide-body">
-            <strong data-i18n="rotate_title"></strong>
-            <span data-i18n="rotate_sub"></span>
-          </div>
-          <button type="button" class="guide-dismiss" id="landscape-dismiss" aria-label="Dismiss">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-          </button>
-        </div>
-        <div id="install-guide" class="guide-card" hidden>
-          <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 3v11m0 0l-4-4m4 4l4-4M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/>
-          </svg>
-          <div class="guide-body">
-            <strong id="install-title" data-i18n="pwa_install_title"></strong>
-            <span id="install-hint" data-i18n="pwa_offline_play"></span>
-            <div id="install-steps" class="install-steps" hidden>
-              <span class="step-chip">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M8 2.5L5.2 5.3M8 2.5l2.8 2.8M3.5 7.5v5.5a1 1 0 001 1h7a1 1 0 001-1V7.5"/></svg>
-                <span data-i18n="pwa_ios_s1"></span>
-              </span>
-              <svg class="step-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5L8 6 4 9.5"/></svg>
-              <span class="step-chip">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M8 5.2v5.6M5.2 8h5.6"/></svg>
-                <span data-i18n="pwa_ios_s2"></span>
-              </span>
-            </div>
-          </div>
-          <button type="button" class="secondary guide-action" id="install-game" data-i18n="pwa_install" aria-describedby="install-hint" hidden></button>
-          <button type="button" class="guide-dismiss" id="install-dismiss" aria-label="Dismiss">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-          </button>
-        </div>
-      </div>
+      </section>
     </div>
 
-    <aside class="feed-label" aria-hidden="true">
-      <div><span class="signal"></span><span data-i18n="feed_live"></span></div>
-      <span data-i18n="feed_name"></span>
-    </aside>
-    <div class="site-status" aria-hidden="true">
-      <span data-i18n="hud_cells"></span>
-      <span>A <i></i> 173</span><span>B <i></i> 049</span><span>C <i></i> 106</span>
-    </div>
-
-    <footer class="menu-footer">
-      <nav aria-label="Site terminal">
-        <button type="button" class="flat" id="manual-open" data-i18n="menu_manual"></button>
-        <button type="button" class="flat" id="leaderboard-open" data-i18n="menu_leaderboard" hidden></button>
-        <button type="button" class="flat" id="settings-open" data-i18n="menu_settings"></button>
-        <button type="button" class="flat" id="changelog-open" data-i18n="menu_changelog"></button>
-        <button type="button" class="flat" id="credits-open" data-i18n="menu_credits"></button>
-        <button type="button" class="flat" id="update-game" data-i18n="pwa_update" hidden></button>
-      </nav>
-      <div class="record"><span data-i18n="best"></span> <b id="best"></b></div>
+    <footer class="lobby-footer">
+      <span class="lobby-ver" id="lobby-version"></span>
       <span class="motto" data-i18n="title_sub"></span>
     </footer>
   </main>
@@ -608,6 +677,7 @@
   <p id="server-required" hidden>Serve this game over HTTP or HTTPS to play</p>
   <script>
     if (location.protocol === 'file:') {
+      document.getElementById('start').hidden = true;
       document.getElementById('menu').hidden = true;
       document.getElementById('server-required').hidden = false;
     }

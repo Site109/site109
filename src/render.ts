@@ -937,11 +937,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     const k = cam.set ? 1 - Math.exp(-dt * 1.4) : 1;
     cam.x += (focus.x - cam.x) * k; cam.y += (focus.y - cam.y) * k; cam.set = true;
     const z = view.zoom;
-    view.zoom = z * 1.1;
-    // Keep the focus clear of the menu copy: to its right on wide screens, above it on tall ones
+    view.zoom = z * (session.state === 'start' ? 1.08 : 1.02);
     const wide = view.w > view.h && view.w >= 900;
-    view.x = cam.x - (wide ? view.w * 0.14 : 0) / view.zoom;
-    view.y = cam.y + (wide ? 0 : view.h * 0.24) / view.zoom;
+    view.x = cam.x - (session.state === 'start' && wide ? view.w * 0.08 : 0) / view.zoom;
+    view.y = cam.y + (session.state === 'start' && !wide ? view.h * 0.14 : 0) / view.zoom;
     view.sx = view.sy = 0;
     render(idle, t, null, true);
     view.zoom = z;

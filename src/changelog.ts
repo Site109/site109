@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.9',
+    date: '2026-12-09',
+    title: {
+      en: 'Surveillance Start Screen and Mainstream Command Lobby',
+      zh: '实时监控开始页与主流游戏大厅 UI/UX 重构',
+    },
+    items: {
+      en: [
+        'Moved the live facility surveillance feed into a dedicated pre-lobby start screen with direct entry into the command hub',
+        'Rebuilt the main menu into a flat-layered three-column tactical lobby featuring top navigation tabs operative profile dock sector telemetry and deployment console',
+      ],
+      zh: [
+        '将原有的实时巡逻监控画面独立为进入大厅前的开始页面 保留现场遥测与入口引导',
+        '参照主流战术游戏重构扁平层级游戏大厅 整合顶部导航栏 特工档案区 行动态势中枢与部署终端',
+      ],
+    },
+  },
+  {
     version: '0.7.8',
     date: '2026-12-09',
     title: {
