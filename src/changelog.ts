@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.8',
+    date: '2026-12-09',
+    title: {
+      en: 'Tactical FOV Rebalance and Multi-Sector GOC Breach Routes',
+      zh: '视野区间平衡调整与多方向 GOC 入侵点扩展',
+    },
+    items: {
+      en: [
+        'Tuned desktop and mobile camera zoom bounds look-ahead reach and tactical flashlight/aura range for the expanded 164x124 facility',
+        'Added South subterranean GOC breach vector (S) and expanded West and East perimeter entry points across newly opened sectors',
+      ],
+      zh: [
+        '根据 164x124 扩展地图重新平衡桌面端与移动端相机视野倍率 并同步放大战术手电光照半径与瞄准前瞻距离',
+        '新增南翼地下入侵矢量 (S) 并在东西外环新扩建扇区增设多处 GOC 破门入侵点',
+      ],
+    },
+  },
+  {
     version: '0.7.7',
     date: '2026-12-09',
     title: {

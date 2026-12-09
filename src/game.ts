@@ -1581,7 +1581,7 @@ export class Operation {
   }
 
   deployHunterSquad(cell: ContainmentCell) {
-    const sides: readonly EntrySide[] = ['N', 'W', 'E'];
+    const sides: readonly EntrySide[] = ['N', 'W', 'E', 'S'];
     const ordered = [...sides].sort((a, b) => {
       const pa = siteMap.entries[a][0];
       const pb = siteMap.entries[b][0];

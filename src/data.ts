@@ -45,7 +45,7 @@ export const ALLY: Record<AllyUnitType, AllyDefinition> = ALLY_TABLE;
 export const COLLECTIVE_ENEMY_MUL = 2.65;
 export const COLLECTIVE_MAX_ALLIES = 16;
 
-export type EntrySide = 'N' | 'W' | 'E';
+export type EntrySide = 'N' | 'W' | 'E' | 'S';
 export interface Wave {
   units: Partial<Record<EnemyType, number>>;
   spawns: EntrySide[];
@@ -119,15 +119,15 @@ export const ENEMY: Record<EnemyType, EnemyDefinition> = ENEMY_TABLE;
 /* Scripted operation, waves 1 to 10 */
 export const WAVES: Wave[] = [
   { units: { trooper: 7 }, spawns: ['N'] },
-  { units: { trooper: 8, breacher: 3, sapper: 2 }, spawns: ['N'] },
-  { units: { trooper: 8, breacher: 3, sapper: 3, marksman: 2 }, spawns: ['N', 'W'] },
-  { units: { trooper: 8, breacher: 4, sapper: 3, marksman: 2, shield: 2, drone: 4 }, spawns: ['N', 'W'] },
-  { units: { trooper: 6, drone: 5, sapper: 2 }, boss: 'exo', spawns: ['N', 'W'] },
-  { units: { trooper: 8, breacher: 4, sapper: 4, marksman: 2, shield: 2, adept: 2 }, spawns: ['N', 'W', 'E'] },
-  { units: { trooper: 10, breacher: 5, sapper: 5, marksman: 3, shield: 3, adept: 3, drone: 6 }, spawns: ['N', 'W', 'E'], elite: 0.15 },
-  { units: { trooper: 6, breacher: 6, sapper: 7, drone: 16 }, spawns: ['N', 'W', 'E'], elite: 0.2 },
-  { units: { trooper: 12, breacher: 6, sapper: 6, marksman: 4, shield: 4, adept: 4, drone: 8 }, spawns: ['N', 'W', 'E'], elite: 0.3 },
-  { units: { trooper: 8, shield: 3, sapper: 4, adept: 4, drone: 6 }, boss: 'archon', spawns: ['N', 'W', 'E'], elite: 0.3 },
+  { units: { trooper: 8, breacher: 3, sapper: 2 }, spawns: ['N', 'W'] },
+  { units: { trooper: 8, breacher: 3, sapper: 3, marksman: 2 }, spawns: ['N', 'W', 'E'] },
+  { units: { trooper: 8, breacher: 4, sapper: 3, marksman: 2, shield: 2, drone: 4 }, spawns: ['N', 'W', 'E'] },
+  { units: { trooper: 6, drone: 5, sapper: 2 }, boss: 'exo', spawns: ['N', 'W', 'E'] },
+  { units: { trooper: 8, breacher: 4, sapper: 4, marksman: 2, shield: 2, adept: 2 }, spawns: ['N', 'W', 'E', 'S'] },
+  { units: { trooper: 10, breacher: 5, sapper: 5, marksman: 3, shield: 3, adept: 3, drone: 6 }, spawns: ['N', 'W', 'E', 'S'], elite: 0.15 },
+  { units: { trooper: 6, breacher: 6, sapper: 7, drone: 16 }, spawns: ['N', 'W', 'E', 'S'], elite: 0.2 },
+  { units: { trooper: 12, breacher: 6, sapper: 6, marksman: 4, shield: 4, adept: 4, drone: 8 }, spawns: ['N', 'W', 'E', 'S'], elite: 0.3 },
+  { units: { trooper: 8, shield: 3, sapper: 4, adept: 4, drone: 6 }, boss: 'archon', spawns: ['N', 'W', 'E', 'S'], elite: 0.3 },
 ];
 export const FINAL_WAVE = 10;
 
@@ -140,7 +140,7 @@ export const buildWave = function (n: number, _endless: boolean, collective = fa
   if (n <= WAVES.length) {
     const wave = WAVES[n - 1];
     const spawns: EntrySide[] = collective
-      ? (n === 1 ? ['N', 'W'] : ['N', 'W', 'E'])
+      ? (n === 1 ? ['N', 'W'] : n === 2 ? ['N', 'W', 'E'] : ['N', 'W', 'E', 'S'])
       : [...wave.spawns];
     def = { ...wave, units: { ...wave.units }, spawns };
   } else {
@@ -158,7 +158,7 @@ export const buildWave = function (n: number, _endless: boolean, collective = fa
       units[t] = (units[t] || 0) + 1;
       spent += cost[t];
     }
-    def = { units, spawns: ['N', 'W', 'E'], elite: Math.min(0.75, 0.3 + k * 0.04) };
+    def = { units, spawns: ['N', 'W', 'E', 'S'], elite: Math.min(0.75, 0.3 + k * 0.04) };
     if (n % 5 === 0) def.boss = (n / 5) % 2 === 1 ? 'exo' : 'archon';
     def.hpMul = 1 + k * 0.07;
   }

@@ -33,11 +33,11 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   const FONT = core.FONT;
   let vignette: CanvasGradient;
 
-  const auraGrad = lctx.createRadialGradient(0, 0, 0, 0, 0, 210);
+  const auraGrad = lctx.createRadialGradient(0, 0, 0, 0, 0, 245);
   auraGrad.addColorStop(0, 'rgba(255,236,210,0.62)');
   auraGrad.addColorStop(1, 'rgba(255,236,210,0)');
 
-  const coneGrad = lctx.createRadialGradient(0, 0, 0, 0, 0, 620);
+  const coneGrad = lctx.createRadialGradient(0, 0, 0, 0, 0, 700);
   coneGrad.addColorStop(0, 'rgba(255,244,222,0.95)');
   coneGrad.addColorStop(0.45, 'rgba(255,240,214,0.6)');
   coneGrad.addColorStop(1, 'rgba(255,240,214,0)');
@@ -67,8 +67,8 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     lc.width = Math.ceil(view.w * lightScale) + 2;
     lc.height = Math.ceil(view.h * lightScale) + 2;
     view.zoom = mobileMode
-      ? core.clamp(Math.min(view.w / 1240, view.h / 760), 0.46, 1.45)
-      : core.clamp(Math.min(view.w / 1120, view.h / 700), 0.56, 1.45);
+      ? core.clamp(Math.min(view.w / 1320, view.h / 820), 0.50, 1.05)
+      : core.clamp(Math.min(view.w / 1280, view.h / 800), 0.62, 1.15);
     for (const l of M.lamps) l.grad = null;
     const g = ctx.createRadialGradient(view.w / 2, view.h / 2, Math.min(view.w, view.h) * 0.3, view.w / 2, view.h / 2, Math.hypot(view.w, view.h) * 0.6);
     g.addColorStop(0, 'rgba(6,8,10,0)');
@@ -408,10 +408,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     }
     const p = s.player;
     if (p && p.hp > 0) {
-      const aura = M.visPoly(p.x, p.y, 210, 0, core.TAU, mobileMode ? 40 : 72, false);
+      const aura = M.visPoly(p.x, p.y, 245, 0, core.TAU, mobileMode ? 40 : 72, false);
       fillPolyAt(lctx, aura, p.x, p.y, auraGrad);
       const fx = p.x + Math.cos(p.angle) * 10, fy = p.y + Math.sin(p.angle) * 10;
-      const R = 620;
+      const R = 700;
       const cone = M.visPoly(fx, fy, R, p.angle - 0.6, p.angle + 0.6, mobileMode ? 32 : 56, true);
       lctx.globalAlpha = mobileMode ? 0.72 : 0.45;
       fillPolyAt(lctx, cone, fx, fy, coneGrad);
@@ -444,7 +444,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       if (!inView(r.x, r.y, 360)) continue;
       if (!r.down && inView(r.x, r.y, 240)) {
         const fx = r.x + Math.cos(r.angle) * 10, fy = r.y + Math.sin(r.angle) * 10;
-        const cone = M.visPoly(fx, fy, 420, r.angle - 0.38, r.angle + 0.38, mobileMode ? 12 : 18, true);
+        const cone = M.visPoly(fx, fy, 480, r.angle - 0.38, r.angle + 0.38, mobileMode ? 12 : 18, true);
         lctx.globalAlpha = 0.48;
         fillPolyAt(lctx, cone, fx, fy, allyConeGrad);
         lctx.globalAlpha = 1;
@@ -867,10 +867,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     let lx = 0, ly = 0;
     if (p.hp > 0 && input) {
       if (input.padAim) {
-        const reach = mobileMode ? 125 : 90;
+        const reach = mobileMode ? 145 : 105;
         lx = Math.cos(p.aim) * reach; ly = Math.sin(p.aim) * reach;
       }
-      else { lx = core.clamp((input.aimX - p.x) * 0.2, -150, 150); ly = core.clamp((input.aimY - p.y) * 0.2, -110, 110); }
+      else { lx = core.clamp((input.aimX - p.x) * 0.2, -175, 175); ly = core.clamp((input.aimY - p.y) * 0.2, -130, 130); }
     }
     const ease = 1 - Math.pow(0.0025, dt || 0.016);
     view.x = core.lerp(view.x, p.x + lx, ease);

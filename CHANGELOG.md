@@ -2,6 +2,18 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.8] - 2026-12-09
+
+### Changed
+- **Tactical FOV & Lighting Rebalance (`src/render.ts`)**:
+  - Adjusted desktop (`min(w/1280, h/800)` clamped `[0.62, 1.15]`) and mobile (`min(w/1320, h/820)` clamped `[0.50, 1.05]`) camera zoom bounds to fit the `164x124` facility without cramping vision or making sprites too small.
+  - Expanded player lighting aura (`210` -> `245`), flashlight cone range (`620` -> `700`), co-op peer cone (`420` -> `480`), and aim look-ahead distance (`125/90` -> `145/105`, mouse `[-175, 175]` / `[-130, 130]`).
+
+### Added
+- **Expanded GOC Invasion Vectors (`src/map.ts`, `src/data.ts`, `src/game.ts`)**:
+  - Added `'S'` subterranean breach routes across **Vault Sector 9**, **Sub-Level Transit**, **Rail Maintenance**, **Lower Freight Bay**, and **Emergency Shelter**, plus additional perimeter shafts on `'W'` and `'E'` wings.
+  - Enabled all 4 directional breach vectors (`N`, `W`, `E`, `S`) across standard waves 6+, Co-op Collective waves 3+, endless waves, and hunter squads.
+
 ## [0.7.7] - 2026-12-09
 
 ### Added
