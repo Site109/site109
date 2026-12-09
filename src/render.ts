@@ -911,8 +911,8 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   /* Menu backdrop: the camera drifts along a fixed loop through the site.
      The corners follow corridor centres so the view stays on open floor. Retrace them if the layout changes. */
   const tour = buildTour(([[48, 16], [45, 23], [43, 29], [37, 28], [24, 26], [22, 28], [22, 29], [15, 31], [11, 35], [17, 38], [24, 39],
-    [26, 46], [13, 46], [13, 79], [48, 84], [96, 86], [111, 68], [111, 38], [111, 10], [87, 9],
-    [83, 46], [83, 67], [64, 67], [48, 63], [48, 46], [58, 28], [51, 26], [48, 17]] as const)
+    [26, 46], [13, 46], [13, 79], [13, 106], [48, 107], [98, 107], [144, 107], [144, 86], [144, 61], [144, 36], [144, 10],
+    [111, 10], [111, 38], [111, 68], [96, 86], [48, 84], [48, 63], [48, 46], [58, 28], [51, 26], [48, 17]] as const)
     .map(([x, y]) => ({ x: (x + 0.5) * T, y: (y + 0.5) * T })));
   const PACE = 64;
   let walked = 0;

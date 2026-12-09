@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.7] - 2026-12-09
+
+### Added
+- **Far-East & Deep Sub-Level Site Expansion (`src/map.ts`, `src/map-const.ts`, `src/map-render.ts`, `src/render.ts`)**:
+  - Expanded Site-109 from `128x98` to `164x124` (`5248x3968` px, preserving all existing coordinates) with 7 additional sectors: **AA Bastion H-02** (plus 2 new East intrusion lanes), **Bio-Containment 2**, **HV Substation**, **Armored Hangar**, **Vault Sector 9**, **Rail Maintenance**, and **Emergency Shelter**, raising tactical lockers from `10` to `15`.
+  - Authored 3 matching floor materials (`FL.quarantine`, `FL.vault`, `FL.tarmac`) and 5 procedural industrial props (`PR.bioTank`, `PR.transformer`, `PR.aaTurret`, `PR.apc`, `PR.serverWall` with animated LED banks), plus geothermal cooling pool, rail maintenance tracks, H-02 taxi decals, and an extended attract tour.
+
 ## [0.7.6] - 2026-12-08
 
 ### Added

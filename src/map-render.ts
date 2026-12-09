@@ -61,6 +61,13 @@ const LABELS: MapLabel[] = [
   { t: 'BACKUP COMMAND', x: 13.5, y: 74, s: 11, color: '#a8d0ff6e' },
   { t: 'SUB-LEVEL TRANSIT', x: 48, y: 84, s: 14, color: '#d8dee658' },
   { t: 'LOWER FREIGHT BAY', x: 100, y: 79.8, s: 13, color: '#edc39675' },
+  { t: 'AA BASTION  H-02', x: 144, y: 17.8, s: 13, color: '#e6e2d255' },
+  { t: 'BIO-CONTAINMENT 2', x: 144, y: 25.3, s: 13, color: '#9cf2bf72' },
+  { t: 'HV SUBSTATION', x: 144, y: 51.8, s: 13, color: '#ffc0747a' },
+  { t: 'ARMORED HANGAR', x: 144, y: 79.6, s: 13, color: '#d8dee660' },
+  { t: 'VAULT SECTOR 9', x: 20.5, y: 100.3, s: 13, color: '#d8c29872' },
+  { t: 'RAIL MAINTENANCE', x: 66, y: 108.5, s: 14, color: '#d8dee658' },
+  { t: 'EMERGENCY SHELTER', x: 128, y: 100.3, s: 14, color: '#a6f0e478' },
 ];
 
 const FACE = 12;
@@ -68,6 +75,7 @@ const FACE_COLOR: Record<number, string> = {
   [FL.concrete]: '#3b434d', [FL.grate]: '#373f48', [FL.lobby]: '#4f463a', [FL.lab]: '#4d5b6c', [FL.cell]: '#46413a', [FL.rot]: '#3f3329',
   [FL.server]: '#2d3646', [FL.med]: '#4b5f5c', [FL.depot]: '#444b3d', [FL.office]: '#4e4a40', [FL.yard]: '#605f58',
   [FL.utility]: '#4a5049', [FL.decon]: '#4a626b', [FL.helipad]: '#525458', [FL.cryo]: '#455c6c', [FL.reactor]: '#4c463d',
+  [FL.quarantine]: '#3c5548', [FL.vault]: '#403d42', [FL.tarmac]: '#484c52',
 };
 
 const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
@@ -337,11 +345,70 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       }
       g.fillStyle = 'rgba(230,185,75,0.45)'; g.fillRect(x, 86.7 * T, w, 3);
     });
-    // Lower freight bay bay lanes and safety border
+    // Lower freight bay lanes and safety border
     add(76 * T, 79 * T, 123 * T, 93 * T, g => {
       stripes(g, 76 * T + 6, 78 * T + 4, 46 * T, 8, 0.48);
       g.fillStyle = 'rgba(214,164,52,0.22)';
       g.fillRect(77 * T, 86 * T, 44 * T, 2.5);
+    });
+    // Far-east AA Bastion H-02 tarmac and taxi lines
+    add(129 * T, 3 * T, 159 * T, 19 * T, g => {
+      const cx = 144 * T, cy = 10.5 * T;
+      stripes(g, 129 * T, 3 * T + 4, 29 * T, 8, 0.46);
+      g.fillStyle = 'rgba(235,205,110,0.2)';
+      g.fillRect(128 * T, 9.5 * T - 2, 10 * T, 4);
+      g.strokeStyle = 'rgba(235,205,110,0.26)'; g.lineWidth = 3.5;
+      core.circle(g, cx, cy, 4 * T); g.stroke();
+      g.fillStyle = 'rgba(235,205,110,0.22)';
+      g.fillRect(cx - 38, cy - 46, 14, 92);
+      g.fillRect(cx + 24, cy - 46, 14, 92);
+      g.fillRect(cx - 24, cy - 8, 48, 16);
+    });
+    for (let i = 0; i < 4; i++) puddle((131 + rnd() * 25) * T, (5 + rnd() * 12) * T, 16 + rnd() * 22);
+    // Bio-containment wing floor markings & range lanes
+    add(129 * T, 25 * T, 159 * T, 45 * T, g => {
+      g.fillStyle = 'rgba(90,220,150,0.16)';
+      g.fillRect(130 * T, 30 * T, 28 * T, 3);
+      g.fillRect(130 * T, 38 * T, 28 * T, 3);
+      g.strokeStyle = 'rgba(90,220,150,0.22)'; g.lineWidth = 2;
+      g.strokeRect(130 * T, 30 * T, 28 * T, 8 * T);
+    });
+    // HV Substation geothermal cooling pool and hazard outline
+    add(130 * T, 59 * T, 158 * T, 65 * T, g => {
+      g.fillStyle = 'rgba(18,32,42,0.45)'; g.fillRect(138 * T, 58.5 * T, 12 * T, 4.5 * T);
+      g.strokeStyle = 'rgba(240,175,70,0.45)'; g.lineWidth = 2;
+      g.strokeRect(138 * T, 58.5 * T, 12 * T, 4.5 * T);
+    });
+    for (const [tx, ty] of [[131, 53], [142, 53], [153, 53]]) {
+      add(tx * T - 6, ty * T - 6, (tx + 3) * T + 6, (ty + 3) * T + 6, g => {
+        stripes(g, tx * T - 4, (ty + 3) * T + 2, 3 * T + 8, 6, 0.56);
+      });
+    }
+    // Vault Sector 9 gold-bronze seal lines & threshold stripes
+    add(6 * T, 99 * T, 35 * T, 117 * T, g => {
+      stripes(g, 10.5 * T, 98 * T + 2, 5 * T, 8, 0.6);
+      stripes(g, 28.5 * T, 98 * T + 2, 5 * T, 8, 0.6);
+      g.strokeStyle = 'rgba(218,186,120,0.24)'; g.lineWidth = 2;
+      g.strokeRect(7 * T, 100 * T, 28 * T, 17 * T);
+    });
+    // Rail Maintenance yard twin inspection tracks
+    add(41 * T, 110 * T, 91 * T, 117 * T, g => {
+      const x = 41 * T, w = 50 * T;
+      g.fillStyle = 'rgba(10,12,16,0.52)'; g.fillRect(x, 111 * T, w, 4 * T);
+      g.fillStyle = '#262a2e';
+      for (let tx = x + 8; tx < x + w - 8; tx += 18) g.fillRect(tx, 111.2 * T, 5, 3.6 * T);
+      for (const ry of [111.8 * T, 114.2 * T]) {
+        g.fillStyle = '#191d22'; g.fillRect(x, ry - 3, w, 6);
+        g.fillStyle = '#8b95a0'; g.fillRect(x, ry - 1, w, 2);
+      }
+      g.fillStyle = 'rgba(230,185,75,0.42)'; g.fillRect(x, 110.7 * T, w, 3);
+    });
+    // Emergency Shelter zone divider & triage lanes
+    add(97 * T, 99 * T, 159 * T, 117 * T, g => {
+      g.fillStyle = 'rgba(85,215,190,0.2)';
+      g.fillRect(125.7 * T, 99 * T, 5, 18 * T);
+      g.fillStyle = 'rgba(120,230,200,0.16)';
+      g.fillRect(128 * T, 107 * T, 30 * T, 3);
     });
   })();
 
@@ -476,6 +543,27 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       g.fillStyle = 'rgba(255,190,100,0.04)'; g.fillRect(px + 2, py + 2, T - 4, 1);
       g.fillStyle = '#25221e';
       for (const [bx, by] of [[4, 4], [T - 6, 4], [4, T - 6], [T - 6, T - 6]]) g.fillRect(px + bx, py + by, 2, 2);
+    } else if (f === FL.quarantine) {
+      const b = 62 + v * 0.45;
+      g.fillStyle = rgb(b - 10, b + 8, b); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(6,24,16,0.22)';
+      g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T); g.fillRect(px + 16, py, 1, T); g.fillRect(px, py + 16, T, 1);
+      g.fillStyle = 'rgba(160,245,195,0.06)'; g.fillRect(px + 2, py + 2, 12, 2);
+    } else if (f === FL.vault) {
+      const alt = ((x >> 1) + (y >> 1)) & 1;
+      const b = 44 + v * 0.45 + alt * 3;
+      g.fillStyle = rgb(b + 2, b, b + 4); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(px, py, T, 1.4); g.fillRect(px, py, 1.4, T);
+      g.fillStyle = 'rgba(218,186,120,0.05)'; g.fillRect(px + 2, py + 2, T - 4, 1);
+      g.fillStyle = '#222026';
+      for (const [bx, by] of [[4, 4], [T - 6, 4], [4, T - 6], [T - 6, T - 6]]) g.fillRect(px + bx, py + by, 2, 2);
+    } else if (f === FL.tarmac) {
+      const b = 45 + v * 0.6;
+      g.fillStyle = rgb(b, b + 3, b + 6); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.24)';
+      if (x % 4 === 0) g.fillRect(px, py, 1, T);
+      if (y % 4 === 0) g.fillRect(px, py, T, 1);
+      if (n < 0.25) { g.fillStyle = 'rgba(0,0,0,0.08)'; core.ellipse(g, px + 16, py + 16, 12, 7, n * 6); g.fill(); }
     } else {
       const b = 42 + v;
       g.fillStyle = rgb(b, b + 1, b + 3); g.fillRect(px, py, T, T);
@@ -772,6 +860,65 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
         g.fillStyle = '#e9a23b'; core.circle(g, cx, cy - 5, 2.5); g.fill();
         break;
       }
+      case PR.bioTank: {
+        block(g, x + 3, y + 3, w - 6, h - 6, '#3e4d46', '#212b26', 6, 5);
+        const cx = x + w / 2, cy = y + h / 2 - 4;
+        g.fillStyle = '#15221c'; core.circle(g, cx, cy, 20); g.fill();
+        const bio = g.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, 18);
+        bio.addColorStop(0, '#a6ffd0'); bio.addColorStop(0.5, '#3aa876'); bio.addColorStop(1, '#143c2a');
+        g.fillStyle = bio; core.circle(g, cx, cy, 16); g.fill();
+        g.strokeStyle = 'rgba(210,255,230,0.5)'; g.lineWidth = 1.6;
+        g.beginPath(); g.arc(cx, cy, 11, -2.4, -0.8); g.stroke();
+        screen(g, cx - 8, y + h - 13, 16, 5, '#6effb0');
+        break;
+      }
+      case PR.transformer: {
+        block(g, x + 4, y + 4, w - 8, h - 8, '#464d52', '#262b2f', 8, 4);
+        g.fillStyle = 'rgba(0,0,0,0.38)';
+        for (let fx = x + 10; fx < x + w - 10; fx += 9) g.fillRect(fx, y + 10, 4, h - 32);
+        for (let i = 0; i < 3; i++) {
+          const ix = x + 20 + i * ((w - 40) / 2);
+          g.fillStyle = '#23282d'; core.circle(g, ix, y + 18, 7); g.fill();
+          g.fillStyle = '#b9c6d2'; core.circle(g, ix, y + 17, 4.2); g.fill();
+        }
+        stripes(g, x + 8, y + h - 18, w - 16, 6, 0.82);
+        g.fillStyle = '#ffb547'; g.fillRect(x + w - 16, y + 10, 5, 4);
+        break;
+      }
+      case PR.aaTurret: {
+        block(g, x + 5, y + 5, w - 10, h - 10, '#5a5f64', '#33373c', 7, 6);
+        const cx = x + w / 2, cy = y + h / 2 - 4;
+        g.fillStyle = '#25292e'; core.circle(g, cx, cy, 24); g.fill();
+        block(g, cx - 15, cy - 13, 30, 24, '#6b7568', '#3c423a', 5, 4);
+        g.fillStyle = '#1f2428';
+        g.fillRect(cx + 8, cy - 8, 22, 4);
+        g.fillRect(cx + 8, cy + 2, 22, 4);
+        g.fillStyle = '#e9a23b'; core.circle(g, cx - 4, cy - 2, 3); g.fill();
+        stripes(g, x + 12, y + h - 17, w - 24, 5, 0.72);
+        break;
+      }
+      case PR.apc: {
+        g.fillStyle = 'rgba(0,0,0,0.48)'; core.rr(g, x + 7, y + 9, w - 8, h - 6, 8); g.fill();
+        g.fillStyle = '#15181c';
+        for (const wx of [x + 18, x + w * 0.46, x + w - 34]) {
+          g.fillRect(wx, y + 2, 18, 7); g.fillRect(wx, y + h - 9, 18, 7);
+        }
+        block(g, x + 8, y + 7, w - 16, h - 14, '#565e66', '#2f353b', 7, 7);
+        g.fillStyle = '#2c4c70'; g.fillRect(x + 16, y + 10, w - 42, 4);
+        g.fillStyle = '#10161d'; core.rr(g, x + w - 34, y + 15, 12, h - 34, 3); g.fill();
+        g.fillStyle = 'rgba(170,220,255,0.22)'; g.fillRect(x + w - 31, y + 17, 3, h - 38);
+        const tx = x + w * 0.44, ty = y + h / 2 - 4;
+        block(g, tx - 16, ty - 14, 32, 24, '#444b52', '#262b30', 4, 5);
+        g.fillStyle = '#1b1f24'; g.fillRect(tx + 12, ty - 3, 24, 4);
+        g.fillStyle = 'rgba(255,220,150,0.68)'; g.fillRect(x + w - 12, y + 13, 4, 5); g.fillRect(x + w - 12, y + h - 22, 4, 5);
+        break;
+      }
+      case PR.serverWall:
+        block(g, x + 1, y + 2, w - 2, h - 4, '#1e2329', '#121519', 4);
+        g.fillStyle = 'rgba(0,0,0,0.6)';
+        for (let k2 = x + 7; k2 < x + w - 7; k2 += 6) g.fillRect(k2, y + 6, 2, h - 16);
+        g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 4, y + 4, w - 8, 1);
+        break;
     }
   }
 

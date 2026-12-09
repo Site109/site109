@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.7',
+    date: '2026-12-09',
+    title: {
+      en: 'Far-East Perimeter and Deep Sub-Level Expansion',
+      zh: '再次大幅扩展远东外环与深层地下防线扇区',
+    },
+    items: {
+      en: [
+        'Expanded the site grid to 164x124 with 7 new interconnected sectors: AA Bastion H-02 Bio-Containment 2 HV Substation Armored Hangar E-3 Vault Sector 9 Rail Maintenance Yard and Emergency Shelter increasing supply lockers to 15',
+        'Added 3 floor finishes (quarantine vault tarmac) and 5 matching procedural industrial props (bioTank transformer aaTurret apc serverWall) with animated server wall LEDs and extended menu tour',
+      ],
+      zh: [
+        '将站点地图进一步扩展至 164x124 保持现有全部坐标与存档兼容 新增防空停机坪 H-02 生化隔离 2 区 高压变电站 装甲机库 9 号机密档案金库 轻轨维修场与应急避难医疗中心 可用补给柜增至 15 个',
+        '高度延续原版工业像素/矢量画风 新增隔离/金库/跑道三套地砖 与生化培养柱 高压变压器 双联防空炮台 装甲运兵车 超大型机柜墙五款精密道具及动态灯带 延长主菜单全景巡游线路',
+      ],
+    },
+  },
+  {
     version: '0.7.6',
     date: '2026-12-08',
     title: {

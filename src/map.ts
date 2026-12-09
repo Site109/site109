@@ -58,7 +58,7 @@ export interface SiteMap {
 /* Site-109 layout, collision, ray casting, flow fields and static prerender */
 export const map: SiteMap = (() => {
   const T = TILE;
-  const W = 128, H = 98;
+  const W = 164, H = 124;
   let M: SiteMap;
   const tiles = new Uint8Array(W * H).fill(1); // 0 floor 1 wall 2 prop 3 door
   const ftype = new Uint8Array(W * H);
@@ -77,6 +77,7 @@ export const map: SiteMap = (() => {
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) tiles[idx(i, j)] = 2;
     // Rack status lights are animated every frame
     if (type === PR.rack) for (let k = y * T + 10; k < (y + h) * T - 8; k += 11) leds.push({ x: (x + w) * T - 8, y: k, c: hash(x, k, 3) < 0.7 ? 0 : 1, ph: hash(k, y, 4) * 10 });
+    if (type === PR.serverWall) for (let k = x * T + 10; k < (x + w) * T - 8; k += 12) leds.push({ x: k, y: (y + h) * T - 8, c: hash(k, y, 3) < 0.65 ? 0 : 1, ph: hash(x, k, 4) * 10 });
   }
 
   // Surface: the main gate plaza, lobby, vehicle bay and freight dock
@@ -153,6 +154,34 @@ export const map: SiteMap = (() => {
   carve(82, 71, 4, 7, FL.grate);
   carve(109, 74, 4, 4, FL.grate);
   carve(75, 78, 49, 16, FL.depot);
+
+  // Far-East Sector Expansion: AA Bastion H-02, Bio-Containment 2, HV Substation, Armored Hangar
+  carve(124, 7, 4, 5, FL.grate);
+  carve(128, 2, 32, 18, FL.tarmac);
+  carve(142, 20, 4, 4, FL.grate);
+  carve(124, 30, 4, 5, FL.grate);
+  carve(128, 24, 32, 22, FL.quarantine);
+  carve(142, 46, 4, 4, FL.grate);
+  carve(124, 59, 4, 5, FL.grate);
+  carve(128, 50, 32, 24, FL.reactor);
+  carve(142, 74, 4, 4, FL.grate);
+  carve(124, 83, 4, 5, FL.grate);
+  carve(128, 78, 32, 16, FL.tarmac);
+
+  // Deep South Expansion: Vault Sector 9, Rail Maintenance Yard, Emergency Shelter
+  carve(11, 94, 4, 4, FL.grate);
+  carve(29, 94, 4, 4, FL.grate);
+  carve(5, 98, 31, 20, FL.vault);
+  carve(36, 106, 4, 4, FL.grate);
+  carve(46, 94, 4, 4, FL.grate);
+  carve(63, 94, 4, 4, FL.grate);
+  carve(81, 94, 4, 4, FL.grate);
+  carve(40, 98, 52, 20, FL.concrete);
+  carve(92, 106, 4, 4, FL.grate);
+  carve(109, 94, 4, 4, FL.grate);
+  carve(142, 94, 4, 4, FL.grate);
+  carve(96, 98, 30, 20, FL.decon);
+  carve(126, 98, 34, 20, FL.med);
 
   // Plaza and lobby
   prop(37, 4, 2, 1, PR.barrier); prop(57, 4, 2, 1, PR.barrier); prop(35, 6, 1, 1, PR.planter); prop(60, 6, 1, 1, PR.planter);
@@ -238,6 +267,45 @@ export const map: SiteMap = (() => {
   prop(90, 81, 4, 2, PR.container); prop(98, 81, 4, 2, PR.container);
   prop(116, 81, 2, 2, PR.pallet);
   prop(92, 89, 2, 2, PR.pallet); prop(106, 84, 2, 1, PR.barrier); prop(114, 88, 4, 2, PR.container);
+  // Far-East AA Bastion H-02
+  prop(132, 4, 3, 3, PR.aaTurret); prop(153, 13, 3, 3, PR.aaTurret);
+  prop(156, 3, 2, 2, PR.radar); prop(129, 13, 3, 5, PR.truck);
+  prop(137, 17, 2, 1, PR.barrier); prop(148, 17, 2, 1, PR.barrier);
+  // Bio-Containment 2
+  prop(131, 26, 2, 2, PR.bioTank); prop(136, 26, 2, 2, PR.bioTank);
+  prop(150, 26, 2, 2, PR.bioTank); prop(155, 26, 2, 2, PR.bioTank);
+  prop(142, 33, 4, 1, PR.console);
+  prop(131, 39, 3, 1, PR.bench2); prop(153, 39, 3, 1, PR.bench2);
+  prop(139, 41, 2, 1, PR.barrier); prop(147, 41, 2, 1, PR.barrier);
+  prop(159, 34, 1, 2, PR.locker);
+  // HV Substation
+  prop(131, 53, 3, 3, PR.transformer); prop(142, 53, 3, 3, PR.transformer); prop(153, 53, 3, 3, PR.transformer);
+  prop(132, 65, 4, 4, PR.turbine); prop(143, 66, 4, 1, PR.console); prop(155, 67, 2, 2, PR.generator);
+  prop(159, 60, 1, 2, PR.locker);
+  // Armored Hangar E-3
+  prop(131, 81, 5, 3, PR.apc); prop(150, 81, 5, 3, PR.apc);
+  prop(142, 82, 2, 1, PR.barrier);
+  prop(131, 89, 4, 2, PR.container); prop(143, 89, 2, 2, PR.pallet); prop(152, 89, 4, 2, PR.container);
+  // Vault Sector 9
+  prop(5, 105, 1, 2, PR.locker);
+  prop(8, 102, 4, 1, PR.serverWall); prop(18, 102, 4, 1, PR.serverWall); prop(28, 102, 4, 1, PR.serverWall);
+  prop(7, 108, 1, 4, PR.rack); prop(33, 108, 1, 4, PR.rack);
+  prop(19, 109, 4, 1, PR.console);
+  prop(12, 114, 3, 1, PR.shelf); prop(24, 114, 3, 1, PR.shelf);
+  // Rail Maintenance Yard
+  prop(40, 101, 1, 2, PR.locker);
+  prop(44, 102, 3, 1, PR.bench2); prop(67, 102, 3, 1, PR.bench2);
+  prop(57, 101, 4, 4, PR.pump); prop(78, 101, 5, 3, PR.apc);
+  prop(45, 112, 5, 2, PR.railCar); prop(70, 112, 5, 2, PR.railCar);
+  // Emergency Shelter & Triage
+  prop(100, 102, 2, 3, PR.deconPod); prop(105, 102, 2, 3, PR.deconPod);
+  prop(116, 102, 2, 3, PR.cryoPod); prop(121, 102, 2, 3, PR.cryoPod);
+  prop(101, 112, 3, 1, PR.bench2); prop(117, 112, 3, 1, PR.bench2);
+  prop(132, 102, 1, 2, PR.bed); prop(135, 102, 1, 2, PR.bed);
+  prop(148, 102, 1, 2, PR.bed); prop(151, 102, 1, 2, PR.bed);
+  prop(139, 109, 4, 1, PR.console);
+  prop(132, 114, 3, 1, PR.shelf); prop(149, 114, 3, 1, PR.shelf);
+  prop(159, 106, 1, 2, PR.locker);
 
   /* x and padY mark the charge point outside the blast door, y is the cell interior */
   const DOOR_ROW = 48;
@@ -259,7 +327,10 @@ export const map: SiteMap = (() => {
   const entries: SiteMap['entries'] = {
     N: [{ x: 45.5 * T, y: 2 * T }, { x: 48 * T, y: 2.4 * T }, { x: 50.5 * T, y: 2 * T }],
     W: [{ x: 6 * T, y: 4.2 * T }, { x: 8 * T, y: 4.6 * T }, { x: 10 * T, y: 4.2 * T }],
-    E: [{ x: 86 * T, y: 4.2 * T }, { x: 88 * T, y: 4.6 * T }, { x: 112 * T, y: 4.2 * T }, { x: 116 * T, y: 4.5 * T }],
+    E: [
+      { x: 86 * T, y: 4.2 * T }, { x: 88 * T, y: 4.6 * T }, { x: 112 * T, y: 4.2 * T }, { x: 116 * T, y: 4.5 * T },
+      { x: 141 * T, y: 4.5 * T }, { x: 147 * T, y: 4.5 * T },
+    ],
   };
   const start: Point = { x: 48 * T, y: 31.5 * T };
   const LOGO = { x: 48 * T, y: 29.5 * T, r: 96 };
@@ -267,6 +338,7 @@ export const map: SiteMap = (() => {
     { x: 4.65 * T, y: 32 * T }, { x: 29.35 * T, y: 38 * T }, { x: 66.65 * T, y: 39 * T }, { x: 91.35 * T, y: 34 * T },
     { x: 6.55 * T, y: 54 * T }, { x: 89.45 * T, y: 55 * T },
     { x: 122.35 * T, y: 32 * T }, { x: 122.35 * T, y: 63 * T }, { x: 6.65 * T, y: 76 * T }, { x: 26.65 * T, y: 81 * T },
+    { x: 158.35 * T, y: 35 * T }, { x: 158.35 * T, y: 61 * T }, { x: 6.65 * T, y: 106 * T }, { x: 41.65 * T, y: 102 * T }, { x: 158.35 * T, y: 107 * T },
   ];
   const patrol: Point[] = [
     { x: 48 * T, y: 29.5 * T }, { x: 48 * T, y: 40 * T }, { x: 14 * T, y: 46 * T }, { x: 9 * T, y: 36 * T },
@@ -275,6 +347,8 @@ export const map: SiteMap = (() => {
     { x: 30.5 * T, y: 61.5 * T }, { x: 13.5 * T, y: 54.5 * T }, { x: 13.5 * T, y: 46.5 * T },
     { x: 111 * T, y: 9.5 * T }, { x: 111 * T, y: 38 * T }, { x: 111 * T, y: 68 * T },
     { x: 96 * T, y: 86 * T }, { x: 48 * T, y: 84 * T }, { x: 13 * T, y: 80 * T },
+    { x: 144 * T, y: 11 * T }, { x: 144 * T, y: 36 * T }, { x: 144 * T, y: 61 * T }, { x: 144 * T, y: 86 * T },
+    { x: 21 * T, y: 107 * T }, { x: 66 * T, y: 107 * T }, { x: 130 * T, y: 106 * T },
   ];
 
   const lampSpecs: [number, number, number, string, number, number?][] = [
@@ -309,6 +383,14 @@ export const map: SiteMap = (() => {
     [13, 68, 165, '#e8be88', 0.6], [13, 79, 230, '#a6d2ff', 0.78], [13, 88, 210, '#7eb4ff', 0.62],
     [35, 83, 240, '#dce8ff', 0.78], [48, 84, 260, '#dce8ff', 0.85], [62, 83, 240, '#dce8ff', 0.78],
     [84, 86, 240, '#ffd498', 0.75], [102, 86, 250, '#ffd498', 0.78], [116, 84, 230, '#ffbf78', 0.72],
+    // Far-East & Deepest South lights
+    [136, 9, 260, '#d6e2ff', 0.8], [150, 9, 260, '#d6e2ff', 0.8], [144, 22, 175, '#9ce8b8', 0.6],
+    [135, 31, 240, '#8ff2bd', 0.8], [152, 31, 240, '#8ff2bd', 0.8], [144, 37, 220, '#b5ffd4', 0.72],
+    [135, 59, 250, '#ffb469', 0.85], [152, 59, 250, '#ffb469', 0.85], [144, 62, 230, '#ff984d', 0.78, 1],
+    [138, 86, 250, '#ffd28e', 0.78], [152, 86, 250, '#ffd28e', 0.78],
+    [14, 106, 230, '#d8c298', 0.75], [27, 106, 230, '#d8c298', 0.75],
+    [51, 107, 250, '#dce8ff', 0.8], [67, 107, 260, '#dce8ff', 0.8], [84, 107, 240, '#dce8ff', 0.78],
+    [108, 107, 240, '#9ae6de', 0.8], [122, 107, 240, '#9ae6de', 0.8], [144, 107, 250, '#d4fff6', 0.82],
   ];
   const lamps: Lamp[] = lampSpecs.map((l) => ({ x: l[0] * T, y: l[1] * T, r: l[2], color: l[3], i: l[4], flicker: !!l[5], poly: null }));
   const beacons: Point[] = [
@@ -317,6 +399,8 @@ export const map: SiteMap = (() => {
     { x: 22.5 * T, y: 61.5 * T }, { x: 57.5 * T, y: 67.5 * T }, { x: 83.5 * T, y: 52.5 * T },
     { x: 111 * T, y: 9.5 * T }, { x: 111 * T, y: 39 * T }, { x: 111 * T, y: 68 * T },
     { x: 48 * T, y: 84 * T }, { x: 13 * T, y: 79 * T }, { x: 96 * T, y: 86 * T },
+    { x: 144 * T, y: 11 * T }, { x: 144 * T, y: 36 * T }, { x: 144 * T, y: 61 * T }, { x: 144 * T, y: 86 * T },
+    { x: 21 * T, y: 107 * T }, { x: 66 * T, y: 107 * T }, { x: 130 * T, y: 106 * T },
   ];
 
   /* queries */
@@ -605,6 +689,7 @@ export const map: SiteMap = (() => {
       [FL.cell]: '#e8b04a2e', [FL.rot]: '#e8b04a2e', [FL.yard]: '#a0aab91a',
       [FL.utility]: '#d6a46635', [FL.decon]: '#8dd5d53c',
       [FL.helipad]: '#b8c4d424', [FL.cryo]: '#82d8ff34', [FL.reactor]: '#f0a45a30',
+      [FL.quarantine]: '#72e0a42e', [FL.vault]: '#d4b8782c', [FL.tarmac]: '#a8b4c422',
     };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = tiles[idx(x, y)], f = ftype[idx(x, y)];
