@@ -23,7 +23,7 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
   });
 
   it('exercises Account sign-up/sync/cloud-checkpoint, Leaderboard filters, and Armory -> Report Share flow', async () => {
-    let signedUser: string | null = 'Op_Alpha';
+    let signedUser: string | null = null;
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (url.includes('/api/account')) {
@@ -98,10 +98,6 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     document.getElementById('enter-lobby')!.click();
     document.getElementById('lobby-account-btn')!.click();
     expect(session.state).toBe('account');
-    document.getElementById('cloud-sync')!.click();
-    document.getElementById('account-logout')!.click();
-    await Promise.resolve();
-    await Promise.resolve();
 
     // Exercise account guide & register validation while logged out
     document.getElementById('account-guide-dismiss')!.click();
@@ -196,12 +192,17 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     });
     expect(writeText).toHaveBeenCalled();
 
-    // Continue into endless mode from victory report, then return via pause menu
+    // Continue into endless mode from victory report, then return via pause menu & verify logout
     document.getElementById('continue')!.click();
     expect(session.state).toBe('play');
     expect(run.endless).toBe(true);
     document.getElementById('pause-open')!.click();
     document.getElementById('abandon')!.click();
+    document.getElementById('lobby-account-btn')!.click();
+    document.getElementById('account-logout')!.click();
+    await vi.waitFor(() => {
+      expect(document.getElementById('account-form')!.hidden).toBe(false);
+    });
   });
 
   it('exercises Co-op lobby UI, room creation, share link, ready/config/leave', async () => {
@@ -292,6 +293,13 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     expect(document.getElementById('coop-setup')!.hidden).toBe(false);
     document.getElementById('coop-refresh')!.click();
     await Promise.resolve();
+    (document.getElementById('coop-code') as HTMLInputElement).value = 'K9P4';
+    document.getElementById('coop-join')!.click();
+    await vi.waitFor(() => {
+      expect(document.getElementById('coop-room')!.hidden).toBe(false);
+    });
+    document.getElementById('coop-ready')!.click();
+    document.getElementById('coop-leave')!.click();
   });
 
   it('exercises waiting Service Worker update flow and install prompt dismissal', async () => {

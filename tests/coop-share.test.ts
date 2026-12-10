@@ -215,5 +215,11 @@ describe('share system & PNG report card builder', () => {
     expect(writeText).toHaveBeenCalledWith('Summary\nhttps://site109.click');
 
     expect(await dispatchShare({ title: 'Site-109', text: 'Invite', url: 'https://site109.click/?room=K9P4' })).toBe('copied');
+
+    // Non-abort navigator.share rejection falls back to download / failed
+    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn(async () => { throw new Error('share blocked'); }) });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn(async () => { throw new Error('denied'); }) } });
+    expect(await dispatchShare({ title: 'Site-109', text: 'Card', url: 'https://site109.click', file: dummyFile })).toBe('downloaded');
+    expect(await dispatchShare({ title: 'Site-109', text: 'Text', url: 'https://site109.click' })).toBe('failed');
   });
 });

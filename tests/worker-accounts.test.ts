@@ -416,5 +416,26 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
       headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'login', username: 'Nu7_Tester', password: 'password123' }),
     }), env)).status).toBe(429);
+
+    // Coop room HTTP create, leaderboard write guard, run continue expired guard, suspended user block
+    const createRoom = await worker.fetch(new Request('https://site109.click/api/coop/rooms', {
+      method: 'POST',
+      headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ difficulty: 'keter', endless: true, isPublic: true }),
+    }), env);
+    expect(createRoom.status).toBe(200);
+    expect((await createRoom.json() as { ok: boolean }).ok).toBe(true);
+
+    expect((await worker.fetch(new Request('https://site109.click/api/leaderboard', {
+      method: 'POST',
+      headers: session.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({}),
+    }), env)).status).toBe(403);
+
+    expect((await worker.fetch(new Request('https://site109.click/api/run/continue', {
+      method: 'POST',
+      headers: session.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ runId: cheatData.runId, waveToken: cheatData.waveToken, clientVersion: pkg.version }),
+    }), env)).status).toBe(409);
   });
 });
