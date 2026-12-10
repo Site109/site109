@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.10] - 2026-12-10
+
+### Fixed
+- **Lobby Layout & Responsive Typography (`css/main.css`, `src/i18n.ts`)**:
+  - Switched `.lobby` and `.start-screen` outer layout containers from fixed-height CSS Grid (`auto 1fr auto`) to flex column layout, eliminating mobile Safari header/workspace overlap.
+  - Prevented `.identity` brand wrapping on narrow mobile viewports, compacted mobile `.operator-card` into a sleek horizontal strip, balanced vertical alignment in desktop `.lobby-workspace`, and kept telemetry metric chips strictly single-line.
+
 ## [0.7.9] - 2026-12-09
 
 ### Changed

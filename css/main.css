@@ -76,11 +76,13 @@ canvas { display: block; }
 
 /* Entry Screen (Live Surveillance Monitor) */
 .start-screen {
-  display: grid;
-  grid-template-rows: auto 1fr;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   padding: var(--safe-area);
   background: transparent;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   isolation: isolate;
 }
 .start-scrim {
@@ -102,8 +104,7 @@ canvas { display: block; }
   font: 600 .74rem var(--mono);
 }
 .start-hero {
-  align-self: end;
-  justify-self: start;
+  margin-top: auto;
   width: min(100%, 40rem);
   padding: 0 var(--gutter) clamp(2rem, 6vh, 4.2rem);
   display: flex;
@@ -141,11 +142,13 @@ canvas { display: block; }
 
 /* Mainstream Command Lobby */
 .lobby {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   padding: var(--safe-area);
   background: transparent;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   isolation: isolate;
 }
 .lobby-backdrop {
@@ -158,6 +161,7 @@ canvas { display: block; }
     linear-gradient(180deg, #0b0e11e6 0%, #0b0e117a 46%, #0b0e11eb 100%);
 }
 .lobby-topbar {
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
@@ -172,7 +176,7 @@ canvas { display: block; }
 .lobby-brand {
   display: flex;
   align-items: center;
-  gap: .95rem;
+  gap: .85rem;
   min-width: 0;
 }
 .lobby-cam-btn {
@@ -184,6 +188,7 @@ canvas { display: block; }
   background: #192028;
   color: var(--soft);
   font: 600 .75rem var(--mono);
+  flex: 0 0 auto;
 }
 .lobby-cam-btn:hover { background: #232c37; color: var(--paper); }
 .lobby-nav {
@@ -193,7 +198,9 @@ canvas { display: block; }
   gap: .25rem;
   min-width: 0;
   overflow-x: auto;
+  scrollbar-width: none;
 }
+.lobby-nav::-webkit-scrollbar { display: none; }
 .lobby-nav-tab {
   padding: .52rem .85rem;
   border-radius: 5px;
@@ -201,6 +208,7 @@ canvas { display: block; }
   font-size: .88rem;
   font-weight: 700;
   white-space: nowrap;
+  flex: 0 0 auto;
   transition: background-color .14s ease, color .14s ease;
 }
 .lobby-nav-tab:hover { background: #1b222b; color: var(--paper); }
@@ -210,29 +218,31 @@ canvas { display: block; }
   box-shadow: inset 0 -2px var(--accent);
   cursor: default;
 }
-.lobby-utils { align-items: center; gap: .38rem; }
+.lobby-utils { align-items: center; gap: .38rem; flex-wrap: nowrap; }
 .lobby-util-btn {
   padding: .46rem .72rem;
   border-radius: 5px;
   background: #192028;
   color: var(--soft);
   font-size: .82rem;
+  white-space: nowrap;
 }
 .lobby-util-btn:hover { background: #232c37; color: var(--paper); }
 
 .lobby-workspace {
+  flex: 1 0 auto;
   width: 100%;
   padding: clamp(.9rem, 2.5vh, 1.9rem) var(--gutter);
   display: grid;
   grid-template-columns: minmax(15.5rem, 18.5rem) minmax(0, 1fr) minmax(20.5rem, 25.5rem);
-  align-items: end;
+  align-items: center;
   gap: 1.15rem clamp(1rem, 2.5vw, 2.2rem);
 }
 .lobby-aside {
   align-self: stretch;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   gap: .85rem;
   min-width: 0;
 }
@@ -345,10 +355,12 @@ canvas { display: block; }
   font: 600 .69rem var(--mono);
   color: var(--muted);
   text-transform: uppercase;
+  white-space: nowrap;
 }
 .stage-metric strong {
-  font: 700 .88rem/1.2 var(--mono);
+  font: 700 .86rem/1.2 var(--mono);
   color: var(--paper);
+  white-space: nowrap;
 }
 
 .lobby-dock { min-width: 0; }
@@ -361,15 +373,16 @@ canvas { display: block; }
 .lobby-console .console-config { grid-template-columns: 1fr; gap: .78rem; }
 .resume-banner-btn {
   width: 100%;
-  min-height: 2.65rem;
-  padding: .5rem .82rem;
-  font-size: .84rem;
+  min-height: 2.5rem;
+  padding: .45rem .8rem;
+  font-size: .82rem;
   text-align: left;
   justify-content: flex-start;
   background: #1a212a;
 }
 .lobby-footer {
-  min-height: 2.65rem;
+  flex: 0 0 auto;
+  min-height: 2.55rem;
   margin: 0 var(--gutter);
   padding: .25rem 0 .45rem;
   display: flex;
@@ -380,15 +393,17 @@ canvas { display: block; }
 .lobby-ver { font: 600 .72rem var(--mono); color: var(--muted); }
 
 .masthead {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin: 0 var(--gutter);
   min-height: 4.8rem;
 }
-.identity { display: flex; align-items: center; gap: .82rem; }
-.identity strong { display: block; font-size: .97rem; letter-spacing: .085em; text-transform: uppercase; }
-.identity div span { display: block; color: var(--muted); font: .74rem var(--mono); margin-top: .2rem; }
+.identity { display: flex; align-items: center; gap: .72rem; min-width: 0; }
+.identity > div { min-width: 0; }
+.identity strong { display: block; font-size: .97rem; letter-spacing: .085em; text-transform: uppercase; white-space: nowrap; }
+.identity div span { display: block; color: var(--muted); font: .74rem var(--mono); margin-top: .18rem; white-space: nowrap; }
 .seal {
   display: inline-block;
   height: 2rem;
@@ -1610,37 +1625,58 @@ h1 { letter-spacing: -.035em; }
     padding: .5rem .68rem;
     min-height: 0;
     border-radius: 0 0 8px 8px;
+    gap: .42rem .5rem;
   }
-  .lobby-brand { gap: .55rem; }
-  .lobby-cam-btn { padding: .3rem .52rem; font-size: .7rem; }
-  .lobby-utils { gap: .28rem; }
-  .lobby-util-btn { padding: .38rem .56rem; font-size: .76rem; }
-  .lobby-nav { gap: .2rem; }
-  .lobby-nav-tab { padding: .42rem .66rem; font-size: .8rem; }
+  .lobby-brand { gap: .42rem; }
+  .lobby-brand .identity { gap: .45rem; }
+  .lobby-brand .identity .seal { width: 1.45rem; height: 1.45rem; }
+  .lobby-brand .identity strong { font-size: .82rem; letter-spacing: .04em; }
+  .lobby-brand .identity div span { display: none; }
+  .lobby-cam-btn { padding: .26rem .44rem; font-size: .66rem; }
+  .lobby-utils { gap: .24rem; }
+  .lobby-util-btn { padding: .3rem .46rem; font-size: .72rem; }
+  .lobby-utils #account-open { max-width: 4.5rem; }
+  .lobby-nav { gap: .2rem; padding-top: .08rem; }
+  .lobby-nav-tab { padding: .38rem .6rem; font-size: .78rem; }
   .lobby-workspace {
     grid-template-columns: 1fr;
+    align-items: start;
     padding: .68rem .65rem .85rem;
-    gap: .68rem;
+    gap: .65rem;
   }
   .lobby-stage, .lobby-dock, .lobby-aside {
     grid-column: 1;
     grid-row: auto;
   }
-  .lobby-stage { order: 1; gap: .45rem; }
+  .lobby-stage { order: 1; gap: .42rem; }
   .lobby-dock { order: 2; }
   .lobby-aside { order: 3; }
-  .lobby-stage-title { font-size: clamp(1.45rem, 6.2vw, 2rem); }
-  .stage-desc { font-size: .84rem; }
-  .stage-metrics { gap: .36rem; }
-  .stage-metric { padding: .42rem .5rem; }
-  .stage-metric strong { font-size: .78rem; }
-  .deploy-console { padding: .85rem .88rem; gap: .72rem; }
-  .threat-select label { padding: .52rem .45rem; }
-  #difficulty-description, #mode-description { font-size: .74rem; margin-top: .34rem; min-height: 0; }
+  .lobby-stage-title { font-size: clamp(1.38rem, 5.8vw, 1.85rem); }
+  .stage-desc { font-size: .82rem; line-height: 1.4; }
+  .stage-metrics { gap: .36rem; margin-top: .08rem; }
+  .stage-metric { padding: .42rem .48rem; }
+  .stage-metric span { font-size: .62rem; }
+  .stage-metric strong { font-size: .72rem; }
+  .operator-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: .35rem .7rem;
+    padding: .75rem .85rem;
+  }
+  .operator-card .lobby-card-head { grid-column: 1 / -1; }
+  .operator-card .operator-name { font-size: 1rem; }
+  .operator-card .lobby-record-box { padding: .4rem .62rem; text-align: right; }
+  .operator-card .lobby-record-meta { justify-content: flex-end; gap: .38rem; font-size: .64rem; }
+  .operator-card .lobby-record-box b { font-size: 1.05rem; }
+  .deploy-console { padding: .82rem .85rem; gap: .68rem; }
+  .threat-select label { padding: .5rem .45rem; }
+  #difficulty-description, #mode-description { font-size: .74rem; margin-top: .32rem; min-height: 0; }
   .launch-actions { gap: .48rem; }
-  .launch-actions button { min-height: 2.85rem; padding: .58rem .7rem; font-size: .92rem; }
+  .launch-actions button { min-height: 2.85rem; padding: .56rem .7rem; font-size: .92rem; }
   .launch-guide { max-width: 100%; }
-  .lobby-footer { margin: 0 .65rem; min-height: 2rem; padding-bottom: calc(.4rem + env(safe-area-inset-bottom)); }
+  .lobby-footer { margin: 0 .65rem; min-height: 1.9rem; padding-bottom: calc(.4rem + env(safe-area-inset-bottom)); }
 
   /* Two-row top HUD prevents center containment/boss bar from crushing left & right corners */
   .hud-top {

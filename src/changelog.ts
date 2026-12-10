@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.10',
+    date: '2026-12-10',
+    title: {
+      en: 'Lobby Layout and Mobile Typography Refinement',
+      zh: '游戏大厅排版与移动端顶栏布局优化',
+    },
+    items: {
+      en: [
+        'Replaced the outer lobby CSS Grid track sizing with flex column layout to prevent Safari mobile topbar and workspace overlap',
+        'Tightened mobile lobby header spacing prevented brand title wrapping compacted the operator profile strip and kept sector metric chips single-line',
+      ],
+      zh: [
+        '将大厅外层布局切换为纵向 Flex 结构 修复移动端浏览器顶栏与中枢文案重叠错位问题',
+        '优化移动端顶栏宽度分配与换行控制 收束特工档案栏及扇区指标卡片排版并提升桌面端三栏垂直对齐平衡感',
+      ],
+    },
+  },
+  {
     version: '0.7.9',
     date: '2026-12-09',
     title: {
