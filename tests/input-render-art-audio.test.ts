@@ -185,6 +185,11 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
     op.player.hp = 22;
     op.player.cola = 4;
     op.player.flash = 0.08;
+    op.player.weapon = 1;
+    op.player.arms[1].owned = true;
+    op.player.arms[1].reload = 0.5;
+    op.hitMarker = 0.25;
+    op.hitMarkerKind = 'kill';
     op.shake = 0.6;
     op.interaction = { key: 'w_defuse', progress: 0.55 };
     op.fx(op.player.x + 20, op.player.y, { type: 'text', text: '+50', color: '#7ee0a0', vx: 0, vy: -20, duration: 0.6 });
@@ -195,6 +200,8 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
     const input = controls.poll(op.player.x, op.player.y, renderer.world);
     input.grenadePreview = { angle: 0, range: 260 };
     renderer.frame(op, input, 0.2);
+    op.player.arms[1].reload = 0;
+    op.player.arms[1].mag = 1;
     renderer.frame(op, input, 0.2);
     const pt = renderer.world(400, 300);
     expect(Number.isFinite(pt.x)).toBe(true);

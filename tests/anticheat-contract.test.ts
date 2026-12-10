@@ -200,5 +200,15 @@ describe('anticheat bounds, armory audit & runtime guard', () => {
     expect(target.kills).toBe(6);
 
     expect(hashUpgrades(up)).not.toBe(hashUpgrades({ ...up, dmg: 1 }));
+
+    // Additional sanitizeCheckpoint edge cases (anomalies, devices, invalid wave/difficulty)
+    const withEntities = sanitizeCheckpoint(makeCheckpoint({
+      anomalies: [{ cell: 0, x: 100, y: 200, angle: 0, health: 400, dormant: 0, cd: 1 }],
+      devices: [{ x: 120, y: 240, angle: 0, life: 12, duration: 20 }],
+    }));
+    expect(withEntities).not.toBeNull();
+    expect(withEntities!.anomalies).toHaveLength(1);
+    expect(sanitizeCheckpoint(makeCheckpoint({ wave: 0 }))).toBeNull();
+    expect(sanitizeCheckpoint(makeCheckpoint({ difficulty: 'invalid' as never }))).toBeNull();
   });
 });

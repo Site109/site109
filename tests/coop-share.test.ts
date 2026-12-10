@@ -117,20 +117,51 @@ describe('coop protocol & CoopClient WebSocket state machine', () => {
     expect(notices).toContain('coop_became_host');
 
     client.setReady(true);
-    client.updateConfig({ difficulty: 'safe' });
+    client.updateConfig({ difficulty: 'safe', endless: false, isPublic: true });
     client.startMatch();
     client.nextWave(true);
     client.sendEvent('shot', { x: 10, y: 20 });
-    expect(ws.sent.length).toBeGreaterThanOrEqual(5);
+    client.send({ t: 'pose', x: 1, y: 2, an: 0, wp: 0, fl: 0, hp: 100, mhp: 100, ar: 50, mar: 50, dn: 0, kl: 1, it: false });
+    client.send({ t: 'world', snap: { w: 1, tm: 10, wt: 10, al: 0, hs: 0, sc: 0, ph: 'combat', rs: null, cl: [], en: [], an: [], dv: [], dr: [], pl: [] } });
 
-    // Unexpected close triggers reconnect notice
+    // Exercise remaining message handlers (pong, notice, pose, ev, world, error, bad json)
+    const received: string[] = [];
+    client.handlers.onNotice = k => received.push(`n:${k}`);
+    client.handlers.onPose = () => received.push('pose');
+    client.handlers.onEvent = (_f, k) => received.push(`ev:${k}`);
+    client.handlers.onWorld = () => received.push('world');
+    client.handlers.onError = code => received.push(`err:${code}`);
+    ws.emit('message', { data: JSON.stringify({ t: 'pong', ts: performance.now() - 12 }) });
+    ws.emit('message', { data: JSON.stringify({ t: 'notice', key: 'coop_started' }) });
+    ws.emit('message', { data: JSON.stringify({ t: 'pose', from: 'm1', x: 5, y: 6, an: 0, wp: 0, fl: 0, hp: 90, mhp: 100, ar: 40, mar: 50, dn: 0, kl: 1, it: false }) });
+    ws.emit('message', { data: JSON.stringify({ t: 'ev', from: 'm1', k: 'heal', d: {} }) });
+    ws.emit('message', { data: JSON.stringify({ t: 'world', snap: {} }) });
+    ws.emit('message', { data: JSON.stringify({ t: 'error', code: 'coop_full' }) });
+    ws.emit('message', { data: 'not-json' });
+    expect(received).toContain('pose');
+    expect(received).toContain('world');
+    expect(received).toContain('err:coop_full');
+
+    // Ping interval & unexpected close reconnect timer
     vi.useFakeTimers();
+    vi.advanceTimersByTime(4100);
     ws.readyState = MockWebSocket.CLOSED;
     ws.emit('close');
     expect(client.reconnecting).toBe(true);
+    vi.advanceTimersByTime(1300);
     client.disconnect();
     expect(client.connected).toBe(false);
     expect(client.reconnecting).toBe(false);
+
+    // Failed connect before open + failed HTTP list/create fallback
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    expect(await client.listRooms()).toEqual([]);
+    expect(await client.createRoom({ difficulty: 'euclid', endless: false, isPublic: true })).toBeNull();
+    const failConn = client.connect('W7M3', 'Bravo');
+    const ws2 = MockWebSocket.instances[MockWebSocket.instances.length - 1];
+    ws2.emit('error');
+    ws2.emit('close');
+    expect(await failConn).toBe(false);
   });
 });
 

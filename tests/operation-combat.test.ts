@@ -243,5 +243,15 @@ describe('Operation core gameplay simulation', () => {
     for (let i = 0; i < 60 && doomed.phase !== 'finished'; i++) doomed.update(0.05, makeInput());
     expect(doomed.phase).toBe('finished');
     expect(doomed.result).toBe('lost');
+
+    // Armor shield break & lethal player KIA damage path
+    const kiaRun = new Operation(false, 1);
+    kiaRun.player.invulnerable = 0;
+    kiaRun.player.armor = 10;
+    kiaRun.damage(30, kiaRun.player.x + 20, kiaRun.player.y);
+    expect(kiaRun.player.armor).toBe(0);
+    kiaRun.player.invulnerable = 0;
+    kiaRun.damage(500, kiaRun.player.x + 20, kiaRun.player.y);
+    expect(kiaRun.result).toBe('kia');
   });
 });
