@@ -99,7 +99,7 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     document.getElementById('lobby-account-btn')!.click();
     expect(session.state).toBe('account');
 
-    // Exercise account guide & register validation while logged out
+    // Exercise account guide & all 3 register validation branches while logged out
     document.getElementById('account-guide-dismiss')!.click();
     document.getElementById('account-guide-open')!.click();
     document.getElementById('account-register')!.click();
@@ -108,6 +108,11 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     (document.getElementById('account-confirm') as HTMLInputElement).value = '456';
     document.getElementById('account-form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(document.getElementById('account-status')!.textContent?.length).toBeGreaterThan(0);
+
+    (document.getElementById('account-username') as HTMLInputElement).value = 'Op_Alpha';
+    document.getElementById('account-form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    (document.getElementById('account-password') as HTMLInputElement).value = 'password123';
+    document.getElementById('account-form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
     document.getElementById('account-login')!.click();
     (document.getElementById('account-username') as HTMLInputElement).value = 'Op_Alpha';
@@ -122,7 +127,7 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     await Promise.resolve();
     document.querySelector<HTMLButtonElement>('[data-close="account"]')!.click();
 
-    // Exercise settings controls (audio sliders, language & close)
+    // Exercise settings controls (audio sliders, shake, checkboxes, language & close)
     document.getElementById('settings-open')!.click();
     const setMaster = document.getElementById('master') as HTMLInputElement;
     setMaster.value = '60';
@@ -133,6 +138,16 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     const setSfx = document.getElementById('sfx') as HTMLInputElement;
     setSfx.value = '70';
     setSfx.dispatchEvent(new Event('input', { bubbles: true }));
+    const setShake = document.getElementById('shake') as HTMLInputElement;
+    setShake.value = '50';
+    setShake.dispatchEvent(new Event('input', { bubbles: true }));
+    for (const id of ['dmgNums', 'hints', 'rumble', 'cleanHud']) {
+      const cb = document.getElementById(id) as HTMLInputElement;
+      cb.checked = !cb.checked;
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+      cb.checked = !cb.checked;
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     const setLang = document.getElementById('set-language') as HTMLSelectElement;
     setLang.value = 'zh';
     setLang.dispatchEvent(new Event('change', { bubbles: true }));
