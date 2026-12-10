@@ -253,5 +253,14 @@ describe('Operation core gameplay simulation', () => {
     kiaRun.player.invulnerable = 0;
     kiaRun.damage(500, kiaRun.player.x + 20, kiaRun.player.y);
     expect(kiaRun.result).toBe('kia');
+
+    // Endless progression past FINAL_WAVE + collective wave clear armory restore
+    const endlessRun = new Operation(true, 2, undefined, false, true, true);
+    endlessRun.wave = 11;
+    endlessRun.clearWave();
+    expect(endlessRun.phase).toBe('armory');
+    expect(endlessRun.result).toBeNull();
+    endlessRun.nextWave(true, true);
+    expect(endlessRun.phase).toBe('combat');
   });
 });

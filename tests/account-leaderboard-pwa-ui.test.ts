@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { audio } from '../src/audio';
+import { Operation } from '../src/game';
 import { createInput } from '../src/input';
 import { map } from '../src/map';
 import { createRenderer } from '../src/render';
@@ -39,11 +40,13 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
         return Response.json({ username: signedUser, suspended: false });
       }
       if (url.includes('/api/save')) {
+        const sampleCp = new Operation(false, 1).toCheckpoint();
+        sampleCp.wave = 2;
         return Response.json({
           save: {
             records: { operation_euclid: 4200 },
             settings: null,
-            checkpoint: null,
+            checkpoint: init?.method === 'PUT' ? null : sampleCp,
             updatedAt: Date.now(),
           },
           ok: true,

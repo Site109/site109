@@ -179,6 +179,10 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
       hostile: false,
     } as unknown as typeof op.devices[number]);
     op.threats.spawn('marksman', { x: op.player.x + 140, y: op.player.y });
+    op.threats.spawn('marksman', { x: op.player.x + 1200, y: op.player.y });
+    op.enemies[1].lock = 0.2;
+    op.combat.bullet(op.player.x + 300, op.player.y, Math.PI, 800, 15, 'hostile');
+    op.remotePlayers[0].down = true;
     op.threats.spawn('exo', { x: op.player.x + 180, y: op.player.y + 40 });
     op.threats.spawn('archon', { x: op.player.x + 200, y: op.player.y - 40 });
     op.threats.spawn('pylon', { x: op.player.x + 220, y: op.player.y });
