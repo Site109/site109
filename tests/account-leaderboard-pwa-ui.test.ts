@@ -145,8 +145,12 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     await vi.waitFor(() => {
       expect(document.getElementById('lb-body')!.children.length).toBe(2);
     });
+    const modeTabs = document.querySelectorAll<HTMLButtonElement>('#lb-mode-tabs button');
+    modeTabs[1]?.click();
     const diffTabs = document.querySelectorAll<HTMLButtonElement>('#lb-diff-tabs button');
     diffTabs[2]?.click();
+    diffTabs[0]?.click();
+    document.getElementById('lb-refresh')!.click();
     await Promise.resolve();
     document.querySelector<HTMLButtonElement>('[data-close="leaderboard"]')!.click();
 
@@ -192,10 +196,12 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     });
     expect(writeText).toHaveBeenCalled();
 
-    // Continue into endless mode from victory report, then return via pause menu & verify logout
+    // Continue into endless mode, then test retry & return via pause -> verify logout
     document.getElementById('continue')!.click();
     expect(session.state).toBe('play');
     expect(run.endless).toBe(true);
+    window.dispatchEvent(new Event('resize'));
+    ui.update(0.016, controls.poll(run.player.x, run.player.y, renderer.world));
     document.getElementById('pause-open')!.click();
     document.getElementById('abandon')!.click();
     document.getElementById('lobby-account-btn')!.click();

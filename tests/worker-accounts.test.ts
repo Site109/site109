@@ -437,5 +437,20 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
       headers: session.headers({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ runId: cheatData.runId, waveToken: cheatData.waveToken, clientVersion: pkg.version }),
     }), env)).status).toBe(409);
+
+    expect((await worker.fetch(new Request('https://site109.click/api/leaderboard?mode=endless&difficulty=keter', {
+      headers: session.headers(),
+    }), env)).status).toBe(200);
+    expect((await worker.fetch(new Request('https://site109.click/api/leaderboard?mode=bad&difficulty=bad'), env)).status).toBe(400);
+    expect((await worker.fetch(new Request('https://site109.click/api/run/wave', {
+      method: 'POST',
+      headers: session.headers({ 'Content-Type': 'application/json' }),
+      body: 'not-json',
+    }), env)).status).toBe(400);
+    expect((await worker.fetch(new Request('https://site109.click/api/run/finish', {
+      method: 'POST',
+      headers: session.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({}),
+    }), env)).status).toBe(409);
   });
 });
