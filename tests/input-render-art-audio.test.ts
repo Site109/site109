@@ -92,6 +92,21 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
     mkTouch('touchend', 1, 160, 400);
     mkTouch('touchend', 2, 790, 420);
 
+    // Touch grenade aim drag + release, plus window blur cleanup
+    const fragBtn = document.querySelector<HTMLElement>('#touch [data-tb="grenade"]');
+    if (fragBtn) {
+      mkTouch('touchstart', 3, 660, 460, fragBtn);
+      mkTouch('touchmove', 3, 710, 440, fragBtn);
+      const fragHoldSnap = controls.poll(400, 300, (x, y) => ({ x, y }));
+      expect(fragHoldSnap.grenadePreview).toBeDefined();
+      controls.endFrame();
+      mkTouch('touchend', 3, 710, 440, fragBtn);
+      const fragRelSnap = controls.poll(400, 300, (x, y) => ({ x, y }));
+      expect(fragRelSnap.grenade).toBe(true);
+      controls.endFrame();
+    }
+    window.dispatchEvent(new Event('blur'));
+
     // Gamepad polling
     const padBtn = (pressed: boolean, value = pressed ? 1 : 0) => ({ pressed, touched: pressed, value });
     const fakePad = {
@@ -276,5 +291,10 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
     audio.siren(false);
     vi.advanceTimersByTime(1600);
     audio.setMusic(0);
+    audio.play('nonexistent_sound');
+    audio.play('pistol', { x: op.player.x + 9999, y: op.player.y });
+    settings.master = 0;
+    audio.setVolumes();
+    audio.play('ui', { ui: true });
   });
 });

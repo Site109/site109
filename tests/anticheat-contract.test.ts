@@ -162,6 +162,13 @@ describe('anticheat bounds, armory audit & runtime guard', () => {
     expect(auditArmoryTransition(prev, makeCheckpoint({ wave: 3 }), 800, 2, 2500, 24)).toBe('armory_wave_mismatch');
     expect(auditArmoryTransition(prev, makeCheckpoint({ credits: 900 }), 800, 2, 2500, 24)).toBe('armory_credits_tamper');
     expect(auditArmoryTransition(prev, makeCheckpoint({ difficulty: 'keter' }), 800, 2, 2500, 24)).toBe('armory_mode_tamper');
+    expect(auditArmoryTransition(prev, makeCheckpoint({ inventory: { ...prev.inventory, frag: 0 } }), 800, 2, 2500, 24)).toBe('armory_item_tamper');
+    expect(auditArmoryTransition(prev, makeCheckpoint({ cells: [50, 100, 100] }), 800, 2, 2500, 24)).toBe('armory_cell_tamper');
+    expect(auditArmoryTransition(
+      makeCheckpoint({ credits: 2000, cells: [50, 100, 100], player: { ...prev.player, hp: 50, armor: 10 } }),
+      makeCheckpoint({ credits: 800, cells: [100, 100, 100], up: { ...prev.up, hp: 1, armor: 1 }, inventory: { ...prev.inventory, frag: 3 }, player: { ...prev.player, hp: 120, armor: 75 } }),
+      2000, 2, 2500, 24,
+    )).toBeNull();
   });
 
   it('flags memory tampering via RunGuard and restores encoded counters', () => {
