@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { timingSafeEqual } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import pkg from '../package.json';
 import { WEAPONS } from '../src/data';
 import worker from '../src/worker/accounts';
 import { MockDurableObjectState, SqliteD1Database } from './helpers/worker-env';
@@ -143,7 +144,7 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     const startRes = await worker.fetch(new Request('https://site109.click/api/run/start', {
       method: 'POST',
       headers: session.headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ mode: 'operation', difficulty: 'euclid', clientVersion: '0.7.11' }),
+      body: JSON.stringify({ mode: 'operation', difficulty: 'euclid', clientVersion: pkg.version }),
     }), env);
     expect(startRes.status).toBe(200);
     const startData = await startRes.json() as { runId: string; waveToken: string; reinforceArmed: boolean; airdropArmed?: boolean };
@@ -205,7 +206,7 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
         airdropped: Boolean(startData.airdropArmed),
         checkpoint,
         tamperFlags: [],
-        clientVersion: '0.7.11',
+        clientVersion: pkg.version,
       }),
     }), env);
     const waveData = await waveRes.json() as { ok: boolean; waveToken: string };
@@ -215,14 +216,14 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     const armRes = await worker.fetch(new Request('https://site109.click/api/run/armory', {
       method: 'POST',
       headers: session.headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ runId: startData.runId, waveToken: waveData.waveToken, checkpoint, clientVersion: '0.7.11' }),
+      body: JSON.stringify({ runId: startData.runId, waveToken: waveData.waveToken, checkpoint, clientVersion: pkg.version }),
     }), env);
     expect(armRes.status).toBe(200);
 
     const nextRes = await worker.fetch(new Request('https://site109.click/api/run/next', {
       method: 'POST',
       headers: session.headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ runId: startData.runId, waveToken: waveData.waveToken, checkpoint, clientVersion: '0.7.11' }),
+      body: JSON.stringify({ runId: startData.runId, waveToken: waveData.waveToken, checkpoint, clientVersion: pkg.version }),
     }), env);
     const nextData = await nextRes.json() as { ok: boolean; waveToken: string; reinforceArmed: boolean; airdropArmed?: boolean };
     expect(nextData.ok).toBe(true);
@@ -230,7 +231,7 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     const resumeRes = await worker.fetch(new Request('https://site109.click/api/run/resume', {
       method: 'POST',
       headers: session.headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ runId: startData.runId, clientVersion: '0.7.11' }),
+      body: JSON.stringify({ runId: startData.runId, clientVersion: pkg.version }),
     }), env);
     const resumeData = await resumeRes.json() as { ok: boolean; waveToken: string };
     expect(resumeData.ok).toBe(true);
@@ -259,7 +260,7 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
         airdropped: Boolean(nextData.airdropArmed),
         outcome: 'kia',
         tamperFlags: [],
-        clientVersion: '0.7.11',
+        clientVersion: pkg.version,
       }),
     }), env);
     const finishJson = await finishRes.json() as { ok: boolean; recordUpdated: boolean; leaderboard?: { entry: { rank: number; version: string } } };
@@ -356,7 +357,7 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     const cheaterStart = await worker.fetch(new Request('https://site109.click/api/run/start', {
       method: 'POST',
       headers: session.headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ mode: 'operation', difficulty: 'euclid', clientVersion: '0.7.11' }),
+      body: JSON.stringify({ mode: 'operation', difficulty: 'euclid', clientVersion: pkg.version }),
     }), env);
     const cheatData = await cheaterStart.json() as { runId: string; waveToken: string; reinforceArmed: boolean };
     const cheatFinish = await worker.fetch(new Request('https://site109.click/api/run/finish', {
@@ -382,7 +383,7 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
         airdropped: false,
         outcome: 'kia',
         tamperFlags: ['score_tamper'],
-        clientVersion: '0.7.11',
+        clientVersion: pkg.version,
       }),
     }), env);
     expect(cheatFinish.status).toBe(403);
