@@ -25,6 +25,8 @@ jobs:
           node-version: 26.12.1
           cache: npm
       - run: npm ci
+      - run: npm run typecheck:test
+      - run: npm run test:coverage
       - run: npm run build
         env:
           SITE109_CLOUDFLARE: '1'

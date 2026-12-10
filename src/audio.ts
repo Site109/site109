@@ -30,7 +30,7 @@ export const audio = (() => {
   function checkOutputClock(context: AudioContext) {
     if (!homeScreen || outputCheck) return;
     const time = context.currentTime;
-    outputCheck = setTimeout(() => {
+    outputCheck = window.setTimeout(() => {
       outputCheck = 0;
       if (ctx !== context || document.hidden) return;
       // WebKit can report running even when the rendering clock has stopped.

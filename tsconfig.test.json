@@ -1,0 +1,31 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "vite/client",
+      "node"
+    ]
+  },
+  "include": [
+    "src/*.ts",
+    "tests/setup.ts",
+    "tests/helpers/dom-fixture.ts",
+    "tests/core.test.ts",
+    "tests/data-i18n-changelog.test.ts",
+    "tests/anticheat-contract.test.ts",
+    "tests/map-tour.test.ts",
+    "tests/tactics-fx-haptics.test.ts",
+    "tests/operation-combat.test.ts",
+    "tests/simulation-entities.test.ts",
+    "tests/input-render-art-audio.test.ts",
+    "tests/coop-share.test.ts",
+    "tests/ui-flow.test.ts",
+    "tests/account-leaderboard-pwa-ui.test.ts",
+    "vitest.config.mts"
+  ]
+}

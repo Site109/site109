@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.12',
+    date: '2026-12-10',
+    title: {
+      en: 'High-Coverage Automated Test Suite and CI Quality Gate',
+      zh: '高标准全量自动化测试体系与 CI 质量门禁',
+    },
+    items: {
+      en: [
+        'Added deterministic Vitest coverage suites spanning core combat simulation map navigation procedural art audio input UI flows share links and Cloudflare Workers with SQLite D1 mocks',
+        'Integrated TypeScript test checking and V8 coverage thresholds directly into GitHub Actions deployment pipeline',
+      ],
+      zh: [
+        '新增覆盖核心战斗仿真 地图巡航 音频输入 UI 交互 分享与 Cloudflare Workers 全链路的 Vitest 高覆盖测试体系',
+        '将双配置类型检查与 V8 覆盖率门禁接入自动化发布流程 确保每次更新稳定可靠',
+      ],
+    },
+  },
+  {
     version: '0.7.11',
     date: '2026-12-10',
     title: {

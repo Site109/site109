@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.accounts.json",
+  "compilerOptions": {
+    "skipLibCheck": true,
+    "types": [
+      "@cloudflare/workers-types",
+      "node"
+    ]
+  },
+  "include": [
+    "src/worker/accounts.ts",
+    "src/worker/coop-room.ts",
+    "tests/helpers/worker-env.ts",
+    "tests/worker-coop-room.test.ts",
+    "tests/worker-accounts.test.ts"
+  ]
+}

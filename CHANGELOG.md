@@ -2,6 +2,16 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.12] - 2026-12-10
+
+### Added
+- **Comprehensive Vitest Suite & CI Quality Gate (`vitest.config.mts`, `tests/`, `.github/workflows/cloudflare.yml`)**:
+  - Built a 14-file deterministic unit and integration test suite covering pure math/storage/anticheat contracts, `164x124` map & 21-point `N/W/E/S` navigation, tactical AI/combat/anomalies/allies simulation, procedural art/renderer/audio/input, UI/account/leaderboard/coop/share/PWA flows, and all three Cloudflare Workers (`accounts.ts`, `coop-room.ts`, `sw.ts`) using `happy-dom` and real `node:sqlite` (`DatabaseSync` with `migrations/0001..0006.sql`).
+  - Configured V8 coverage enforcement (`lines >= 80%`, `functions >= 80%`, `branches >= 70%`, `statements >= 80%`) and integrated `npm run typecheck:test && npm run test:coverage` into `.github/workflows/cloudflare.yml`.
+
+### Fixed
+- **`src/audio.ts`**: Scoped fallback timer call explicitly via `window.setTimeout` for strict cross-environment TypeScript test compatibility.
+
 ## [0.7.11] - 2026-12-10
 
 ### Added
