@@ -169,9 +169,24 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
     op.threats.spawn('pylon', { x: op.player.x + 220, y: op.player.y });
     op.enemies[0].lock = 0.8;
     op.cells[0].charge = { x: op.cells[0].x, y: op.cells[0].padY, fuse: 8, max: 18, progress: 0.3, nextBeep: 0 };
+    op.cells[1].hp = 0;
+    op.breach(op.cells[1]);
     op.airdropZones.push({ x: op.player.x + 90, y: op.player.y, radius: 60, life: 1.5, max: 3 });
     op.placeRallyBeacon(op.player.x + 50, op.player.y);
-    op.drops.push({ x: op.player.x + 25, y: op.player.y, kind: 'ammo', life: 15 });
+    op.drops.push(
+      { x: op.player.x + 25, y: op.player.y, kind: 'ammo', life: 15 },
+      { x: op.player.x + 35, y: op.player.y + 10, kind: 'med', life: 15 },
+      { x: op.player.x + 45, y: op.player.y - 10, kind: 'plate', life: 15 },
+    );
+    op.combat.bullet(op.player.x + 40, op.player.y, 0, 900, 20, 'player', { len: 30, color: '#8ae6ff' });
+    op.combat.bullet(op.player.x + 120, op.player.y, Math.PI, 600, 15, 'hostile', { blast: 60, lob: true, life: 0.6, color: '#ffb070' });
+    op.player.hit = 0.3;
+    op.player.hurtAngle = 1.2;
+    op.player.hp = 22;
+    op.player.cola = 4;
+    op.player.flash = 0.08;
+    op.shake = 0.6;
+    op.interaction = { key: 'w_defuse', progress: 0.55 };
     op.fx(op.player.x + 20, op.player.y, { type: 'text', text: '+50', color: '#7ee0a0', vx: 0, vy: -20, duration: 0.6 });
     op.fx(op.player.x + 30, op.player.y, { type: 'beam', tx: op.player.x + 120, ty: op.player.y, color: '#5cc6ff', duration: 0.2 });
 
@@ -179,7 +194,10 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
     renderer.snap(op.player);
     const input = controls.poll(op.player.x, op.player.y, renderer.world);
     input.grenadePreview = { angle: 0, range: 260 };
-    renderer.frame(op, input, 0.016);
+    renderer.frame(op, input, 0.2);
+    renderer.frame(op, input, 0.2);
+    const pt = renderer.world(400, 300);
+    expect(Number.isFinite(pt.x)).toBe(true);
     expect(data.DIFFS.length).toBe(3);
 
     const ctx = arena.getContext('2d')!;

@@ -52,9 +52,10 @@ describe('threats, enemy AI, anomalies & allied squads simulation', () => {
     const planter = op.threats.spawn('sapper', { x: cell0.x, y: cell0.padY });
     planter.planting = 0.5;
 
-    // Hurt player & allies slightly so medic healing engages
+    // Hurt player & allies slightly so medic healing & vanguard shockwave engage
     op.player.hp = 60;
     if (op.allies[0]) op.allies[0].hp = 40;
+    for (const a of op.allies) a.cd = 0;
 
     op.placeRallyBeacon(base.x, base.y);
     for (let tick = 0; tick < 35; tick++) {

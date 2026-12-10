@@ -167,12 +167,12 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     ui.update(0.016, input);
     expect(session.state).toBe('armory');
 
-    // Buy shotgun from armory shelf & switch category tab
+    // Buy across armory tabs
     const armTabs = document.querySelectorAll<HTMLButtonElement>('#arm-tabs button');
-    armTabs[1]?.click();
-    armTabs[0]?.click();
-    const buyBtn = document.querySelector<HTMLButtonElement>('#arm-items [data-buy]');
-    buyBtn?.click();
+    for (const tab of Array.from(armTabs)) {
+      tab.click();
+      document.querySelector<HTMLButtonElement>('#arm-items [data-buy]')?.click();
+    }
 
     // Trigger wave 10 win -> report screen -> click Share Report
     document.getElementById('next')!.click();
@@ -195,6 +195,13 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
       expect(document.getElementById('report-share-msg')!.hidden).toBe(false);
     });
     expect(writeText).toHaveBeenCalled();
+
+    // Continue into endless mode from victory report, then return via pause menu
+    document.getElementById('continue')!.click();
+    expect(session.state).toBe('play');
+    expect(run.endless).toBe(true);
+    document.getElementById('pause-open')!.click();
+    document.getElementById('abandon')!.click();
   });
 
   it('exercises Co-op lobby UI, room creation, share link, ready/config/leave', async () => {
@@ -274,8 +281,17 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     await Promise.resolve();
     expect(writeText).toHaveBeenCalledTimes(2);
 
+    const endlessChk = document.getElementById('coop-room-endless') as HTMLInputElement;
+    endlessChk.checked = true;
+    endlessChk.dispatchEvent(new Event('change'));
+    const pubChk = document.getElementById('coop-room-public') as HTMLInputElement;
+    pubChk.checked = false;
+    pubChk.dispatchEvent(new Event('change'));
+    document.getElementById('coop-start')!.click();
     document.getElementById('coop-leave')!.click();
     expect(document.getElementById('coop-setup')!.hidden).toBe(false);
+    document.getElementById('coop-refresh')!.click();
+    await Promise.resolve();
   });
 
   it('exercises waiting Service Worker update flow and install prompt dismissal', async () => {
