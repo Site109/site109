@@ -111,6 +111,7 @@ describe('UI state machine, Start -> Lobby -> Match -> Report, Co-op ?room deep-
     document.getElementById('language')!.click();
     document.getElementById('start-open')!.click();
     expect(session.state).toBe('start');
+    document.getElementById('start-language')!.click();
     document.getElementById('enter-lobby')!.click();
     expect(session.state).toBe('menu');
 
@@ -140,8 +141,16 @@ describe('UI state machine, Start -> Lobby -> Match -> Report, Co-op ?room deep-
     expect(session.state).toBe('settings');
     document.querySelector<HTMLButtonElement>('[data-close="settings"]')!.click();
 
-    // Begin -> Brief -> Deploy -> Play -> Pause -> Abandon -> back to Lobby
+    document.getElementById('credits-open')!.click();
+    expect(session.state).toBe('credits');
+    document.querySelector<HTMLButtonElement>('[data-close="credits"]')!.click();
+
+    // Begin -> Brief -> Back, then Endless -> Deploy -> Pause -> Settings -> Back -> Resume -> Abandon
     document.getElementById('begin')!.click();
+    expect(session.state).toBe('brief');
+    document.getElementById('brief-back')!.click();
+    expect(session.state).toBe('menu');
+    document.getElementById('endless')!.click();
     expect(session.state).toBe('brief');
     document.getElementById('deploy')!.click();
     expect(session.state).toBe('play');
@@ -152,6 +161,13 @@ describe('UI state machine, Start -> Lobby -> Match -> Report, Co-op ?room deep-
     ui.update(0.016, input);
     document.getElementById('pause-open')!.click();
     expect(session.state).toBe('pause');
+    document.getElementById('pause-settings')!.click();
+    expect(session.state).toBe('settings');
+    document.querySelector<HTMLButtonElement>('[data-close="settings"]')!.click();
+    expect(session.state).toBe('pause');
+    document.getElementById('resume')!.click();
+    expect(session.state).toBe('play');
+    document.getElementById('pause-open')!.click();
     document.getElementById('abandon')!.click();
     expect(session.state).toBe('menu');
     expect(ui.run).toBeNull();

@@ -105,6 +105,12 @@ describe('threats, enemy AI, anomalies & allied squads simulation', () => {
       recontain: 0,
     });
 
+    // Place nearby hostiles so SCP-173, SCP-049 (zombie conversion), and SCP-106 execute strikes
+    for (const a of op.anomalies) {
+      a.cd = 0;
+      op.threats.spawn('trooper', { x: a.x + 14, y: a.y });
+    }
+
     // Look away from SCP-173, then look toward SCP-173
     for (let i = 0; i < 20; i++) {
       const lookBack = i < 10 ? -Math.PI : 0;

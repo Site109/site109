@@ -174,19 +174,43 @@ describe('Operation core gameplay simulation', () => {
 
   it('supports armory purchases, checkpoint round-trip serialization, wave victory, and breach loss', () => {
     const op = new Operation(false, 1);
-    op.credits = op.guard.addCredits(4000);
+    op.credits = op.guard.addCredits(9000);
     const shotgun = data.SHOP.find(s => s.id === 'w_b12')!;
     const armorUp = data.SHOP.find(s => s.id === 'u_armor')!;
     const frag = data.SHOP.find(s => s.id === 's_frag')!;
 
     expect(op.buy(shotgun)).toBe(false); // cannot buy during combat
     op.phase = 'armory';
-    expect(op.buy(shotgun)).toBe(true);
+    op.player.hp = 60;
+    op.player.armor = 10;
+    op.player.arms[1].reserve = 20;
+    op.cells[0].hp = 50;
+    for (const entry of data.SHOP) {
+      op.buy(entry);
+    }
+    expect(op.player.arms[2].owned).toBe(true);
+    expect(op.up.armor).toBeGreaterThanOrEqual(1);
     expect(op.buy(armorUp)).toBe(true);
     expect(op.buy(frag)).toBe(true);
-    expect(op.player.arms[2].owned).toBe(true);
-    expect(op.up.armor).toBe(1);
     op.phase = 'combat';
+
+    // Exercise pickup drops, charge defusal, and co-op teammate revival
+    op.player.hp = 70;
+    op.player.armor = 20;
+    op.player.arms[2].reserve = 6;
+    op.drops.push(
+      { x: op.player.x, y: op.player.y, kind: 'ammo', life: 10 },
+      { x: op.player.x, y: op.player.y, kind: 'med', life: 10 },
+      { x: op.player.x, y: op.player.y, kind: 'plate', life: 10 },
+    );
+    op.cells[0].charge = { x: op.player.x + 12, y: op.player.y, fuse: 15, max: 15, progress: 1.45, nextBeep: 99 };
+    op.remotePlayers = [{
+      id: 'ally2', name: 'Bravo', colorIdx: 1, x: op.player.x + 10, y: op.player.y,
+      r: 13, angle: 0, weapon: 1, hp: 0, maxHp: 100, armor: 0, maxArmor: 50,
+      down: true, step: 0, flash: 0, hit: 0, kills: 0, tx: op.player.x + 10, ty: op.player.y, ta: 0,
+    }];
+    for (let i = 0; i < 12; i++) op.update(0.15, makeInput({ interact: true, interactPressed: i === 0 }));
+    expect(op.cells[0].charge).toBeNull();
 
     op.wave = 10;
     op.queue = [];

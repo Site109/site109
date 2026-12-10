@@ -387,5 +387,34 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
       }),
     }), env);
     expect(cheatFinish.status).toBe(403);
+
+    // Additional HTTP validation, method guards, auth checks, coop create, and rate limit
+    expect((await worker.fetch(new Request('https://site109.click/api/unknown'), env)).status).toBe(404);
+    expect((await worker.fetch(new Request('https://site109.click/api/account', { method: 'DELETE' }), env)).status).toBe(405);
+    expect((await worker.fetch(new Request('https://site109.click/api/save', { method: 'POST' }), env)).status).toBe(405);
+    expect((await worker.fetch(new Request('https://site109.click/api/save'), env)).status).toBe(401);
+    expect((await worker.fetch(new Request('https://site109.click/api/coop/ws?code=BAD'), env)).status).toBe(400);
+    expect((await worker.fetch(new Request('https://site109.click/api/account', {
+      method: 'POST',
+      headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'login', username: 'Nu7_Tester', password: 'password123' }),
+    }), env)).status).toBe(403);
+    expect((await worker.fetch(new Request('https://site109.click/api/account', {
+      method: 'POST',
+      headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'login', username: 'Nu7_Tester', password: 'wrongpassword' }),
+    }), env)).status).toBe(401);
+    expect((await worker.fetch(new Request('https://site109.click/api/account', {
+      method: 'POST',
+      headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'register', username: 'Nu7_Tester', password: 'password123' }),
+    }), env)).status).toBe(409);
+
+    (env.AUTH_LIMIT as unknown as { limit: ReturnType<typeof vi.fn> }).limit.mockResolvedValueOnce({ success: false });
+    expect((await worker.fetch(new Request('https://site109.click/api/account', {
+      method: 'POST',
+      headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'login', username: 'Nu7_Tester', password: 'password123' }),
+    }), env)).status).toBe(429);
   });
 });
