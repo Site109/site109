@@ -199,9 +199,15 @@ describe('anticheat bounds, armory audit & runtime guard', () => {
     target.credits = 888888;
     target.kills = 777;
     target.up.dmg = 4;
+    target.player.hp = 999;
+    target.player.armor = 999;
+    target.player.arms[1] = { owned: true, mag: 999, reserve: 99999 };
     guard.audit(target);
     expect(guard.tampered).toBe(true);
-    expect(guard.listFlags).toEqual(expect.arrayContaining(['score_tamper', 'credits_tamper', 'kills_tamper', 'upgrade_tamper']));
+    expect(guard.listFlags).toEqual(expect.arrayContaining([
+      'score_tamper', 'credits_tamper', 'kills_tamper', 'upgrade_tamper',
+      'hp_overflow', 'armor_overflow', 'mag_overflow', 'reserve_overflow',
+    ]));
     expect(target.score).toBe(150);
     expect(target.credits).toBe(225);
     expect(target.kills).toBe(6);
