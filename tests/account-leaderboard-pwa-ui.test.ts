@@ -103,12 +103,46 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     await Promise.resolve();
     await Promise.resolve();
 
+    // Exercise account guide & register validation while logged out
+    document.getElementById('account-guide-dismiss')!.click();
+    document.getElementById('account-guide-open')!.click();
+    document.getElementById('account-register')!.click();
+    (document.getElementById('account-username') as HTMLInputElement).value = '!';
+    (document.getElementById('account-password') as HTMLInputElement).value = '123';
+    (document.getElementById('account-confirm') as HTMLInputElement).value = '456';
+    document.getElementById('account-form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(document.getElementById('account-status')!.textContent?.length).toBeGreaterThan(0);
+
     document.getElementById('account-login')!.click();
     (document.getElementById('account-username') as HTMLInputElement).value = 'Op_Alpha';
     (document.getElementById('account-password') as HTMLInputElement).value = 'password123';
     document.getElementById('account-form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => {
+      expect(document.getElementById('account-profile')!.hidden).toBe(false);
+    });
+    document.getElementById('cloud-sync')!.click();
+    await Promise.resolve();
+    document.getElementById('cloud-delete')!.click();
     await Promise.resolve();
     document.querySelector<HTMLButtonElement>('[data-close="account"]')!.click();
+
+    // Exercise settings controls (audio sliders, language & close)
+    document.getElementById('settings-open')!.click();
+    const setMaster = document.getElementById('master') as HTMLInputElement;
+    setMaster.value = '60';
+    setMaster.dispatchEvent(new Event('input', { bubbles: true }));
+    const setMusic = document.getElementById('music') as HTMLInputElement;
+    setMusic.value = '40';
+    setMusic.dispatchEvent(new Event('input', { bubbles: true }));
+    const setSfx = document.getElementById('sfx') as HTMLInputElement;
+    setSfx.value = '70';
+    setSfx.dispatchEvent(new Event('input', { bubbles: true }));
+    const setLang = document.getElementById('set-language') as HTMLSelectElement;
+    setLang.value = 'zh';
+    setLang.dispatchEvent(new Event('change', { bubbles: true }));
+    setLang.value = 'en';
+    setLang.dispatchEvent(new Event('change', { bubbles: true }));
+    document.querySelector<HTMLButtonElement>('[data-close="settings"]')!.click();
 
     // Leaderboard tabs & rendering
     document.getElementById('leaderboard-open')!.click();
@@ -251,12 +285,15 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
     Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
 
     const postMessage = vi.fn();
+    const activePostMessage = vi.fn((_msg: unknown, ports?: MessagePort[]) => {
+      ports?.[0]?.postMessage({ version: '0.7.12', revision: 'rev-updated-99' });
+    });
     const updateFn = vi.fn(async () => undefined);
     const waitingWorker = { state: 'installed', postMessage, addEventListener: vi.fn() };
     const reg = {
       installing: null,
       waiting: waitingWorker,
-      active: { postMessage: vi.fn() },
+      active: { postMessage: activePostMessage },
       addEventListener: vi.fn(),
       update: updateFn,
     };
@@ -291,12 +328,22 @@ describe('UI integration: Account, Leaderboard, Co-op room modal, Armory buy & R
       document.getElementById('install-game')!.click();
       await Promise.resolve();
       expect(promptFn).toHaveBeenCalledOnce();
+      document.getElementById('install-dismiss')!.click();
+      window.dispatchEvent(new Event('appinstalled'));
+      window.dispatchEvent(new Event('online'));
 
+      document.getElementById('update-guide-changelog')!.click();
+      document.getElementById('update-dismiss')!.click();
+      document.getElementById('updated-dismiss')!.click();
+      document.getElementById('updated-changelog')!.click();
+      document.getElementById('settings-check-update')!.click();
+      await Promise.resolve();
+      for (const fn of swListeners.get('controllerchange') ?? []) fn();
       document.getElementById('update-guide-apply')!.click();
       expect(postMessage).toHaveBeenCalledWith('APPLY_UPDATE');
 
       document.getElementById('settings-changelog')!.click();
-      expect(openChangelog).toHaveBeenCalledOnce();
+      expect(openChangelog).toHaveBeenCalledTimes(3);
     } finally {
       (import.meta.env as unknown as { DEV: boolean }).DEV = origDev;
       vi.unstubAllEnvs();

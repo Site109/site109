@@ -224,16 +224,32 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
     settings.sfx = 0.8;
     audio.attach(ac.signal);
     audio.init();
+    audio.listener.x = op.player.x;
+    audio.listener.y = op.player.y;
     audio.setVolumes();
     for (const lv of [0, 1, 2, 3] as const) {
       audio.setMusic(lv);
-      vi.advanceTimersByTime(300);
+      vi.advanceTimersByTime(400);
     }
     audio.siren(true);
-    for (const snd of ['shot', 'shotgun', 'rail', 'tesla', 'boom', 'hit', 'armor', 'reload', 'pickup', 'clang', 'horn', 'ding', 'victory', 'gameover', 'ui']) {
-      audio.play(snd, { x: op.player.x, y: op.player.y, ui: snd === 'ui' });
+    const allSounds = [
+      'pistol', 'rifle', 'shotgun', 'lmg', 'tesla', 'rail', 'enemy', 'eshotgun',
+      'sniper', 'minigun', 'orb', 'missile', 'explosion', 'smallboom', 'hit', 'hurt',
+      'kill', 'shield', 'ricochet', 'reload', 'reloadEnd', 'empty', 'swap', 'dash',
+      'pickup', 'buy', 'deny', 'ui', 'hover', 'bounce', 'beep', 'plant', 'defuse',
+      'snap', 'scrape', 'growl', 'heartbeat', 'radio', 'alert', 'horn', 'blink',
+      'servo', 'spin', 'ball', 'zombie', 'ding', 'clang', 'pill', 'can', 'throw',
+      'deploy', 'wardon', 'rise', 'gameover', 'victory',
+    ];
+    for (const snd of allSounds) {
+      audio.play(snd, { x: op.player.x + 20, y: op.player.y, ui: snd === 'ui', p: 0.5 });
+    }
+    for (const pVal of [0, 1, 2, 3]) {
+      vi.advanceTimersByTime(50);
+      audio.play('hitmarker', { p: pVal });
     }
     audio.siren(false);
+    vi.advanceTimersByTime(1600);
     audio.setMusic(0);
   });
 });

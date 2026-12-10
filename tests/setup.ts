@@ -95,7 +95,10 @@ class MockAudioNode {
 
 export class MockAudioContext {
   state: AudioContextState = 'running';
-  currentTime = 0;
+  private readonly startedAt = Date.now();
+  get currentTime() {
+    return (Date.now() - this.startedAt) / 1000;
+  }
   sampleRate = 44100;
   destination = new MockAudioNode(this);
   listener = {};

@@ -190,7 +190,11 @@ describe('UI state machine, Start -> Lobby -> Match -> Report, Co-op ?room deep-
   it('boots startGame lifecycle and handles PWA update controls cleanly', async () => {
     const arena = document.getElementById('arena') as HTMLCanvasElement;
     const radar = document.getElementById('radar') as HTMLCanvasElement;
-    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+    let rafCb: ((now: number) => void) | null = null;
+    vi.stubGlobal('requestAnimationFrame', vi.fn((cb: FrameRequestCallback) => {
+      rafCb = cb;
+      return 1;
+    }));
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
     vi.stubEnv('DEV', false);
     const origDev = import.meta.env.DEV;
@@ -214,6 +218,12 @@ describe('UI state machine, Start -> Lobby -> Match -> Report, Co-op ?room deep-
 
     try {
       expect(() => startGame(arena, radar)).not.toThrow();
+      (rafCb as ((now: number) => void) | null)?.(16);
+      (rafCb as ((now: number) => void) | null)?.(32);
+      document.getElementById('enter-lobby')!.click();
+      document.getElementById('begin')!.click();
+      document.getElementById('deploy')!.click();
+      (rafCb as ((now: number) => void) | null)?.(48);
       window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }));
 
       const ac = new AbortController();

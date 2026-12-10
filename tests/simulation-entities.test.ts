@@ -165,4 +165,50 @@ describe('threats, enemy AI, anomalies & allied squads simulation', () => {
     peerCoop.handlers.onEvent?.('host1', 'cola', { x: peerOp.player.x, y: peerOp.player.y });
     peerCoop.handlers.onEvent?.('host1', 'revived', { to: 'peer2', by: 'Host' });
   });
+
+  it('exercises exo stomp & barrage, archon ward/blink, tactical consumables, tesla/rail & sentry firing', () => {
+    const op = new Operation(false, 2, undefined, false, true, false);
+    op.queue = [];
+    op.player.hp = 60;
+    op.inventory.frag = 3;
+    op.inventory.scp500 = 2;
+    op.inventory.scp018 = 2;
+    op.inventory.scp207 = 2;
+    op.inventory.sentry = 2;
+    op.player.arms.forEach(a => { a.owned = true; a.reserve = 200; });
+
+    // Exo stomp (close range) + salvo (damaged mid-range)
+    const exo = op.threats.spawn('exo', { x: op.player.x + 80, y: op.player.y });
+    exo.special = 0;
+    op.threats.exoSpecial(exo, 0.05, 80, 0, true, op.player);
+    op.threats.exoSpecial(exo, 0.7, 80, 0, true, op.player);
+    exo.x = op.player.x + 260;
+    exo.hp = exo.max * 0.4;
+    exo.special = 0;
+    op.threats.exoSpecial(exo, 0.05, 260, 0, true, op.player);
+
+    // Archon ward pylons + blink away
+    const archon = op.threats.spawn('archon', { x: op.player.x + 180, y: op.player.y });
+    op.threats.castWard(archon);
+    op.threats.blink(archon, op.player, 140);
+
+    // Marksman sniper lock + drone arming + zombie combat
+    const marksman = op.threats.spawn('marksman', { x: op.player.x + 180, y: op.player.y + 30 });
+    marksman.lock = 0.15;
+    const drone = op.threats.spawn('drone', { x: op.player.x + 35, y: op.player.y });
+    drone.armed = 0.4;
+
+    // Fire tesla (idx 4) & rail (idx 5), throw frag, scp018, heal (scp500), cola (scp207), deploy sentry
+    op.update(0.05, idleInput({
+      weapon: 4, fire: true, firePressed: true,
+      grenade: true, heal: true, ball: true, cola: true, sentry: true,
+      aimX: op.player.x + 180, aimY: op.player.y,
+    }));
+    op.update(0.05, idleInput({ weapon: 5, fire: true, firePressed: true, aimX: op.player.x + 180, aimY: op.player.y }));
+    for (let i = 0; i < 45; i++) {
+      op.update(0.05, idleInput({ fire: i % 3 === 0 }));
+    }
+    expect(op.time).toBeGreaterThan(2);
+    expect(op.enemies.length).toBeGreaterThanOrEqual(0);
+  });
 });

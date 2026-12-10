@@ -117,6 +117,7 @@ describe('DefenseRoom Durable Object (coop-room)', () => {
     await room.webSocketMessage(hostWs as unknown as WebSocket, JSON.stringify({ t: 'pose', x: 100, y: 200, an: 0, wp: 1, fl: 0, hp: 100, armor: 50, down: false }));
     await room.webSocketMessage(hostWs as unknown as WebSocket, JSON.stringify({ t: 'ev', k: 'shot', d: { x: 1, y: 2 } }));
     await room.webSocketMessage(hostWs as unknown as WebSocket, JSON.stringify({ t: 'start' }));
+    await room.webSocketMessage(hostWs as unknown as WebSocket, JSON.stringify({ t: 'world', snap: { phase: 'armory', wave: 1 } }));
     await room.webSocketMessage(hostWs as unknown as WebSocket, JSON.stringify({ t: 'next', endless: true }));
     expect(hostWs.sent.some(m => m.includes('"t":"pong"'))).toBe(true);
     expect(peerWs.sent.some(m => m.includes('"difficulty":"keter"'))).toBe(true);
@@ -135,6 +136,15 @@ describe('DefenseRoom Durable Object (coop-room)', () => {
     expect(listed.ok).toBe(true);
     expect(listed.rooms.some(r => r.code === 'K9P4')).toBe(true);
 
+    // Disconnect remaining sockets via close/error -> idle room cleanup via alarm()
+    for (const s of sockets.slice(1)) {
+      s.readyState = 3;
+      ctx.removeWebSocket(s);
+    }
+    await room.webSocketError(sockets[1] as unknown as WebSocket);
     await room.alarm();
+    const freshLobby = new DefenseRoom(lobbyCtx as unknown as DurableObjectState, env as unknown as never);
+    const afterCleanup = await (await freshLobby.fetch(new Request('https://room/lobby/rooms'))).json() as { rooms: Array<{ code: string }> };
+    expect(afterCleanup.rooms.some(r => r.code === 'K9P4')).toBe(false);
   });
 });
