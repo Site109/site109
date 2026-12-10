@@ -452,5 +452,31 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
       headers: session.headers({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({}),
     }), env)).status).toBe(409);
+
+    expect((await worker.fetch(new Request('https://site109.click/api/account', {
+      method: 'POST',
+      headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'register', username: '!!', password: 'password123' }),
+    }), env)).status).toBe(400);
+    expect((await worker.fetch(new Request('https://site109.click/api/account', {
+      method: 'POST',
+      headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'register', username: 'ValidUser_9', password: '123' }),
+    }), env)).status).toBe(400);
+    expect((await worker.fetch(new Request('https://site109.click/api/run/armory', {
+      method: 'POST',
+      headers: session.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({}),
+    }), env)).status).toBe(409);
+    expect((await worker.fetch(new Request('https://site109.click/api/run/next', {
+      method: 'POST',
+      headers: session.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({}),
+    }), env)).status).toBe(409);
+    expect((await worker.fetch(new Request('https://site109.click/api/run/resume', {
+      method: 'POST',
+      headers: session.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({}),
+    }), env)).status).toBe(409);
   });
 });

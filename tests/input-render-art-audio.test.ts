@@ -184,8 +184,13 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
     op.combat.bullet(op.player.x + 300, op.player.y, Math.PI, 800, 15, 'hostile');
     op.remotePlayers[0].down = true;
     op.threats.spawn('exo', { x: op.player.x + 180, y: op.player.y + 40 });
+    op.threats.spawn('sapper', { x: op.player.x + 110, y: op.player.y + 30 }, { elite: true });
+    op.threats.spawn('drone', { x: op.player.x + 120, y: op.player.y - 20 });
     op.threats.spawn('archon', { x: op.player.x + 200, y: op.player.y - 40 });
     op.threats.spawn('pylon', { x: op.player.x + 220, y: op.player.y });
+    op.enemies[0].hp = op.enemies[0].max * 0.5;
+    op.enemies[3].hp = op.enemies[3].max * 0.5;
+    op.enemies[3].planting = 0.8;
     op.enemies[0].lock = 0.8;
     op.cells[0].charge = { x: op.cells[0].x, y: op.cells[0].padY, fuse: 8, max: 18, progress: 0.3, nextBeep: 0 };
     op.cells[1].hp = 0;
@@ -215,6 +220,7 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
     op.shake = 0.6;
     op.interaction = { key: 'w_defuse', progress: 0.55 };
     op.fx(op.player.x + 20, op.player.y, { type: 'text', text: '+50', color: '#7ee0a0', vx: 0, vy: -20, duration: 0.6 });
+    op.fx(op.player.x + 25, op.player.y - 10, { type: 'number', text: '190', big: true, color: '#ffdf88', vx: 0, vy: -20, duration: 0.6 });
     op.fx(op.player.x + 30, op.player.y, { type: 'beam', tx: op.player.x + 120, ty: op.player.y, color: '#5cc6ff', duration: 0.2 });
 
     session.state = 'play';
