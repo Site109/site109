@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.11] - 2026-12-10
+
+### Added
+- **Share System & Co-op Deep Links (`src/share.ts`, `src/ui.ts`, `index.html`, `css/main.css`, `src/i18n.ts`)**:
+  - Added lobby invite/record sharing (`#lobby-share`), co-op deep-link sharing (`#coop-share` with `?room=CODE` auto-join on launch), and battle report sharing (`#report-share`).
+  - Added offscreen Canvas generator (`buildReportCardFile`) rendering a `1200x675` Site-109 tactical dossier PNG card shared via `navigator.share({ files })` on mobile or downloaded + copied on desktop.
+
 ## [0.7.10] - 2026-12-10
 
 ### Fixed

@@ -262,6 +262,7 @@ canvas { display: block; }
   gap: .5rem;
 }
 .lobby-card-head .eyebrow { margin-bottom: 0; }
+.lobby-card-actions { display: flex; align-items: center; gap: .32rem; flex-wrap: wrap; }
 .lobby-inline-action {
   padding: .24rem .58rem;
   border-radius: 4px;
@@ -681,6 +682,8 @@ canvas { display: block; }
 .lb-table tr[data-self="true"] { background: #e9a23b18; }
 .lb-table tr[data-self="true"] td:first-child { box-shadow: inset 3px 0 var(--accent); }
 .report-rank { margin-top: .25rem; font: .8rem var(--mono); color: var(--accent); }
+.report-share-msg { margin-top: .32rem; font: .78rem var(--mono); color: var(--safe); }
+.report-share-msg[data-state=err] { color: #ff8a6a; }
 #resume-run { box-shadow: inset 3px 0 var(--accent); }
 .guide-note { min-height: 2.15rem; padding: .36rem .6rem; font-size: .78rem; color: var(--soft); }
 .pwa-version { color: var(--muted); font: .74rem var(--mono); }

@@ -105,7 +105,10 @@
         <section class="lobby-card operator-card" aria-label="Operator profile">
           <div class="lobby-card-head">
             <span class="eyebrow" data-i18n="lobby_operator"></span>
-            <button type="button" class="flat lobby-inline-action" id="lobby-account-btn" hidden></button>
+            <div class="lobby-card-actions">
+              <button type="button" class="flat lobby-inline-action" id="lobby-share" data-i18n="lobby_share"></button>
+              <button type="button" class="flat lobby-inline-action" id="lobby-account-btn" hidden></button>
+            </div>
           </div>
           <strong class="operator-name" id="lobby-operator-name"></strong>
           <div class="lobby-record-box">
@@ -598,6 +601,7 @@
           <div class="coop-room-meta">
             <span id="coop-rtt" class="status-pill" data-state="ready">DO</span>
             <button type="button" class="secondary" id="coop-copy" data-i18n="coop_copy"></button>
+            <button type="button" class="secondary" id="coop-share" data-i18n="coop_share"></button>
           </div>
         </div>
         <div class="coop-room-cfg" id="coop-room-cfg">
@@ -663,10 +667,11 @@
   <section id="report" class="screen overlay ui-layer" aria-labelledby="result" hidden>
     <div class="sheet">
       <header class="sheet-header"><div><p class="eyebrow" data-i18n="end_class"></p><h2 id="result"></h2></div><span class="record-tag" id="new-record" data-i18n="end_best"></span></header>
-      <div class="prose"><p id="result-story"></p><p id="result-endless"></p><div id="result-stats" class="stats"></div><p id="report-rank" class="report-rank" hidden></p></div>
+      <div class="prose"><p id="result-story"></p><p id="result-endless"></p><div id="result-stats" class="stats"></div><p id="report-rank" class="report-rank" hidden></p><p id="report-share-msg" class="report-share-msg" role="status" hidden></p></div>
       <footer class="sheet-footer report-actions">
         <button type="button" id="report-menu" class="flat" data-i18n="end_menu"></button>
         <button type="button" id="report-leaderboard" class="flat" data-i18n="menu_leaderboard" hidden></button>
+        <button type="button" id="report-share" class="secondary" data-i18n="report_share"></button>
         <button type="button" id="retry" class="secondary" data-i18n="end_retry"></button>
         <button type="button" id="continue" class="primary" data-i18n="end_continue"></button>
       </footer>

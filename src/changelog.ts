@@ -7,6 +7,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.11',
+    date: '2026-12-10',
+    title: {
+      en: 'Game Share Co-op Invite Links and Battle Report Cards',
+      zh: '游戏分享 联机直达邀请与战报卡片生成',
+    },
+    items: {
+      en: [
+        'Added Web Share API with clipboard fallback across the lobby co-op rooms and battle reports',
+        'Added clickable ?room=CODE invite deep-links that open and join the co-op room automatically plus generated 1200x675 PNG battle report cards',
+      ],
+      zh: [
+        '在大厅特工面板 联机房间与战报结算页新增原生分享与剪贴板降级复制能力',
+        '支持联机房间 ?room=房间号 直达邀请链接打开即自动入房 并支持一键生成 1200x675 PNG 行动战报卡片图',
+      ],
+    },
+  },
+  {
     version: '0.7.10',
     date: '2026-12-10',
     title: {

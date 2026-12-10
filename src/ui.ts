@@ -3,7 +3,7 @@ import { sanitizeCheckpoint, toGameMode } from './account-contract';
 import type { GameMode, RunCheckpoint } from './account-contract';
 import { audio } from './audio';
 import { CoopClient } from './coop';
-import { COOP_COLORS, normalizeRoomCode, sanitizeCallsign } from './coop-protocol';
+import { COOP_COLORS, COOP_MAX_PLAYERS, normalizeRoomCode, sanitizeCallsign } from './coop-protocol';
 import type { CoopDifficulty, CoopRoomState, CoopRoomSummary } from './coop-protocol';
 import * as core from './core';
 import type { Language } from './core';
@@ -17,6 +17,7 @@ import { mountLeaderboard } from './leaderboard';
 import { map as siteMap } from './map';
 import type { createRenderer } from './render';
 import type { RuntimeSession, Screen } from './session';
+import { buildReportCardFile, buildShareUrl, dispatchShare } from './share';
 import { renderChangelogView, renderManualView, renderStatsGrid } from './ui-views';
 import type { ManualTab } from './ui-views';
 
@@ -58,6 +59,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   let runNonce = 0;
   let runChain: Promise<void> = Promise.resolve();
   let armoryTimer: number | undefined;
+  let lobbyShareTimer: number | undefined;
+  signal.addEventListener('abort', () => {
+    if (lobbyShareTimer !== undefined) window.clearTimeout(lobbyShareTimer);
+  }, { once: true });
   let manualTab: ManualTab = 'controls', category: ShopCategory = 'weapons';
   let checkpoint: RunCheckpoint | null = sanitizeCheckpoint(core.store.get('checkpoint', null));
   const record: Record<string, number> = {};
@@ -218,7 +223,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     euclid: 'diff_euclid',
     keter: 'diff_keter',
   } as const;
-  type CoopStatusKey = 'coop_status_creating' | 'coop_status_joining' | 'coop_status_full_or_failed' | 'coop_status_bad_code' | 'coop_copied' | 'coop_became_host';
+  type CoopStatusKey = 'coop_status_creating' | 'coop_status_joining' | 'coop_status_full_or_failed' | 'coop_status_bad_code' | 'coop_copied' | 'coop_became_host' | 'coop_invite_shared' | 'coop_invite_copied' | 'coop_invite_failed';
 
   function setCoopStatus(key: CoopStatusKey | null, state: 'busy' | 'ok' | 'err' = 'busy') {
     const el = $('coop-status');
@@ -673,6 +678,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('result-story', t(current.result === 'win' && current.intact < 3 ? 'end_partial' : 'end_' + current.result + '_d'));
     $('result-endless').hidden = !current.endless;
     text('result-endless', current.endless ? t('end_endless_d', { n: current.wave }) : '');
+    $('report-share-msg').hidden = true;
     const isCoop = !!(current.coop?.connected);
     $('new-record').hidden = !newBest;
     $('continue').hidden = current.result !== 'win' || current.endless || (isCoop && !current.coop?.isHost);
@@ -1027,6 +1033,99 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       setCoopStatus(null);
     }
   });
+  on('coop-share', async () => {
+    const room = coop.room;
+    if (!room) return;
+    const diffLabel = t(COOP_DIFF_KEY[room.difficulty]);
+    const endlessTag = room.endless ? ' · ' + t('menu_endless') : '';
+    const url = buildShareUrl(room.code);
+    const outcome = await dispatchShare({
+      title: `${t('title_site')} ${t('title_main')}`,
+      text: t('coop_invite_text', {
+        code: room.code,
+        diff: diffLabel,
+        endless: endlessTag,
+        players: room.members.length,
+        max: COOP_MAX_PLAYERS,
+      }),
+      url,
+    });
+    if (outcome === 'native') setCoopStatus('coop_invite_shared', 'ok');
+    else if (outcome === 'copied') setCoopStatus('coop_invite_copied', 'ok');
+    else if (outcome !== 'cancelled') setCoopStatus('coop_invite_failed', 'err');
+  });
+  on('lobby-share', async () => {
+    const diff = data.DIFFS[core.settings.difficulty] || data.DIFFS[1];
+    const best = Math.max(
+      record[selectRecord(false, selectedCollective, diff.id)] || 0,
+      record[selectRecord(true, selectedCollective, diff.id)] || 0,
+    );
+    const outcome = await dispatchShare({
+      title: `${t('title_site')} ${t('title_main')}`,
+      text: best > 0 ? t('lobby_share_text', { score: core.fmt(best) }) : t('lobby_share_plain'),
+      url: buildShareUrl(),
+    });
+    if (outcome === 'native' || outcome === 'copied') {
+      text('lobby-share', t(outcome === 'native' ? 'lobby_share_done' : 'lobby_share_copied'));
+      if (lobbyShareTimer !== undefined) window.clearTimeout(lobbyShareTimer);
+      lobbyShareTimer = window.setTimeout(() => {
+        lobbyShareTimer = undefined;
+        text('lobby-share', t('lobby_share'));
+      }, 2000);
+    }
+  });
+  on('report-share', async () => {
+    const current = run;
+    if (!current) return;
+    const outcomeKind = current.result ?? 'kia';
+    const resultTitle = t('end_' + outcomeKind);
+    const modeLabel = current.coop?.connected
+      ? t('menu_coop')
+      : t('lb_' + toGameMode(current.endless, current.collective));
+    const modeTag = `${modeLabel} · ${t('diff_' + current.diff.id)}`;
+    const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.7.10';
+    const statRows: readonly (readonly [string, string | number])[] = [
+      [t('end_score'), core.fmt(current.score)],
+      [t('end_wave'), current.wave],
+      [t('end_kills'), current.kills],
+      [t('end_acc'), current.accuracy + '%'],
+      [t('end_cells'), current.intact + ' / 3'],
+      [t('end_time'), core.fmtTime(current.time)],
+    ];
+    const file = await buildReportCardFile({
+      lang: core.settings.lang === 'zh' ? 'zh' : 'en',
+      outcome: outcomeKind,
+      resultTitle,
+      modeTag,
+      callsign: account.username || currentCoopName(),
+      version: appVersion,
+      newBest,
+      stats: statRows,
+    });
+    const outcome = await dispatchShare({
+      title: `${t('title_site')} ${t('title_main')}`,
+      text: t('report_share_text', {
+        result: resultTitle,
+        mode: modeTag,
+        wave: current.wave,
+        score: core.fmt(current.score),
+        kills: current.kills,
+        acc: current.accuracy,
+      }),
+      url: buildShareUrl(),
+      file,
+    });
+    if (outcome === 'cancelled') return;
+    const msgEl = $('report-share-msg');
+    msgEl.hidden = false;
+    msgEl.dataset.state = outcome === 'failed' ? 'err' : 'ok';
+    const msgKey = outcome === 'native' ? 'report_share_shared'
+      : outcome === 'copied-card' ? 'report_share_card_copied'
+      : outcome === 'copied' ? 'report_share_copied'
+      : outcome === 'downloaded' ? 'report_share_downloaded'
+      : 'report_share_failed';
+    text('report-share-msg', t(msgKey));
+  });
   on('coop-leave', () => {
     coop.disconnect();
     setCoopStatus(null);
@@ -1294,7 +1393,19 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     }
   }
 
-  show('start', 'enter-lobby');
+  const roomParam = new URLSearchParams(location.search).get('room');
+  const initialRoom = roomParam ? normalizeRoomCode(roomParam) : '';
+  if (initialRoom.length >= 4) {
+    try {
+      window.history.replaceState(null, '', location.pathname + location.hash);
+    } catch { /* ignore */ }
+    $('coop-code').value = initialRoom;
+    setCoopStatus(null);
+    show('coop', 'coop-leave');
+    void joinCoopCode(initialRoom);
+  } else {
+    show('start', 'enter-lobby');
+  }
   return {
     update,
     openChangelog: () => {
