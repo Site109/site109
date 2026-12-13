@@ -50,25 +50,37 @@
       </div>
     </header>
 
-    <aside class="feed-label" aria-hidden="true">
-      <div><span class="signal"></span><span data-i18n="feed_live"></span></div>
-      <span data-i18n="feed_name"></span>
-    </aside>
-    <div class="site-status" aria-hidden="true">
-      <span data-i18n="hud_cells"></span>
-      <span>A <i></i> 173</span><span>B <i></i> 049</span><span>C <i></i> 106</span>
-    </div>
-
     <div class="start-hero">
       <div class="incident"><span class="signal"></span><span data-i18n="incident"></span></div>
       <h1 id="start-title"><span data-i18n="title_site"></span><strong data-i18n="title_main"></strong></h1>
       <p class="hero-tagline" data-i18n="tagline"></p>
       <div class="start-cta-row">
-        <button type="button" class="primary start-enter-btn" id="enter-lobby" data-i18n="start_enter"></button>
+        <button type="button" class="primary start-enter-btn" id="enter-lobby">
+          <span data-i18n="start_enter"></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h19M14 5l7 7-7 7"/></svg>
+        </button>
         <span class="start-resume-badge" id="start-resume-badge" hidden></span>
       </div>
-      <p class="start-hint" data-i18n="start_hint"></p>
     </div>
+
+    <footer class="monitor-bar">
+      <div class="site-status">
+        <span data-i18n="hud_cells"></span>
+        <span><i></i>SCP-173</span><span><i></i>SCP-049</span><span><i></i>SCP-106</span>
+      </div>
+      <div class="feed-selector">
+        <div class="feed-label">
+          <div><span class="signal"></span><span data-i18n="feed_live"></span></div>
+          <span aria-live="polite"><b id="feed-id"></b> <span id="feed-name"></span></span>
+        </div>
+        <button type="button" class="flat" id="feed-prev">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <button type="button" class="flat" id="feed-next">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+      </div>
+    </footer>
   </section>
 
   <main id="menu" class="screen lobby ui-layer" aria-labelledby="lobby-title" hidden>
@@ -209,6 +221,14 @@
         </div>
         <h1 id="lobby-title" class="lobby-stage-title"></h1>
         <p class="stage-desc" id="lobby-stage-desc"></p>
+        <figure class="facility-plan">
+          <canvas id="facility-plan" width="656" height="496" aria-hidden="true"></canvas>
+          <figcaption>
+            <span data-i18n="plan_start"></span>
+            <span data-i18n="plan_cells"></span>
+            <span data-i18n="plan_entries"></span>
+          </figcaption>
+        </figure>
         <div class="stage-metrics">
           <div class="stage-metric">
             <span data-i18n="hud_cells"></span>

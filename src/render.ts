@@ -1,3 +1,4 @@
+import { LAMP_RADIUS } from './atrium';
 import { art } from './art';
 import type { AnomalySprite } from './art';
 import * as core from './core';
@@ -20,6 +21,8 @@ type Scene = Pick<Operation, 'time' | 'alarm' | 'enemies' | 'projectiles' | 'eff
 export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasElement, session: RuntimeSession, controls: InputState, signal: AbortSignal) {
   const ctx = core.canvasContext(canvas, { alpha: false });
   const mini = core.canvasContext(radar);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const isAtriumFeed = () => session.state === 'start' && (session.feed ?? 'atrium') === 'atrium';
   const M = siteMap, A = art, F = effects;
   const T = M.tile;
   const isMobileEnv = () => controls.touch || window.matchMedia('(pointer: coarse)').matches;
@@ -107,7 +110,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   /* Static floor and decals, cropped to the visible rectangle */
   function drawGround(x0: number, y0: number, x1: number, y1: number) {
     if (x1 <= 0 || y1 <= 0 || x0 >= M.pw || y0 >= M.ph) return;
-    M.drawFloor(ctx, x0, y0, x1, y1);
+    M.drawFloor(ctx, x0, y0, x1, y1, isAtriumFeed());
     F.decals.draw(ctx, x0, y0, x1, y1);
   }
 
@@ -217,12 +220,6 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const e of s.enemies) if (e.type !== 'drone' && inView(e.x, e.y, e.r + 36)) A.enemy(ctx, e, time);
     for (const a of s.allies || []) if (inView(a.x, a.y, a.r + 32)) A.ally(ctx, a, time);
     for (const r of s.remotePlayers || []) if (inView(r.x, r.y, r.r + 36)) A.remotePlayer(ctx, r, time);
-    for (const r of s.remotePlayers || []) {
-      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
-      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
-      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
-      mini.restore();
-    }
     const p = s.player;
     if (p && p.hp > 0) A.player(ctx, p, time);
     for (const d of s.devices || []) {
@@ -253,8 +250,42 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     }
   }
 
+  // The close-up uses the actual deck. Light sources sit in its recessed slots.
+  function deckLights(time: number, alarm: number) {
+    const { x, y } = M.atrium;
+    if (!inView(x, y, 185)) return;
+    const closeup = isAtriumFeed();
+    const intensity = closeup ? .78 + .22 * Math.sin(time * 2.8) : .15 + alarm * .26;
+    ctx.save();
+    ctx.translate(x, y);
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      F.drawGlow(ctx, LAMP_RADIUS, 0, closeup ? 54 : 22, '#ff3219', intensity * .46);
+      F.drawGlow(ctx, LAMP_RADIUS, 0, 13, '#ff3010', intensity);
+      ctx.globalAlpha = intensity;
+      ctx.fillStyle = '#ffb79a';
+      ctx.fillRect(LAMP_RADIUS - 1, -5, 2, 10);
+    }
+    if (closeup) {
+      F.drawGlow(ctx, -106, -120, 167, '#80caff', .21);
+      F.drawGlow(ctx, 144, 96, 155, '#ff3e1a', intensity * .21);
+      // Passing reflection over the metal race
+      ctx.rotate(time * .19);
+      for (let i = 0; i < 2; i++) {
+        ctx.rotate(Math.PI);
+        ctx.strokeStyle = '#caeaff';
+        ctx.lineWidth = 1.25;
+        ctx.globalAlpha = .56;
+        ctx.beginPath(); ctx.arc(0, 0, 101, -.23, .23); ctx.stroke();
+        F.drawGlow(ctx, 101, 0, 20, '#acdfff', .24);
+      }
+    }
+    ctx.restore();
+  }
+
   function additive(s: Scene, time: number) {
     ctx.globalCompositeOperation = 'lighter';
+    deckLights(time, s.alarm);
     ctx.lineCap = 'round';
     for (const b of s.projectiles) {
       if (!inView(b.x, b.y, 80)) continue;
@@ -361,7 +392,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     const alarm = s.alarm || 0;
     const pulse = alarm * (0.5 + 0.5 * Math.sin(time * 3.2));
     // Mobile screens need higher ambient floor so corridors and off-cone threats stay legible outdoors.
-    const base = attract ? [54, 58, 70] : mobileMode ? [88, 94, 110] : [62, 66, 78];
+    const base = attract ? [66, 76, 92] : mobileMode ? [88, 94, 110] : [62, 66, 78];
     lctx.fillStyle = `rgb(${Math.round(base[0] + pulse * 24)},${Math.round(base[1] - pulse * 8)},${Math.round(base[2] - pulse * 10)})`;
     lctx.fillRect(0, 0, W, H);
     lctx.globalCompositeOperation = 'lighter';
@@ -384,10 +415,14 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       if (l.path) lctx.fill(l.path);
     }
     lctx.globalAlpha = 1;
+    if (isAtriumFeed()) {
+      F.drawGlow(lctx, M.atrium.x - 52, M.atrium.y - 56, 205, '#badfff', .48);
+      F.drawGlow(lctx, M.atrium.x + 130, M.atrium.y + 76, 180, '#ff2a13', .88);
+    }
     if (alarm > 0) {
-      lctx.globalAlpha = 0.6 * alarm;
       for (const [i, b] of M.beacons.entries()) {
         if (b.x + 260 < bx0 || b.x - 260 > bx1 || b.y + 260 < by0 || b.y - 260 > by1) continue;
+        lctx.globalAlpha = 0.6 * alarm;
         const a = time * 3.4 + i * 1.7;
         lctx.save();
         lctx.translate(b.x, b.y);
@@ -399,12 +434,6 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         F.drawGlow(lctx, b.x, b.y, 50, '#ff2a1e', 0.9 * alarm);
       }
       lctx.globalAlpha = 1;
-    }
-    for (const r of s.remotePlayers || []) {
-      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
-      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
-      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
-      mini.restore();
     }
     const p = s.player;
     if (p && p.hp > 0) {
@@ -500,12 +529,6 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   }
 
   function overlays(s: Scene, time: number, input: InputSnapshot | null) {
-    for (const r of s.remotePlayers || []) {
-      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
-      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
-      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
-      mini.restore();
-    }
     const p = s.player;
     for (const d of s.devices || []) {
       if (d.type !== 'frag' || !inView(d.x, d.y, 170)) continue;
@@ -646,12 +669,6 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
 
   function screenLayer(s: Scene, input: InputSnapshot | null, time: number) {
     const { w, h } = view;
-    for (const r of s.remotePlayers || []) {
-      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
-      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
-      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
-      mini.restore();
-    }
     const p = s.player;
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.fillStyle = vignette;
@@ -811,15 +828,25 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     const ox = (w - M.pw * k) / 2, oy = (h - M.ph * k) / 2;
     if (M.miniCanvas) mini.drawImage(M.miniCanvas, ox, oy, M.pw * k, M.ph * k);
     mini.setTransform(k, 0, 0, k, ox, oy);
+    // Show the visible area independently of the aim direction and camera shake.
+    const vw = view.w / view.zoom, vh = view.h / view.zoom;
+    mini.fillStyle = '#8bdcff14';
+    mini.strokeStyle = '#a9deff85'; mini.lineWidth = 1.3 / k;
+    mini.fillRect(view.x - vw / 2, view.y - vh / 2, vw, vh);
+    mini.strokeRect(view.x - vw / 2, view.y - vh / 2, vw, vh);
     for (const c of s.cells) {
       const col = c.charge ? (Math.sin(time * 10) > 0 ? '#ff5a3c' : '#5a1a14') : c.hp > 0 ? '#7ee0a0' : '#c38bff';
       mini.fillStyle = col;
-      mini.fillRect(c.door[0] * T, c.doorRow * T, 2 * T, T);
+      mini.fillRect(c.x - 60, c.padY, 120, 72);
+      if (c.charge) {
+        mini.strokeStyle = '#ff6246'; mini.lineWidth = 29;
+        core.circle(mini, c.x, c.padY, 95 + Math.sin(time * 6) * 24); mini.stroke();
+      }
     }
     for (const l of s.lockers || []) { mini.fillStyle = '#7ee0a0'; mini.fillRect(l.x - 24, l.y - 24, 48, 48); }
     for (const e of s.enemies) {
       mini.fillStyle = e.hunter ? '#7ce0ff' : e.type === 'pylon' ? '#8ae6ff' : e.type === 'sapper' ? '#ffb070' : '#ff5a4a';
-      mini.beginPath(); mini.arc(e.x, e.y, e.boss ? 46 : e.hunter ? 32 : 26, 0, core.TAU); mini.fill();
+      mini.beginPath(); mini.arc(e.x, e.y, e.boss ? 68 : e.hunter ? 53 : 42, 0, core.TAU); mini.fill();
     }
     for (const a of s.allies || []) {
       mini.fillStyle = a.type === 'medic' ? '#5effa8' : a.type === 'vanguard' ? '#7ee8ff' : '#4ee4c2';
@@ -846,9 +873,13 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       mini.restore();
     }
     const p = s.player;
-    mini.fillStyle = '#ffd27a';
     mini.save(); mini.translate(p.x, p.y); mini.rotate(p.angle);
-    mini.beginPath(); mini.moveTo(56, 0); mini.lineTo(-30, -34); mini.lineTo(-16, 0); mini.lineTo(-30, 34); mini.closePath(); mini.fill();
+    mini.fillStyle = '#ffd27a44';
+    mini.beginPath(); mini.moveTo(0, 0); mini.arc(0, 0, 430, -.55, .55); mini.closePath(); mini.fill();
+    mini.fillStyle = '#ffd27a';
+    mini.scale(2, 2);
+    mini.strokeStyle = '#18160f'; mini.lineWidth = 17;
+    mini.beginPath(); mini.moveTo(56, 0); mini.lineTo(-30, -34); mini.lineTo(-16, 0); mini.lineTo(-30, 34); mini.closePath(); mini.stroke(); mini.fill();
     mini.restore();
   }
 
@@ -857,12 +888,6 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   function frame(s: Operation, input: InputSnapshot, dt: number) {
     const p = s.player;
     const time = s.time;
-    for (const r of s.remotePlayers || []) {
-      mini.fillStyle = r.down && Math.sin(time * 10) > 0 ? '#ff5a3c' : COOP_COLORS[r.colorIdx % COOP_COLORS.length];
-      mini.save(); mini.translate(r.x, r.y); mini.rotate(r.angle);
-      mini.beginPath(); mini.moveTo(46, 0); mini.lineTo(-26, -28); mini.lineTo(-14, 0); mini.lineTo(-26, 28); mini.closePath(); mini.fill();
-      mini.restore();
-    }
     // camera with aim look-ahead
     let lx = 0, ly = 0;
     if (p.hp > 0 && input) {
@@ -928,19 +953,29 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     player: null, shake: 0,
   };
   function attract(dt: number) {
+    if (reduceMotion.matches) dt = 0;
     idle.time += dt;
     const t = idle.time;
     idle.alarm = 0.55 + Math.sin(t * 0.25) * 0.25;
     idle.anomalies[1].angle += Math.sin(t * 0.6) * dt * 0.4;
-    walked += PACE * dt;
-    const focus = tour.at(walked);
-    const k = cam.set ? 1 - Math.exp(-dt * 1.4) : 1;
-    cam.x += (focus.x - cam.x) * k; cam.y += (focus.y - cam.y) * k; cam.set = true;
     const z = view.zoom;
-    view.zoom = z * (session.state === 'start' ? 1.08 : 1.02);
-    const wide = view.w > view.h && view.w >= 900;
-    view.x = cam.x - (session.state === 'start' && wide ? view.w * 0.08 : 0) / view.zoom;
-    view.y = cam.y + (session.state === 'start' && !wide ? view.h * 0.14 : 0) / view.zoom;
+    const feed = session.state === 'start' ? session.feed ?? 'atrium' : 'tour';
+    const portrait = (view.w <= 740 && view.h > 540) || view.h >= view.w;
+    if (feed === 'tour') {
+      walked += PACE * dt;
+      const focus = tour.at(walked);
+      const k = cam.set ? 1 - Math.exp(-dt * 1.4) : 1;
+      cam.x += (focus.x - cam.x) * k; cam.y += (focus.y - cam.y) * k; cam.set = true;
+      view.zoom = z * 1.08;
+      view.x = cam.x;
+      view.y = cam.y;
+    } else {
+      const target = feed === 'atrium' ? M.atrium : M.cells[0];
+      const scale = portrait ? Math.min(view.w / 395, view.h / 805) : Math.min(view.w / 702, view.h / 440);
+      view.zoom = scale * (feed === 'atrium' ? 1 : .82) * (1 + Math.sin(t * .19) * .012);
+      view.x = target.x - (portrait ? 0 : view.w * .21) / view.zoom + 4 * Math.sin(t * .24);
+      view.y = target.y - (feed === 'containment' ? 45 : 0) + (portrait ? view.h * .205 : 0) / view.zoom + 3 * Math.cos(t * .3);
+    }
     view.sx = view.sy = 0;
     render(idle, t, null, true);
     view.zoom = z;

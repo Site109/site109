@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.13] - 2026-12-13
+
+### Changed
+- Added selectable surveillance views of the atrium, Cell A and the original site patrol. The title screen and gameplay share a detailed steel deck with the Foundation seal and recessed lights.
+- Added a desktop lobby floor plan with deployment, containment and entry markers drawn from the game map. Wall lights now cast colored pools onto nearby floors.
+- Made the radar show the camera viewport, player facing and alerts at threatened doors. Removed duplicate co-op marker draws between radar updates.
+
 ## [0.7.12] - 2026-12-10
 
 ### Added

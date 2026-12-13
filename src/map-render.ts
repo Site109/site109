@@ -1,3 +1,4 @@
+import { paintApron } from './atrium';
 import * as core from './core';
 import { FL, hash, PR, TILE } from './map-const';
 import type { MapCell, MapProp } from './map';
@@ -97,7 +98,7 @@ function screen(g: CanvasRenderingContext2D, x: number, y: number, w: number, h:
   g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x + 1.5, y + 1.5, w - 3, 1);
 }
 
-export function createMapPainter(src: MapPainterSource, logo: { x: number; y: number; r: number }) {
+export function createMapPainter(src: MapPainterSource, atrium: core.Point) {
   const T = TILE;
   const { W, H, tiles, ftype, props, cells } = src;
   const idx = (x: number, y: number) => y * W + x;
@@ -213,18 +214,8 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
         });
       }
     }
-    add(logo.x - 130, logo.y - 130, logo.x + 130, logo.y + 130, g => {
-      g.fillStyle = '#a6b5c009'; core.circle(g, logo.x, logo.y, 117); g.fill();
-      g.strokeStyle = '#bec5cb32'; g.lineWidth = 3;
-      core.circle(g, logo.x, logo.y, 118); g.stroke();
-      g.strokeStyle = '#13171e88'; g.lineWidth = 2;
-      core.circle(g, logo.x, logo.y, 124); g.stroke();
-      g.fillStyle = '#d6aa645c';
-      for (let i = 0; i < 8; i++) {
-        g.save(); g.translate(logo.x, logo.y); g.rotate(i * Math.PI / 4);
-        g.fillRect(111, -2, 15, 4); g.restore();
-      }
-    });
+    add(atrium.x - 250, atrium.y - 220, atrium.x + 250, atrium.y + 220,
+      g => paintApron(g, atrium.x, atrium.y));
     add(18 * T, 35 * T, 31 * T, 43 * T, g => { g.fillStyle = 'rgba(80,200,170,0.22)'; g.fillRect(18 * T + 6, 42 * T + 20, 13 * T - 12, 3); });
     add(65 * T, 22 * T, 78 * T, 32 * T, g => { g.fillStyle = 'rgba(90,170,255,0.2)'; g.fillRect(65 * T + 6, 31 * T + 20, 13 * T - 12, 3); });
     add(80 * T, 29 * T, 93 * T, 43 * T, g => {
@@ -412,7 +403,6 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
     });
   })();
 
-  let logoStamp: HTMLCanvasElement | null = null;
   const topPatterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>();
   let topTexture: HTMLCanvasElement | null = null;
 
@@ -577,6 +567,10 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
     }
   }
 
+  const fixtureColor = (floor: number) =>
+    floor === FL.cryo || floor === FL.lab || floor === FL.server ? '#86ceff'
+    : floor === FL.decon || floor === FL.med || floor === FL.quarantine ? '#7ff8cd' : '#ffc283';
+
   function paintOcclusion(g: CanvasRenderingContext2D, x: number, y: number) {
     const px = x * T, py = y * T;
     for (const [ox, oy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
@@ -588,6 +582,19 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
         : g.createLinearGradient(px + T, 0, px + T - reach, 0);
       gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.fillRect(px, py, T, T);
+    }
+    const k = hash(x, y - 1, 11);
+    if (k >= .1 && k < .16 && src.tileAt(x, y - 1) === 1) {
+      const color = fixtureColor(ftype[idx(x, y)]);
+      const pool = g.createRadialGradient(px + T / 2, py, 2, px + T / 2, py, T / 2);
+      pool.addColorStop(0, color + '77');
+      pool.addColorStop(1, color + '00');
+      g.save();
+      g.translate(px, py);
+      g.scale(1, 2);
+      g.translate(-px, -py);
+      g.fillStyle = pool; g.fillRect(px, py, T, T / 2);
+      g.restore();
     }
   }
 
@@ -628,7 +635,9 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       g.fillStyle = 'rgba(255,255,255,0.09)';
       for (let i = 0; i < 3; i++) g.fillRect(px + 10, fy + 4 + i * 2, 12, 0.8);
     } else if (k < 0.16) {
-      g.fillStyle = '#d8d2c0'; g.fillRect(px + 11, fy + 3, 10, 3);
+      g.fillStyle = '#111820'; g.fillRect(px + 6, fy + 2, 20, 6);
+      g.fillStyle = fixtureColor(f); g.fillRect(px + 8, fy + 3, 16, 2.5);
+      g.fillStyle = '#fff9e6'; g.fillRect(px + 9, fy + 3.5, 14, 1);
     } else if (k < 0.22 && f !== FL.yard && f !== FL.grate) {
       g.fillStyle = f === FL.med ? '#2f7d6e' : f === FL.lab ? '#2a5a8a' : '#6b5a2a'; g.fillRect(px + 8, fy + 3, 16, 5);
     }
@@ -923,9 +932,6 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
   }
 
   return {
-    setLogoStamp(stamp: HTMLCanvasElement) {
-      logoStamp = stamp;
-    },
     paintFloor(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
       const tx0 = core.clamp(Math.floor(x0 / T), 0, W - 1), tx1 = core.clamp(Math.floor(x1 / T), 0, W - 1);
       const ty0 = core.clamp(Math.floor(y0 / T), 0, H - 1), ty1 = core.clamp(Math.floor(y1 / T), 0, H - 1);
@@ -933,11 +939,6 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       g.fillRect(tx0 * T, ty0 * T, (tx1 - tx0 + 1) * T, (ty1 - ty0 + 1) * T);
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (tiles[idx(x, y)] !== 1) paintTile(g, x, y, ftype[idx(x, y)]);
       for (const d of decor) if (d.x1 >= x0 && d.x0 <= x1 && d.y1 >= y0 && d.y0 <= y1) d.draw(g);
-      if (logoStamp && logo.x + logo.r >= x0 && logo.x - logo.r <= x1 && logo.y + logo.r >= y0 && logo.y - logo.r <= y1) {
-        g.globalAlpha = 0.075;
-        g.drawImage(logoStamp, logo.x - logo.r, logo.y - logo.r, logo.r * 2, logo.r * 2);
-        g.globalAlpha = 1;
-      }
       g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const l of LABELS) {
         const reach = l.t.length * l.s * 0.75;

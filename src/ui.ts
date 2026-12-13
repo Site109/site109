@@ -16,12 +16,13 @@ import type { InputSnapshot, InputState } from './input';
 import { mountLeaderboard } from './leaderboard';
 import { map as siteMap } from './map';
 import type { createRenderer } from './render';
-import type { RuntimeSession, Screen } from './session';
+import { FEEDS, type RuntimeSession, type Screen } from './session';
 import { buildReportCardFile, buildShareUrl, dispatchShare } from './share';
-import { renderChangelogView, renderManualView, renderStatsGrid } from './ui-views';
+import { renderChangelogView, renderFacilityPlan, renderManualView, renderStatsGrid } from './ui-views';
 import type { ManualTab } from './ui-views';
 
 interface SpecialElements {
+  'facility-plan': HTMLCanvasElement;
   'set-language': HTMLSelectElement;
   safe: HTMLInputElement; euclid: HTMLInputElement; keter: HTMLInputElement;
   'mode-solo': HTMLInputElement; 'mode-collective': HTMLInputElement;
@@ -37,6 +38,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
   const on = (id: string, fn: () => void) => $(id).addEventListener('click', fn, { signal });
   const t = translations.t;
+  renderFacilityPlan($('facility-plan'), siteMap);
   const screens = Array.from(document.querySelectorAll<HTMLElement>('.screen'));
   const meter = (el: HTMLElement, value: number) => { el.style.width = core.clamp(value * 100, 0, 100) + '%'; };
   const text = (id: string, value: string | number) => {
@@ -148,7 +150,17 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     refresh();
   }
 
+  function updateFeed(step = 0) {
+    const index = (FEEDS.indexOf(session.feed ?? 'atrium') + step + FEEDS.length) % FEEDS.length;
+    session.feed = FEEDS[index];
+    text('feed-id', 'CAM 0' + (index + 1));
+    text('feed-name', t('feed_' + session.feed));
+    $('feed-prev').setAttribute('aria-label', t('feed_prev'));
+    $('feed-next').setAttribute('aria-label', t('feed_next'));
+  }
+
   function refresh() {
+    updateFeed();
     translations.applyI18n();
     const dismissLabel = t('dismiss');
     for (const id of ['account-guide-dismiss', 'update-dismiss', 'updated-dismiss', 'landscape-dismiss', 'install-dismiss', 'hud-rotate-dismiss']) {
@@ -912,6 +924,8 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
 
   on('enter-lobby', () => { audio.init(); show('menu', 'begin'); });
+  on('feed-prev', () => updateFeed(-1));
+  on('feed-next', () => updateFeed(1));
   on('start-open', () => show('start', 'enter-lobby'));
   on('start-language', () => setLanguage(core.settings.lang === 'zh' ? 'en' : 'zh'));
   on('lobby-account-btn', () => $('account-open').click());

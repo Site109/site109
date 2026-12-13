@@ -111,7 +111,12 @@ describe('UI state machine, Start -> Lobby -> Match -> Report, Co-op ?room deep-
     document.getElementById('language')!.click();
     document.getElementById('start-open')!.click();
     expect(session.state).toBe('start');
+    document.getElementById('feed-prev')!.click();
+    expect(session.feed).toBe('tour');
     document.getElementById('start-language')!.click();
+    expect(document.getElementById('feed-id')!.textContent).toBe('CAM 03');
+    document.getElementById('feed-next')!.click();
+    expect(session.feed).toBe('atrium');
     document.getElementById('enter-lobby')!.click();
     expect(session.state).toBe('menu');
 

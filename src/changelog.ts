@@ -7,6 +7,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.13',
+    date: '2026-12-13',
+    title: { en: 'Surveillance and tactical maps', zh: '站点监控与战术地图' },
+    items: {
+      en: [
+        'Switch between the atrium, Cell A and the site patrol on the title screen',
+        'See the new steel deck and recessed lights around the atrium seal and colored light beneath corridor fixtures',
+        'Locate deployment, containment cells and entry points on the desktop lobby map',
+        'Track your view, heading and threatened doors on the radar without lingering co-op markers',
+      ],
+      zh: [
+        '首屏可切换中庭与 A 区收容间监控或开启全站巡航',
+        '中庭徽记周围新增钢制地台与嵌灯  走廊壁灯会在地面投下分区色光',
+        '桌面大厅平面图标出部署点与各处收容间和入侵点',
+        '雷达显示当前视野与朝向并突出受威胁的收容门  修复联机队友标记残影',
+      ],
+    },
+  },
+  {
     version: '0.7.12',
     date: '2026-12-10',
     title: {

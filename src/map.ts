@@ -1,3 +1,4 @@
+import { makeDeck, PLATE_RADIUS, SEAL_RADIUS } from './atrium';
 import * as core from './core';
 import type { Point } from './core';
 import * as data from './data';
@@ -20,7 +21,7 @@ export interface SiteMap {
   width: number; height: number; tile: number;
   tiles: Uint8Array; ftype: Uint8Array; props: MapProp[];
   cells: MapCell[]; doorOpen: boolean[]; entries: Record<EntrySide, Point[]>;
-  start: Point; lockers: Point[]; lamps: Lamp[]; beacons: Point[];
+  atrium: Point; start: Point; lockers: Point[]; lamps: Lamp[]; beacons: Point[];
   /* Coalition patrol ring, and the y below which units count as inside the facility */
   patrol: Point[]; surface: number;
   leds: (Point & { c: number; ph: number })[];
@@ -43,7 +44,7 @@ export interface SiteMap {
   randomFloorNear(x: number, y: number, rmin: number, rmax: number, needLos?: boolean): Point | null;
   loadArtwork(signal: AbortSignal): void;
   renderFloor(): void;
-  drawFloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): void;
+  drawFloor(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, closeup?: boolean): void;
   warmFloor(ms: number): void;
   drawWalls(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): void;
   renderMini(): void;
@@ -344,7 +345,7 @@ export const map: SiteMap = (() => {
     ],
   };
   const start: Point = { x: 48 * T, y: 31.5 * T };
-  const LOGO = { x: 48 * T, y: 29.5 * T, r: 96 };
+  const atrium = { x: 48 * T, y: 29.5 * T };
   const lockers: Point[] = [
     { x: 4.65 * T, y: 32 * T }, { x: 29.35 * T, y: 38 * T }, { x: 66.65 * T, y: 39 * T }, { x: 91.35 * T, y: 34 * T },
     { x: 6.55 * T, y: 54 * T }, { x: 89.45 * T, y: 55 * T },
@@ -625,21 +626,21 @@ export const map: SiteMap = (() => {
 
   /* Static floor and wall painter (lazily initialized on first render/artwork load) */
   let painter: ReturnType<typeof createMapPainter> | null = null;
-  const getPainter = () => (painter ??= createMapPainter({ W, H, tiles, ftype, props, cells, tileAt }, LOGO));
+  const getPainter = () => (painter ??= createMapPainter({ W, H, tiles, ftype, props, cells, tileAt }, atrium));
 
+  let deck: HTMLCanvasElement | undefined;
+  let seal: HTMLCanvasElement | undefined;
   const loadArtwork: SiteMap['loadArtwork'] = signal => {
     const foundationLogo = new Image();
     foundationLogo.addEventListener('load', () => {
       const logoStamp = document.createElement('canvas');
-      logoStamp.width = logoStamp.height = 256;
+      logoStamp.width = logoStamp.height = 512;
       const stamp = core.canvasContext(logoStamp);
-      stamp.drawImage(foundationLogo, 0, 0, 256, 256);
+      stamp.drawImage(foundationLogo, 0, 0, 512, 512);
       stamp.globalCompositeOperation = 'source-in';
       stamp.fillStyle = '#fff';
-      stamp.fillRect(0, 0, 256, 256);
-      getPainter().setLogoStamp(logoStamp);
-      // The floor can be painted before the image finishes loading
-      M.floor?.invalidate(LOGO.x - LOGO.r, LOGO.y - LOGO.r, LOGO.x + LOGO.r, LOGO.y + LOGO.r);
+      stamp.fillRect(0, 0, 512, 512);
+      seal = logoStamp;
     }, { once: true, signal });
     foundationLogo.src = new URL('icons/seal.svg', document.baseURI).href;
   };
@@ -652,7 +653,22 @@ export const map: SiteMap = (() => {
     buildWallGeometry();
     M.renderMini();
   };
-  const drawFloor: SiteMap['drawFloor'] = (ctx, x0, y0, x1, y1) => M.floor?.draw(ctx, x0, y0, x1, y1);
+  const drawFloor: SiteMap['drawFloor'] = (ctx, x0, y0, x1, y1, closeup) => {
+    M.floor?.draw(ctx, x0, y0, x1, y1);
+    const { x, y } = atrium;
+    const r = PLATE_RADIUS;
+    if (x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1) return;
+    deck ??= makeDeck();
+    ctx.save();
+    ctx.globalAlpha = closeup ? 1 : .76;
+    ctx.drawImage(deck, x - r, y - r, r * 2, r * 2);
+    if (seal) {
+      const s = SEAL_RADIUS;
+      ctx.globalAlpha = closeup ? .78 : .21;
+      ctx.drawImage(seal, x - s, y - s, s * 2, s * 2);
+    }
+    ctx.restore();
+  };
   const warmFloor: SiteMap['warmFloor'] = ms => M.floor?.warm(ms);
 
   /* Wall outlines drawn above the light buffer so walls stay readable in the dark */
@@ -849,7 +865,7 @@ export const map: SiteMap = (() => {
 
   M = {
     W, H, T, pw: W * T, ph: H * T, width: W * T, height: H * T, tile: T,
-    tiles, ftype, props, cells, doorOpen, entries, start, lockers, lamps, beacons, patrol, surface: 19 * T,
+    tiles, ftype, props, cells, doorOpen, entries, atrium, start, lockers, lamps, beacons, patrol, surface: 19 * T,
     dirty: false, leds, miniScale: 3, floor: null, miniCanvas: null, wallEdges: [],
     setDoor, reset, tileAt, solid, opaque, solidAt, opaqueAt, collide, raycast, los,
     visPoly, large, randomFloorNear, loadArtwork, renderFloor, drawFloor, warmFloor,
