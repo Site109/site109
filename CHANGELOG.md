@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.17] - 2026-12-20
+
+### Changed
+- **Tighter Camera FOV & Look-ahead (`src/render.ts`)**:
+  - Substantially zoomed in camera scale on both desktop (`min(w/820, h/520)` clamped `[0.95, 1.55]`) and mobile (`min(w/720, h/450)` clamped `[0.78, 1.35]`) so the player character stays clearly readable.
+  - Reduced aim look-ahead (`padAim`: `80/65`, mouse: `±105/±80`) to keep the player well centered.
+
 ## [0.7.16] - 2026-12-20
 
 ### Added

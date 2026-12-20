@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.17',
+    date: '2026-12-20',
+    title: { en: 'Tighter camera zoom', zh: '缩小视野拉近镜头' },
+    items: {
+      en: [
+        'Zoomed in desktop ([0.95, 1.55]) and mobile ([0.78, 1.35]) cameras so your operative is clearly visible',
+        'Tightened aim look-ahead so your character stays closer to center',
+      ],
+      zh: [
+        '大幅缩小视野并拉近桌面与移动端镜头 角色清晰度显著提升',
+        '收紧瞄准偏移 避免角色在视野中偏离过远',
+      ],
+    },
+  },
+  {
     version: '0.7.16',
     date: '2026-12-20',
     title: { en: 'Heavy arsenal and hostile gunners', zh: '重型热武器与新敌军单位' },

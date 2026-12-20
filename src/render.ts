@@ -68,8 +68,8 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     lc.width = Math.ceil(view.w * lightScale) + 2;
     lc.height = Math.ceil(view.h * lightScale) + 2;
     view.zoom = mobileMode
-      ? core.clamp(Math.min(view.w / 1320, view.h / 820), 0.50, 1.05)
-      : core.clamp(Math.min(view.w / 1280, view.h / 800), 0.62, 1.15);
+      ? core.clamp(Math.min(view.w / 720, view.h / 450), 0.78, 1.35)
+      : core.clamp(Math.min(view.w / 820, view.h / 520), 0.95, 1.55);
     for (const l of M.lamps) l.grad = null;
     const g = ctx.createRadialGradient(view.w / 2, view.h / 2, Math.min(view.w, view.h) * 0.3, view.w / 2, view.h / 2, Math.hypot(view.w, view.h) * 0.6);
     g.addColorStop(0, 'rgba(6,8,10,0)');
@@ -852,10 +852,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     let lx = 0, ly = 0;
     if (p.hp > 0 && input) {
       if (input.padAim) {
-        const reach = mobileMode ? 145 : 105;
+        const reach = mobileMode ? 80 : 65;
         lx = Math.cos(p.aim) * reach; ly = Math.sin(p.aim) * reach;
       }
-      else { lx = core.clamp((input.aimX - p.x) * 0.2, -175, 175); ly = core.clamp((input.aimY - p.y) * 0.2, -130, 130); }
+      else { lx = core.clamp((input.aimX - p.x) * 0.16, -105, 105); ly = core.clamp((input.aimY - p.y) * 0.16, -80, 80); }
     }
     const ease = 1 - Math.pow(0.0025, dt || 0.016);
     view.x = core.lerp(view.x, p.x + lx, ease);
