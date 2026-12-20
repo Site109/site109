@@ -1,57 +1,12 @@
 import { CHANGELOG } from './changelog';
 import * as core from './core';
 import * as data from './data';
-import type { SiteMap } from './map';
 import * as translations from './i18n';
 
 const t = translations.t;
 const node = core.createEl;
 
 export type ManualTab = 'controls' | 'hostiles' | 'anomalies';
-
-/** Deployment overview shares the radar floor and the collision map's wall outlines. */
-export function renderFacilityPlan(canvas: HTMLCanvasElement, site: SiteMap) {
-  if (!site.miniCanvas) return;
-  const g = core.canvasContext(canvas);
-  const scale = canvas.width / site.pw;
-  g.save();
-  g.clearRect(0, 0, canvas.width, canvas.height);
-  g.drawImage(site.miniCanvas, 0, 0, canvas.width, canvas.height);
-  g.globalCompositeOperation = 'source-in';
-  g.fillStyle = '#82bfde';
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  g.globalCompositeOperation = 'source-over';
-  g.scale(scale, scale);
-  g.strokeStyle = '#90c4dcab';
-  g.lineWidth = 1.5 / scale;
-  g.beginPath();
-  for (const [axis, edge, start, end] of site.wallEdges) {
-    if (axis === 'h') { g.moveTo(start, edge); g.lineTo(end, edge); }
-    else { g.moveTo(edge, start); g.lineTo(edge, end); }
-  }
-  g.stroke();
-  g.fillStyle = '#ff784d';
-  for (const entries of Object.values(site.entries)) {
-    for (const point of entries) {
-      core.circle(g, point.x, point.y, 5 / scale);
-      g.fill();
-    }
-  }
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = 'bold 192px monospace';
-  for (const cell of site.cells) {
-    g.fillStyle = '#86dfab';
-    g.fillRect(cell.x - 134, cell.y - 128, 268, 256);
-    g.fillStyle = '#122922';
-    g.fillText(cell.label, cell.x, cell.y + 10);
-  }
-  g.fillStyle = '#ffc461';
-  g.strokeStyle = '#ffc461';
-  core.circle(g, site.start.x, site.start.y, 47); g.fill();
-  core.circle(g, site.start.x, site.start.y, 90); g.stroke();
-  g.restore();
-}
 
 export function renderStatsGrid(container: HTMLElement, values: readonly (readonly [string, number | string])[]): void {
   container.replaceChildren(...values.map(([name, value]) => {

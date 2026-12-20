@@ -263,7 +263,7 @@ canvas { display: block; }
   width: 100%;
   padding: clamp(.9rem, 2.5vh, 1.9rem) var(--gutter);
   display: grid;
-  grid-template-columns: clamp(15rem, 21vw, 18.5rem) minmax(0, 1fr) clamp(20rem, 29vw, 25.5rem);
+  grid-template-columns: minmax(15.5rem, 18.5rem) minmax(0, 1fr) minmax(20.5rem, 25.5rem);
   align-items: center;
   gap: 1.15rem clamp(1rem, 2.5vw, 2.2rem);
 }
@@ -336,8 +336,6 @@ canvas { display: block; }
   flex-direction: column;
   gap: .68rem;
   max-width: 34rem;
-  width: 100%;
-  justify-self: center;
   min-width: 0;
 }
 .stage-badge-row {
@@ -369,33 +367,6 @@ canvas { display: block; }
   line-height: 1.48;
   max-width: 38ch;
 }
-#facility-plan {
-  width: 100%;
-  height: clamp(10rem, 25vh, 19rem);
-  object-fit: contain;
-  background:
-    linear-gradient(#96c1d40a 1px, transparent 1px) center / 1.5rem 1.5rem,
-    linear-gradient(90deg, #96c1d40a 1px, transparent 1px) center / 1.5rem 1.5rem;
-}
-.facility-plan figcaption {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: .32rem 1.1rem;
-  margin-top: .45rem;
-  font: 500 .7rem var(--mono);
-  color: var(--soft);
-}
-.facility-plan span::before {
-  content: "";
-  display: inline-block;
-  margin-right: .42rem;
-  width: .43rem;
-  height: .43rem;
-  background: #86dfab;
-}
-.facility-plan span:first-child::before { border-radius: 50%; background: #ffc461; }
-.facility-plan span:last-child::before { border-radius: 50%; background: #ff784d; }
 .stage-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -403,8 +374,8 @@ canvas { display: block; }
   margin-top: .2rem;
 }
 .stage-metric {
-  padding: .55rem .35rem;
-  border-radius: 4px;
+  padding: .55rem .68rem;
+  border-radius: 6px;
   background: #11171ed9;
   display: flex;
   flex-direction: column;
@@ -417,7 +388,7 @@ canvas { display: block; }
   white-space: nowrap;
 }
 .stage-metric strong {
-  font: 700 clamp(.7rem, .97vw, .86rem)/1.2 var(--mono);
+  font: 700 .86rem/1.2 var(--mono);
   color: var(--paper);
   white-space: nowrap;
 }
@@ -1247,6 +1218,8 @@ body::after {
 }
 h1 { letter-spacing: -.035em; }
 .start-hero h1 strong { text-shadow: 0 0 2.4rem #ff6a3d40; }
+.incident { animation: blink 1.8s steps(2, start) infinite; }
+@keyframes blink { 50% { opacity: .55; } }
 .signal { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(.6); opacity: .5; } }
 .sheet { animation: rise .22s ease-out; }
@@ -1389,7 +1362,6 @@ h1 { letter-spacing: -.035em; }
 .touch .pause-button { min-height: 2rem; padding: .35rem .65rem; border-radius: 4px; background: #161d2485; }
 
 @media (pointer: coarse) {
-  body::after { display: none; }
   .playing #touch { display: block; }
   .playing .hints,
   .playing #items,
@@ -1642,7 +1614,6 @@ h1 { letter-spacing: -.035em; }
     align-items: start;
   }
   .lobby-stage {
-    max-width: none;
     grid-column: 2;
     align-self: start;
   }
@@ -1654,9 +1625,6 @@ h1 { letter-spacing: -.035em; }
     grid-row: 1 / 3;
     justify-content: flex-start;
   }
-}
-@media (max-width: 1120px), (max-height: 660px) {
-  .facility-plan { display: none; }
 }
 @media (max-width: 850px) {
   .site-status > span:first-child { display: none; }
@@ -1721,9 +1689,9 @@ h1 { letter-spacing: -.035em; }
   .lobby-stage-title { font-size: clamp(1.38rem, 5.8vw, 1.85rem); }
   .stage-desc { font-size: .82rem; line-height: 1.4; }
   .stage-metrics { gap: .36rem; margin-top: .08rem; }
-  .stage-metric { padding: .42rem .25rem; }
+  .stage-metric { padding: .42rem .48rem; }
   .stage-metric span { font-size: .62rem; }
-  .stage-metric strong { font-size: clamp(.59rem, 3vw, .72rem); }
+  .stage-metric strong { font-size: .72rem; }
   .operator-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

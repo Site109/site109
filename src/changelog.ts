@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.14',
+    date: '2026-12-20',
+    title: { en: 'Lobby revert and scanlines restored', zh: '还原大厅布局并恢复扫描线' },
+    items: {
+      en: [
+        'Removed the desktop lobby floor plan and restored the previous lobby layout and metric card styling',
+        'Restored CRT scanlines on touch devices and the blinking incident indicator',
+      ],
+      zh: [
+        '移除桌面大厅平面图并还原此前的大厅列宽与指标卡样式',
+        '恢复触屏端全屏扫描线叠层与紧急事态闪烁动效',
+      ],
+    },
+  },
+  {
     version: '0.7.13',
     date: '2026-12-13',
     title: { en: 'Surveillance and tactical maps', zh: '站点监控与战术地图' },

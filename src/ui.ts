@@ -18,11 +18,10 @@ import { map as siteMap } from './map';
 import type { createRenderer } from './render';
 import { FEEDS, type RuntimeSession, type Screen } from './session';
 import { buildReportCardFile, buildShareUrl, dispatchShare } from './share';
-import { renderChangelogView, renderFacilityPlan, renderManualView, renderStatsGrid } from './ui-views';
+import { renderChangelogView, renderManualView, renderStatsGrid } from './ui-views';
 import type { ManualTab } from './ui-views';
 
 interface SpecialElements {
-  'facility-plan': HTMLCanvasElement;
   'set-language': HTMLSelectElement;
   safe: HTMLInputElement; euclid: HTMLInputElement; keter: HTMLInputElement;
   'mode-solo': HTMLInputElement; 'mode-collective': HTMLInputElement;
@@ -38,7 +37,6 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
   const on = (id: string, fn: () => void) => $(id).addEventListener('click', fn, { signal });
   const t = translations.t;
-  renderFacilityPlan($('facility-plan'), siteMap);
   const screens = Array.from(document.querySelectorAll<HTMLElement>('.screen'));
   const meter = (el: HTMLElement, value: number) => { el.style.width = core.clamp(value * 100, 0, 100) + '%'; };
   const text = (id: string, value: string | number) => {

@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.14] - 2026-12-20
+
+### Changed
+- Removed the desktop lobby floor plan and restored the previous lobby layout and metric card styling.
+- Restored the CRT scanline overlay on touch devices and the blinking containment emergency indicator.
+
 ## [0.7.13] - 2026-12-13
 
 ### Changed
