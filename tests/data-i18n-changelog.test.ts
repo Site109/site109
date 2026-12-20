@@ -24,7 +24,7 @@ import { applyI18n, setI18nText, STR, t } from '../src/i18n';
 describe('game balance data & wave generator', () => {
   it('defines consistent difficulties, weapons, enemies, allies, cells and shop entries', () => {
     expect(DIFFS.map(d => d.id)).toEqual(['safe', 'euclid', 'keter']);
-    expect(WEAPONS).toHaveLength(6);
+    expect(WEAPONS).toHaveLength(9);
     expect(CELLS).toHaveLength(3);
     expect(WAVES).toHaveLength(FINAL_WAVE);
     expect(SHOP.length).toBeGreaterThan(10);

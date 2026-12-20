@@ -7,7 +7,7 @@ export interface Difficulty {
   fireRecovery: number;
 }
 
-export type WeaponId = 'p9' | 'k17' | 'b12' | 'lmg' | 'tesla' | 'lance';
+export type WeaponId = 'p9' | 'k17' | 'b12' | 'lmg' | 'tesla' | 'lance' | 'viper' | 'rpg' | 'vulcan';
 interface WeaponBase {
   id: WeaponId; dmg: number; rate: number; mag: number; reserve: number; reload: number;
   spread: number; pellets: number; speed: number; knock: number; recoil: number;
@@ -16,9 +16,10 @@ interface WeaponBase {
 }
 
 export type Weapon = WeaponBase & (
-  | { type?: undefined; regen?: undefined }
-  | { type: 'tesla'; regen: number; range: number; chain: number; chainRange: number }
-  | { type: 'rail'; regen?: undefined }
+  | { type?: undefined; regen?: undefined; blast?: undefined }
+  | { type: 'tesla'; regen: number; range: number; chain: number; chainRange: number; blast?: undefined }
+  | { type: 'rail'; regen?: undefined; blast?: undefined }
+  | { type: 'rocket'; regen?: undefined; blast: number }
 );
 
 export interface EnemyDefinition {
@@ -97,6 +98,12 @@ export const WEAPONS: Weapon[] = [
     type: 'tesla', regen: 8, range: 470, chain: 3, chainRange: 190 },
   { id: 'lance', dmg: 190, rate: 1.15, mag: 5, reserve: 30, reload: 2.3, spread: 0, pellets: 1, speed: 0,
     knock: 320, recoil: 10, shake: 0.32, sound: 'rail', cost: 1250, color: '#ffb36b', len: 30, type: 'rail' },
+  { id: 'viper', dmg: 14, rate: 3.4, mag: 14, reserve: 84, reload: 2.4, spread: 0.28, pellets: 7, speed: 1420,
+    knock: 210, recoil: 5.5, shake: 0.18, sound: 'shotgun', cost: 1100, color: '#ffb870', len: 23, moveMul: 0.92, falloff: 410 },
+  { id: 'rpg', dmg: 240, rate: 0.95, mag: 3, reserve: 18, reload: 2.5, spread: 0.015, pellets: 1, speed: 960,
+    knock: 340, recoil: 11, shake: 0.36, sound: 'rail', cost: 1650, color: '#ff9052', len: 28, moveMul: 0.88, type: 'rocket', blast: 118 },
+  { id: 'vulcan', dmg: 22, rate: 20, mag: 140, reserve: 560, reload: 3.4, spread: 0.085, pellets: 1, speed: 1950,
+    knock: 75, recoil: 2.4, shake: 0.1, sound: 'lmg', cost: 1850, color: '#ffd166', len: 29, moveMul: 0.8 },
 ];
 
 const ENEMY_TABLE = {
@@ -104,6 +111,8 @@ const ENEMY_TABLE = {
   breacher: { hp: 120, speed: 126, r: 14, reward: 18, score: 150 },
   sapper: { hp: 66, speed: 112, r: 13, reward: 26, score: 220 },
   marksman: { hp: 62, speed: 80, r: 13, reward: 24, score: 200 },
+  gunner: { hp: 155, speed: 68, r: 15, reward: 34, score: 280 },
+  grenadier: { hp: 110, speed: 82, r: 14, reward: 36, score: 300 },
   shield: { hp: 120, speed: 64, r: 15, reward: 30, score: 260,
     frontGuard: { halfAngle: Math.PI / 4, damageTaken: 0.5, turnRate: 3.2 } },
   adept: { hp: 96, speed: 86, r: 13, reward: 40, score: 320 },
@@ -121,13 +130,13 @@ export const WAVES: Wave[] = [
   { units: { trooper: 7 }, spawns: ['N'] },
   { units: { trooper: 8, breacher: 3, sapper: 2 }, spawns: ['N', 'W'] },
   { units: { trooper: 8, breacher: 3, sapper: 3, marksman: 2 }, spawns: ['N', 'W', 'E'] },
-  { units: { trooper: 8, breacher: 4, sapper: 3, marksman: 2, shield: 2, drone: 4 }, spawns: ['N', 'W', 'E'] },
-  { units: { trooper: 6, drone: 5, sapper: 2 }, boss: 'exo', spawns: ['N', 'W', 'E'] },
-  { units: { trooper: 8, breacher: 4, sapper: 4, marksman: 2, shield: 2, adept: 2 }, spawns: ['N', 'W', 'E', 'S'] },
-  { units: { trooper: 10, breacher: 5, sapper: 5, marksman: 3, shield: 3, adept: 3, drone: 6 }, spawns: ['N', 'W', 'E', 'S'], elite: 0.15 },
-  { units: { trooper: 6, breacher: 6, sapper: 7, drone: 16 }, spawns: ['N', 'W', 'E', 'S'], elite: 0.2 },
-  { units: { trooper: 12, breacher: 6, sapper: 6, marksman: 4, shield: 4, adept: 4, drone: 8 }, spawns: ['N', 'W', 'E', 'S'], elite: 0.3 },
-  { units: { trooper: 8, shield: 3, sapper: 4, adept: 4, drone: 6 }, boss: 'archon', spawns: ['N', 'W', 'E', 'S'], elite: 0.3 },
+  { units: { trooper: 8, breacher: 4, sapper: 3, marksman: 2, gunner: 1, shield: 2, drone: 4 }, spawns: ['N', 'W', 'E'] },
+  { units: { trooper: 6, gunner: 2, drone: 5, sapper: 2 }, boss: 'exo', spawns: ['N', 'W', 'E'] },
+  { units: { trooper: 8, breacher: 4, sapper: 4, marksman: 2, gunner: 2, grenadier: 1, shield: 2, adept: 2 }, spawns: ['N', 'W', 'E', 'S'] },
+  { units: { trooper: 10, breacher: 5, sapper: 5, marksman: 3, gunner: 2, grenadier: 2, shield: 3, adept: 3, drone: 6 }, spawns: ['N', 'W', 'E', 'S'], elite: 0.15 },
+  { units: { trooper: 6, breacher: 6, sapper: 7, gunner: 2, grenadier: 2, drone: 16 }, spawns: ['N', 'W', 'E', 'S'], elite: 0.2 },
+  { units: { trooper: 12, breacher: 6, sapper: 6, marksman: 4, gunner: 3, grenadier: 2, shield: 4, adept: 4, drone: 8 }, spawns: ['N', 'W', 'E', 'S'], elite: 0.3 },
+  { units: { trooper: 8, gunner: 2, grenadier: 2, shield: 3, sapper: 4, adept: 4, drone: 6 }, boss: 'archon', spawns: ['N', 'W', 'E', 'S'], elite: 0.3 },
 ];
 export const FINAL_WAVE = 10;
 
@@ -146,8 +155,8 @@ export const buildWave = function (n: number, _endless: boolean, collective = fa
   } else {
     const k = n - WAVES.length;
     const budget = (40 + k * 6) * (collective ? COLLECTIVE_ENEMY_MUL : 1);
-    const weights = { trooper: 5, breacher: 3, sapper: 3, marksman: 2, shield: 2, adept: 2, drone: 3 };
-    const cost = { trooper: 1, breacher: 1.3, sapper: 1.4, marksman: 1.4, shield: 1.8, adept: 2, drone: 0.6 };
+    const weights = { trooper: 5, breacher: 3, sapper: 3, marksman: 2, gunner: 2, grenadier: 1.5, shield: 2, adept: 2, drone: 3 };
+    const cost = { trooper: 1, breacher: 1.3, sapper: 1.4, marksman: 1.4, gunner: 1.9, grenadier: 2, shield: 1.8, adept: 2, drone: 0.6 };
     const units: Wave['units'] = {};
     let spent = 0;
     const keys = Object.keys(weights) as (keyof typeof weights)[];
@@ -178,8 +187,8 @@ export function reinforcementCount(wave: number, countMul: number, collective = 
 export function buildReinforcements(wave: number, countMul: number, collective = false): EnemyType[] {
   const pool: EnemyType[] = wave <= 1 ? ['trooper', 'trooper', 'breacher']
     : wave === 2 ? ['trooper', 'breacher', 'sapper']
-    : wave <= 4 ? ['trooper', 'breacher', 'sapper', 'marksman', 'drone']
-    : ['trooper', 'breacher', 'sapper', 'marksman', 'shield', 'adept', 'drone'];
+    : wave <= 4 ? ['trooper', 'breacher', 'sapper', 'marksman', 'gunner', 'drone']
+    : ['trooper', 'breacher', 'sapper', 'marksman', 'gunner', 'grenadier', 'shield', 'adept', 'drone'];
   const total = reinforcementCount(wave, countMul, collective);
   const units: EnemyType[] = [];
   for (let i = 0; i < total; i++) units.push(pool[Math.floor(Math.random() * pool.length)]);
@@ -198,8 +207,8 @@ export function airdropCount(wave: number, countMul: number): number {
 export function buildStrategicAirdrop(wave: number, countMul: number): EnemyType[] {
   const pool: EnemyType[] = wave <= 1 ? ['trooper', 'breacher', 'trooper']
     : wave === 2 ? ['trooper', 'breacher', 'sapper', 'breacher']
-    : wave <= 4 ? ['trooper', 'breacher', 'sapper', 'marksman', 'shield', 'drone']
-    : ['trooper', 'breacher', 'sapper', 'marksman', 'shield', 'adept', 'drone'];
+    : wave <= 4 ? ['trooper', 'breacher', 'sapper', 'marksman', 'gunner', 'shield', 'drone']
+    : ['trooper', 'breacher', 'sapper', 'marksman', 'gunner', 'grenadier', 'shield', 'adept', 'drone'];
   const total = airdropCount(wave, countMul);
   const units: EnemyType[] = [];
   for (let i = 0; i < total; i++) units.push(pool[Math.floor(Math.random() * pool.length)]);
@@ -234,8 +243,11 @@ export function buildAllyReinforcements(wave: number, existing: readonly AllyUni
 export const SHOP: ShopEntry[] = [
   { id: 'w_b12', cat: 'weapons', kind: 'weapon', wpn: 2, cost: 450 },
   { id: 'w_lmg', cat: 'weapons', kind: 'weapon', wpn: 3, cost: 950 },
+  { id: 'w_viper', cat: 'weapons', kind: 'weapon', wpn: 6, cost: 1100 },
   { id: 'w_lance', cat: 'weapons', kind: 'weapon', wpn: 5, cost: 1250 },
   { id: 'w_tesla', cat: 'weapons', kind: 'weapon', wpn: 4, cost: 1400 },
+  { id: 'w_rpg', cat: 'weapons', kind: 'weapon', wpn: 7, cost: 1650 },
+  { id: 'w_vulcan', cat: 'weapons', kind: 'weapon', wpn: 8, cost: 1850 },
   { id: 's_ammo', cat: 'supply', kind: 'ammo', cost: 90 },
   { id: 's_med', cat: 'supply', kind: 'heal', cost: 110 },
   { id: 's_armor', cat: 'supply', kind: 'armor', cost: 140 },

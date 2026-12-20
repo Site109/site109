@@ -418,12 +418,12 @@ export function sanitizeCheckpoint(raw: unknown): RunCheckpoint | null {
   const angle = asFloat(rawPlayer.angle, -100, 100);
   const hp = asFloat(rawPlayer.hp, 1, 500);
   const armor = asFloat(rawPlayer.armor, 0, 500);
-  const weapon = asInt(rawPlayer.weapon, 0, 5);
+  const weapon = asInt(rawPlayer.weapon, 0, 8);
   const cola = asFloat(rawPlayer.cola, 0, 600);
   if (
     px === null || py === null || angle === null || hp === null || armor === null ||
     weapon === null || cola === null || typeof rawPlayer.warned !== 'boolean' ||
-    !Array.isArray(rawPlayer.arms) || rawPlayer.arms.length !== 6
+    !Array.isArray(rawPlayer.arms) || rawPlayer.arms.length < 6 || rawPlayer.arms.length > 9
   ) return null;
 
   const arms: SavedArm[] = [];

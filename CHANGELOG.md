@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.16] - 2026-12-20
+
+### Added
+- **Heavy Firearms & Hostile Weapons Units (`src/data.ts`, `src/combat.ts`, `src/threats.ts`, `src/art.ts`, `src/input.ts`, `src/account-contract.ts`, `src/i18n.ts`)**:
+  - Added 3 powerful firearms: **Viper-12 Auto** (drum auto-shotgun), **Breach RPG** (explosive rocket launcher with `blast: 118`), and **Vulcan Rotary** (140-round high-rate rotary cannon). Expanded number-key weapon switching to `1-9` and kept cloud checkpoint validation backward-compatible (`6-9` arms).
+  - Added 2 firearm-equipped GOC enemies across mid/late waves, endless, reinforcements, and airdrops: **Heavy Gunner** (armored 7-round sweeping LMG bursts) and **Grenadier** (telegraphed explosive shells).
+
 ## [0.7.15] - 2026-12-20
 
 ### Added

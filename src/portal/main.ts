@@ -22,6 +22,9 @@ const WEAPON_LABELS: Record<data.WeaponId, { zh: string; en: string }> = {
   lmg: { zh: 'M-60 堡垒轻机枪', en: 'M-60 Bulwark' },
   tesla: { zh: '特斯拉电弧发射器', en: 'Tesla Emitter' },
   lance: { zh: '长枪电磁轨道炮', en: 'Lance Railgun' },
+  viper: { zh: '蝰蛇-12 全自动霰弹枪', en: 'Viper-12 Auto Shotgun' },
+  rpg: { zh: '破障火箭筒', en: 'Breach RPG' },
+  vulcan: { zh: '火神加特林', en: 'Vulcan Rotary' },
 };
 
 const HARDWARE_LABELS = {

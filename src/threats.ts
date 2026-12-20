@@ -9,7 +9,7 @@ import { map as siteMap } from './map';
 import type { Ally, Anomaly, Enemy, Player, ProjectileOptions, RemotePlayer } from './simulation';
 import { isRemoteTarget, steerBody, strikeFriendly } from './tactics-shared';
 
-const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 480, breacher: 290, sapper: 410, marksman: 880, shield: 380, adept: 600, exo: 660, archon: 580 };
+const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 480, breacher: 290, sapper: 410, marksman: 880, gunner: 540, grenadier: 620, shield: 380, adept: 600, exo: 660, archon: 580 };
 
 export class ThreatSystem {
   constructor(private readonly run: Operation) {}
@@ -252,6 +252,18 @@ export class ThreatSystem {
         e.lock = 0.86;
         e.lockAngle = this.run.tactics.enemyAim(e, p, 1860, distance);
         audio.play('beep', e);
+        break;
+      case 'gunner':
+        e.burst = (e.burst || 0) + 1;
+        this.volley(e, this.run.tactics.enemyAim(e, p, 780, distance), 1, 0.16, 780, 9, 'minigun', { color: '#ffae66', len: 22 });
+        if (e.burst < 7) e.cd = 0.135;
+        else { e.burst = 0; e.cd = core.rand(1.45, 1.95) * this.run.diff.fireRecovery; }
+        break;
+      case 'grenadier':
+        this.volley(e, this.run.tactics.enemyAim(e, p, 390, distance), 1, 0.08, 390, 32, 'missile', {
+          life: 1.9, blast: 68, color: '#ff9658', len: 18,
+        });
+        e.cd = core.rand(2.3, 2.9) * this.run.diff.fireRecovery;
         break;
       case 'adept':
         if (distance < 155 && this.blink(e, p, 160)) { e.cd = 0.7; break; }

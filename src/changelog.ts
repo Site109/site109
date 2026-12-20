@@ -7,6 +7,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.16',
+    date: '2026-12-20',
+    title: { en: 'Heavy arsenal and hostile gunners', zh: '重型热武器与新敌军单位' },
+    items: {
+      en: [
+        'Added 3 firearms: Viper-12 Auto drum shotgun, Breach RPG rocket launcher, and Vulcan Rotary cannon',
+        'Added 2 firearm-equipped GOC hostiles: Heavy Gunner (sweeping LMG bursts) and Grenadier (explosive shells)',
+        'Expanded weapon hotkeys to 1-9 and kept cloud save validation compatible with old 6-weapon saves',
+      ],
+      zh: [
+        '新增 3 把强力热武器：蝰蛇-12 全自动霰弹枪、破障火箭筒与火神加特林',
+        '新增 2 类热武器敌军：重机枪手（长点射火力压制）与榴弹兵（高爆榴弹）',
+        '数字切枪扩展至 1-9 并兼容旧版 6 武器云存档校验',
+      ],
+    },
+  },
+  {
     version: '0.7.15',
     date: '2026-12-20',
     title: { en: 'In-game notices system', zh: '游戏公告系统' },

@@ -240,11 +240,11 @@ export class CombatSystem {
     this.run.enemyNoise = { x: p.x, y: p.y, at: this.run.time };
     p.flash = 0.075;
     p.kick = 1;
-    p.crossKick = Math.min(2.2, (p.crossKick || 0) + (w.id === 'b12' ? 1.5 : w.type === 'rail' ? 1.8 : w.id === 'p9' ? 0.75 : 0.55));
+    p.crossKick = Math.min(2.2, (p.crossKick || 0) + (w.id === 'b12' || w.id === 'viper' ? 1.5 : w.type === 'rail' || w.type === 'rocket' ? 1.8 : w.id === 'p9' ? 0.75 : 0.55));
     this.run.shake = Math.max(this.run.shake, w.shake * 1.45);
     this.run.kickX -= Math.cos(p.angle) * w.recoil * 1.15;
     this.run.kickY -= Math.sin(p.angle) * w.recoil * 1.15;
-    if (!w.type) effects.casing(p.x + Math.cos(p.angle) * 8, p.y + Math.sin(p.angle) * 8, p.angle, w.id === 'b12');
+    if (!w.type) effects.casing(p.x + Math.cos(p.angle) * 8, p.y + Math.sin(p.angle) * 8, p.angle, w.id === 'b12' || w.id === 'viper');
     haptics.pulse(w.shake * 1.2, 0.15 + w.shake, 40 + w.shake * 200);
     const bloomUsed = w.pellets > 1 ? 0 : p.bloom;
     if (!w.type) p.bloom = Math.min(0.12, p.bloom + w.recoil * 0.006);
@@ -269,7 +269,7 @@ export class CombatSystem {
   }
 
   private emitWeaponShot(x: number, y: number, angle: number, w: Weapon, damage: number, bloom: number, shot: Shot, simulateHits: boolean): void {
-    effects.muzzle(x, y, angle, w.type === 'tesla' ? '#9fe8ff' : w.type === 'rail' ? '#ffb36b' : '#ffd9a0', w.id === 'b12' || w.type === 'rail' ? 1.45 : w.id === 'p9' ? 0.85 : 1);
+    effects.muzzle(x, y, angle, w.type === 'tesla' ? '#9fe8ff' : w.type === 'rail' ? '#ffb36b' : w.type === 'rocket' ? '#ff9052' : '#ffd9a0', w.id === 'b12' || w.id === 'viper' || w.type === 'rail' || w.type === 'rocket' ? 1.45 : w.id === 'p9' ? 0.85 : 1);
     audio.play(w.sound, { x, y, vol: shot.ownerId ? 0.45 : 1 });
     if (w.type === 'tesla') {
       const targets = simulateHits ? this.targets() : [];
@@ -296,6 +296,12 @@ export class CombatSystem {
       fireRailBeam(this.run, x, y, angle, 1100, damage, w.knock, w.color, 34, {
         beamDuration: 0.26, sparkColor: '#ffb36b', sparkCount: 10, sparkSpeed: 320, lightRadius: 110, shot,
       });
+    } else if (w.type === 'rocket') {
+      const a = angle + core.rand(-(w.spread + bloom), w.spread + bloom);
+      this.bullet(x, y, a, w.speed, damage, 'player', {
+        shot, knock: w.knock, color: w.color, len: w.len, kind: w.id, blast: w.blast, life: 1.8,
+      });
+      effects.dust(x - Math.cos(a) * 18, y - Math.sin(a) * 18, 5);
     } else {
       const spread = w.spread + bloom;
       for (let n = 0; n < w.pellets; n++) {
@@ -356,7 +362,7 @@ export class CombatSystem {
         } else if (target && isHostileEntity(target)) {
           const damage = b.damage * (b.falloff ? Math.max(0.25, 1 - b.traveled / b.falloff * 0.75) : 1);
           this.strike(target, damage, b.x, b.y, b.kind === 'rail', b.knock, {
-            hx: x, hy: y, shot: b.shot, heavy: b.kind === 'b12', byAlly: b.team === 'ally', byEnemy: b.team === 'hostile',
+            hx: x, hy: y, shot: b.shot, heavy: b.kind === 'b12' || b.kind === 'viper' || b.kind === 'vulcan', byAlly: b.team === 'ally', byEnemy: b.team === 'hostile',
           });
         } else if (wall < 1) {
           const back = b.angle + Math.PI;

@@ -289,7 +289,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       weapon: -1, weaponDelta: 0, pause: !!(p.Escape || p.KeyP),
       crossX: I.mouse.x, crossY: I.mouse.y,
     };
-    for (let i = 1; i <= 6; i++) if (p['Digit' + i]) s.weapon = i - 1;
+    for (let i = 1; i <= 9; i++) if (p['Digit' + i]) s.weapon = i - 1;
     if (I.wheel) { s.weaponDelta = I.wheel > 0 ? 1 : -1; }
     if (p.KeyG) s.grenade = true;
     if (p.KeyZ) s.orderNext = true;

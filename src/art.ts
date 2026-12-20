@@ -21,6 +21,8 @@ export const art = (() => {
     breacher: { armor: '#a3afba', vest: '#7c8995', dark: '#2f3842', helmet: '#cdd5dc', visor: '#5cc6ff', accent: '#2f7fd0', glove: '#2f3842', gun: '#1d2228', gunHi: '#6e7883' },
     sapper: { armor: '#c6cfd7', vest: '#a99472', dark: '#38424d', helmet: '#e6ebef', visor: '#5cc6ff', accent: '#ff7a3d', glove: '#3a434c', gun: '#1d2228', gunHi: '#6e7883' },
     marksman: { armor: '#7b8794', vest: '#5d6874', dark: '#272e35', helmet: '#a8b3bd', visor: '#ff5b6e', accent: '#2f7fd0', glove: '#272e35', gun: '#15191d', gunHi: '#58626d' },
+    gunner: { armor: '#6d7782', vest: '#4d555e', dark: '#21262c', helmet: '#939da8', visor: '#ffb347', accent: '#e9a23b', glove: '#2a3038', gun: '#161a1f', gunHi: '#6c7580' },
+    grenadier: { armor: '#8e8476', vest: '#6b5e4c', dark: '#2e2720', helmet: '#b5aa98', visor: '#ff7a3d', accent: '#ff7a3d', glove: '#342c24', gun: '#1b1d20', gunHi: '#7a746c' },
     shield: { armor: '#b2bdc7', vest: '#8996a2', dark: '#323b45', helmet: '#d8dfe5', visor: '#5cc6ff', accent: '#2f7fd0', glove: '#323b45', gun: '#1d2228', gunHi: '#6e7883' },
     adept: { armor: '#2b3a5c', vest: '#1d2844', dark: '#141b2e', helmet: '#e3e9f1', visor: '#8ae6ff', accent: '#8ae6ff', glove: '#1d2844', gun: '#1d2228', gunHi: '#6e7883' },
     zombie: { armor: '#7f8a78', vest: '#5d6858', dark: '#2c3329', helmet: '#9ba591', visor: '#d7e06a', accent: '#6d7a52', glove: '#4a5244', gun: '#1d2228', gunHi: '#6e7883' },
@@ -167,12 +169,14 @@ export const art = (() => {
     c.restore();
   };
 
+  const PLAYER_GUNS: Record<data.WeaponId, GunSprite> = {
+    p9: { len: 11, w: 3 }, k17: { len: 19, w: 3.4, mag: 3 }, b12: { len: 18, w: 4.2 },
+    lmg: { len: 22, w: 4.6, mag: 4 }, tesla: { len: 19, w: 4.4, glow: '#9fe8ff' }, lance: { len: 26, w: 3.8, glow: '#ffb36b' },
+    viper: { len: 21, w: 4.6, mag: 4 }, rpg: { len: 25, w: 5.2, glow: '#ff9052' }, vulcan: { len: 26, w: 5.4, mag: 5, glow: '#ffd166' },
+  };
   const player = function (c: CanvasRenderingContext2D, p: Player, time: number) {
     const w = data.WEAPONS[p.weapon] || data.WEAPONS[1];
-    const gun = {
-      p9: { len: 11, w: 3 }, k17: { len: 19, w: 3.4, mag: 3 }, b12: { len: 18, w: 4.2 },
-      lmg: { len: 22, w: 4.6, mag: 4 }, tesla: { len: 19, w: 4.4, glow: '#9fe8ff' }, lance: { len: 26, w: 3.8, glow: '#ffb36b' },
-    }[w.id];
+    const gun = PLAYER_GUNS[w.id];
     if (p.cola > 0) {
       c.save(); c.globalAlpha = 0.25;
       dot(c, p.x, p.y, p.r + 7 + Math.sin(time * 14) * 1.5, '#ff4a57');
@@ -183,10 +187,7 @@ export const art = (() => {
 
   const remotePlayer = function (c: CanvasRenderingContext2D, r: RemotePlayer, time: number) {
     const w = data.WEAPONS[r.weapon] || data.WEAPONS[1];
-    const gun = {
-      p9: { len: 11, w: 3 }, k17: { len: 19, w: 3.4, mag: 3 }, b12: { len: 18, w: 4.2 },
-      lmg: { len: 22, w: 4.6, mag: 4 }, tesla: { len: 19, w: 4.4, glow: '#9fe8ff' }, lance: { len: 26, w: 3.8, glow: '#ffb36b' },
-    }[w.id];
+    const gun = PLAYER_GUNS[w.id];
     const col = COOP_COLORS[r.colorIdx % COOP_COLORS.length];
     c.save();
     if (r.down) c.globalAlpha = 0.48;
@@ -199,7 +200,8 @@ export const art = (() => {
 
   const GUNS: Partial<Record<EnemyType, GunSprite>> = {
     trooper: { len: 18, w: 3.4, mag: 3 }, breacher: { len: 16, w: 4.4 }, sapper: { len: 12, w: 3.2, mag: 2 },
-    marksman: { len: 28, w: 3, glow: '#ff5b6e' },
+    marksman: { len: 28, w: 3, glow: '#ff5b6e' }, gunner: { len: 24, w: 5, mag: 5, glow: '#ffb347' },
+    grenadier: { len: 20, w: 5.2, glow: '#ff7a3d' },
   };
   const enemy = function (c: CanvasRenderingContext2D, e: Enemy, time: number) {
     switch (e.type) {
