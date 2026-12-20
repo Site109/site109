@@ -39,7 +39,7 @@
 
   <section id="start" class="screen start-screen ui-layer" aria-labelledby="start-title">
     <div class="start-scrim" aria-hidden="true"></div>
-    <header class="masthead start-masthead">
+    <header class="masthead">
       <div class="identity">
         <span class="seal" aria-hidden="true"></span>
         <div><strong data-i18n="brand"></strong><span data-i18n="connection"></span></div>
@@ -50,37 +50,25 @@
       </div>
     </header>
 
+    <aside class="feed-label" aria-hidden="true">
+      <div><span class="signal"></span><span data-i18n="feed_live"></span></div>
+      <span data-i18n="feed_name"></span>
+    </aside>
+    <div class="site-status" aria-hidden="true">
+      <span data-i18n="hud_cells"></span>
+      <span>A <i></i> 173</span><span>B <i></i> 049</span><span>C <i></i> 106</span>
+    </div>
+
     <div class="start-hero">
       <div class="incident"><span class="signal"></span><span data-i18n="incident"></span></div>
       <h1 id="start-title"><span data-i18n="title_site"></span><strong data-i18n="title_main"></strong></h1>
       <p class="hero-tagline" data-i18n="tagline"></p>
       <div class="start-cta-row">
-        <button type="button" class="primary start-enter-btn" id="enter-lobby">
-          <span data-i18n="start_enter"></span>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h19M14 5l7 7-7 7"/></svg>
-        </button>
+        <button type="button" class="primary start-enter-btn" id="enter-lobby" data-i18n="start_enter"></button>
         <span class="start-resume-badge" id="start-resume-badge" hidden></span>
       </div>
+      <p class="start-hint" data-i18n="start_hint"></p>
     </div>
-
-    <footer class="monitor-bar">
-      <div class="site-status">
-        <span data-i18n="hud_cells"></span>
-        <span><i></i>SCP-173</span><span><i></i>SCP-049</span><span><i></i>SCP-106</span>
-      </div>
-      <div class="feed-selector">
-        <div class="feed-label">
-          <div><span class="signal"></span><span data-i18n="feed_live"></span></div>
-          <span aria-live="polite"><b id="feed-id"></b> <span id="feed-name"></span></span>
-        </div>
-        <button type="button" class="flat" id="feed-prev">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
-        </button>
-        <button type="button" class="flat" id="feed-next">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
-        </button>
-      </div>
-    </footer>
   </section>
 
   <main id="menu" class="screen lobby ui-layer" aria-labelledby="lobby-title" hidden>
@@ -101,6 +89,7 @@
         <button type="button" class="lobby-nav-tab" id="manual-open" data-i18n="menu_manual"></button>
         <button type="button" class="lobby-nav-tab" id="leaderboard-open" data-i18n="menu_leaderboard" hidden></button>
         <button type="button" class="lobby-nav-tab" id="changelog-open" data-i18n="menu_changelog"></button>
+        <button type="button" class="lobby-nav-tab" id="announcements-open"><span data-i18n="menu_announcements"></span><span class="nav-badge" id="announcements-badge" hidden></span></button>
         <button type="button" class="lobby-nav-tab" id="credits-open" data-i18n="menu_credits"></button>
       </nav>
 
@@ -540,6 +529,20 @@
         <button type="button" class="flat" data-close="changelog" data-i18n="close"></button>
       </header>
       <div id="changelog-list" class="changelog-list"></div>
+    </div>
+  </section>
+
+  <section id="announcements" class="screen overlay ui-layer" aria-labelledby="announcements-title" hidden>
+    <div class="sheet">
+      <header class="sheet-header">
+        <div><p class="eyebrow" data-i18n="ann_eyebrow"></p><h2 id="announcements-title" data-i18n="menu_announcements"></h2></div>
+        <div class="lb-head-actions">
+          <button type="button" class="flat" id="announcements-refresh" data-i18n="lb_refresh"></button>
+          <button type="button" class="flat" data-close="announcements" data-i18n="close"></button>
+        </div>
+      </header>
+      <div id="announcements-list" class="ann-list"></div>
+      <p class="account-status" id="announcements-status" role="status" hidden></p>
     </div>
   </section>
 

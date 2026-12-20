@@ -1,6 +1,7 @@
 import { mountAccount } from './account';
 import { sanitizeCheckpoint, toGameMode } from './account-contract';
 import type { GameMode, RunCheckpoint } from './account-contract';
+import { mountAnnouncements } from './announcements';
 import { audio } from './audio';
 import { CoopClient } from './coop';
 import { COOP_COLORS, COOP_MAX_PLAYERS, normalizeRoomCode, sanitizeCallsign } from './coop-protocol';
@@ -16,7 +17,7 @@ import type { InputSnapshot, InputState } from './input';
 import { mountLeaderboard } from './leaderboard';
 import { map as siteMap } from './map';
 import type { createRenderer } from './render';
-import { FEEDS, type RuntimeSession, type Screen } from './session';
+import { type RuntimeSession, type Screen } from './session';
 import { buildReportCardFile, buildShareUrl, dispatchShare } from './share';
 import { renderChangelogView, renderManualView, renderStatsGrid } from './ui-views';
 import type { ManualTab } from './ui-views';
@@ -116,7 +117,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const from = session.state;
     session.state = state;
     document.body.classList.toggle('playing', state === 'play');
-    const menuBackground = ['brief', 'coop', 'manual', 'settings', 'credits', 'account', 'leaderboard', 'changelog'].includes(state)
+    const menuBackground = ['brief', 'coop', 'manual', 'settings', 'credits', 'account', 'leaderboard', 'changelog', 'announcements'].includes(state)
       && !(state === 'settings' && settingsFrom === 'pause')
       && !(state === 'leaderboard' && leaderboardFrom === 'report')
       && !(state === 'changelog' && changelogFrom === 'settings' && settingsFrom === 'pause');
@@ -148,17 +149,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     refresh();
   }
 
-  function updateFeed(step = 0) {
-    const index = (FEEDS.indexOf(session.feed ?? 'atrium') + step + FEEDS.length) % FEEDS.length;
-    session.feed = FEEDS[index];
-    text('feed-id', 'CAM 0' + (index + 1));
-    text('feed-name', t('feed_' + session.feed));
-    $('feed-prev').setAttribute('aria-label', t('feed_prev'));
-    $('feed-next').setAttribute('aria-label', t('feed_next'));
-  }
-
   function refresh() {
-    updateFeed();
     translations.applyI18n();
     const dismissLabel = t('dismiss');
     for (const id of ['account-guide-dismiss', 'update-dismiss', 'updated-dismiss', 'landscape-dismiss', 'install-dismiss', 'hud-rotate-dismiss']) {
@@ -208,6 +199,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     }
     if (session.state === 'manual') drawManual();
     if (session.state === 'changelog') drawChangelog();
+    if (session.state === 'announcements') announcements.render();
     if (session.state === 'armory') drawArmory();
     if (session.state === 'report') drawReport();
     if (session.state === 'coop') drawCoop();
@@ -574,6 +566,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   });
 
   const drawChangelog = () => renderChangelogView($('changelog-current'), $('changelog-list'));
+  const updateAnnouncementsBadge = () => {
+    const count = announcements.unreadCount();
+    const badge = $('announcements-badge');
+    badge.hidden = count === 0;
+    badge.textContent = count > 9 ? '9+' : String(count);
+  };
+  const announcements = mountAnnouncements($('announcements-list'), $('announcements-status'), updateAnnouncementsBadge);
 
   const stats = (id: string, values: readonly (readonly [string, number | string])[]) => renderStatsGrid($(id), values);
 
@@ -921,9 +920,17 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     account.syncSettings(core.cloudSettingsSnapshot());
   }
 
-  on('enter-lobby', () => { audio.init(); show('menu', 'begin'); });
-  on('feed-prev', () => updateFeed(-1));
-  on('feed-next', () => updateFeed(1));
+  on('enter-lobby', () => {
+    audio.init();
+    show('menu', 'begin');
+    void announcements.load().then(() => {
+      if (session.state === 'menu' && announcements.shouldAutoOpen()) {
+        announcements.render();
+        announcements.markAllRead();
+        show('announcements');
+      }
+    });
+  });
   on('start-open', () => show('start', 'enter-lobby'));
   on('start-language', () => setLanguage(core.settings.lang === 'zh' ? 'en' : 'zh'));
   on('lobby-account-btn', () => $('account-open').click());
@@ -943,6 +950,20 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   });
   on('settings-open', () => { settingsFrom = 'menu'; show('settings', 'master'); });
   on('changelog-open', () => { changelogFrom = 'menu'; show('changelog'); });
+  on('announcements-open', () => {
+    announcements.render();
+    show('announcements');
+    void announcements.load().then(() => {
+      announcements.markAllRead();
+      if (session.state === 'announcements') announcements.render();
+    });
+  });
+  on('announcements-refresh', () => {
+    void announcements.load(true).then(() => {
+      announcements.markAllRead();
+      if (session.state === 'announcements') announcements.render();
+    });
+  });
   on('credits-open', () => show('credits'));
   on('pause-open', () => show('pause', 'resume'));
   on('resume', () => show('play'));
@@ -1172,7 +1193,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.close;
-    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog' || id === 'coop') closeOverlay(id);
+    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog' || id === 'announcements' || id === 'coop') closeOverlay(id);
   }, { signal }));
   document.querySelectorAll<HTMLButtonElement>('#hud-orders [data-order]').forEach(btn => btn.addEventListener('click', () => {
     const order = btn.dataset.order;
@@ -1235,7 +1256,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const state = session.state;
     if (state === 'play') show('pause', 'resume');
     else if (state === 'pause') show('play');
-    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog' || state === 'coop') closeOverlay(state);
+    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog' || state === 'announcements' || state === 'coop') closeOverlay(state);
   }
 
   // Inputs handle their own arrow keys and still allow Escape to close the current screen.

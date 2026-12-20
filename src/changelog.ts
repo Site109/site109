@@ -7,6 +7,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.15',
+    date: '2026-12-20',
+    title: { en: 'In-game notices system', zh: '游戏公告系统' },
+    items: {
+      en: [
+        'Added D1-backed bilingual announcements with GET /api/announcements',
+        'Added lobby Notices tab with unread badge, pinning, priority levels, and one-time auto-popup for pinned or urgent notices',
+        'Restored the previous start screen and removed the atrium steel deck while keeping corridor light pools and radar improvements',
+      ],
+      zh: [
+        '新增基于 D1 的双语公告表与公开只读接口 GET /api/announcements',
+        '大厅顶栏新增公告入口与未读角标  支持置顶与分级标签  未读置顶或紧急公告进大厅自动弹出一次',
+        '恢复旧版首屏主页并移除中庭钢制地台与嵌灯  保留走廊分区色光与雷达改进',
+      ],
+    },
+  },
+  {
     version: '0.7.14',
     date: '2026-12-20',
     title: { en: 'Lobby revert and scanlines restored', zh: '还原大厅布局并恢复扫描线' },

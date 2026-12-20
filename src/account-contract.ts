@@ -5,6 +5,23 @@ export type AccountError = 'invalid_request' | 'invalid_username' | 'invalid_pas
 export type AccountResponse = { username: string | null; suspended?: boolean; flags?: number } | { error: AccountError };
 export type ApiResult<T> = T | { error: AccountError };
 
+export type AnnouncementLevel = 'info' | 'event' | 'maintenance' | 'urgent';
+
+export interface AnnouncementItem {
+  id: string;
+  level: AnnouncementLevel;
+  pinned: boolean;
+  title: { en: string; zh: string };
+  body: { en: string; zh: string };
+  publishedAt: number;
+  endsAt: number | null;
+}
+
+export interface AnnouncementsResponse {
+  items: AnnouncementItem[];
+  serverTime: number;
+}
+
 export type GameMode = 'operation' | 'endless' | 'collective' | 'collective_endless';
 export type DifficultyKey = 'safe' | 'euclid' | 'keter';
 export type RunOutcome = 'win' | 'kia' | 'lost';

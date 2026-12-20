@@ -17,6 +17,9 @@ import {
 import type {
   AccountError,
   AccountResponse,
+  AnnouncementItem,
+  AnnouncementLevel,
+  AnnouncementsResponse,
   CloudRecords,
   CloudSaveData,
   CloudSavePutResponse,
@@ -1098,6 +1101,47 @@ function randomRoomCode(): string {
   return out;
 }
 
+interface AnnouncementRow {
+  id: string;
+  level: AnnouncementLevel;
+  pinned: number;
+  title_en: string;
+  title_zh: string;
+  body_en: string;
+  body_zh: string;
+  ends_at: number | null;
+  published_at: number;
+}
+
+const ANNOUNCEMENT_LEVELS = new Set<AnnouncementLevel>(['info', 'event', 'maintenance', 'urgent']);
+
+async function getAnnouncements(db: D1Database): Promise<Response> {
+  const now = Date.now();
+  const rows = await db.prepare(
+    `SELECT id, level, pinned, title_en, title_zh, body_en, body_zh, ends_at, published_at
+     FROM announcements
+     WHERE starts_at <= ?1 AND (ends_at IS NULL OR ends_at > ?1)
+     ORDER BY pinned DESC, published_at DESC
+     LIMIT 20`,
+  ).bind(now).all<AnnouncementRow>();
+  const items: AnnouncementItem[] = (rows.results || []).map(row => ({
+    id: String(row.id),
+    level: ANNOUNCEMENT_LEVELS.has(row.level) ? row.level : 'info',
+    pinned: Boolean(row.pinned),
+    title: { en: String(row.title_en), zh: String(row.title_zh) },
+    body: { en: String(row.body_en), zh: String(row.body_zh) },
+    publishedAt: Number(row.published_at),
+    endsAt: row.ends_at == null ? null : Number(row.ends_at),
+  }));
+  const payload: AnnouncementsResponse = { items, serverTime: now };
+  return Response.json(payload, {
+    headers: {
+      'Cache-Control': 'public, max-age=60',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
 async function coopRoomsList(env: Env): Promise<Response> {
   const lobby = env.COOP_ROOM.get(env.COOP_ROOM.idFromName(COOP_LOBBY_NAME));
   const res = await lobby.fetch('https://coop/lobby/rooms');
@@ -1170,6 +1214,9 @@ export default {
       }
       if (path === '/api/portal/stats' && request.method === 'GET') {
         return await getPortalStats(env.ACCOUNTS_DB);
+      }
+      if (path === '/api/announcements' && request.method === 'GET') {
+        return await getAnnouncements(env.ACCOUNTS_DB);
       }
       if (path === '/api/account') {
         if (request.method === 'GET') return await currentAccount(request, env.ACCOUNTS_DB);

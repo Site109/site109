@@ -2,6 +2,16 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.15] - 2026-12-20
+
+### Added
+- **In-game Announcements System (`migrations/0007_announcements.sql`, `src/worker/accounts.ts`, `src/announcements.ts`, `index.html`, `css/main.css`, `src/ui.ts`, `src/i18n.ts`)**:
+  - Added D1 `announcements` table (bilingual title/body, level `info`/`event`/`maintenance`/`urgent`, pinning, active time window) and public read-only `GET /api/announcements`.
+  - Added lobby Notices tab with unread badge, flat modal sheet, local read tracking (`s109_readAnnouncements`), and one-time auto-popup for unread pinned or urgent notices.
+
+### Changed
+- Restored the previous surveillance start screen (`#start`) and removed the atrium steel deck and recessed lights (`src/atrium.ts`), restoring the original floor Foundation seal stamp and patrol camera tour while keeping colored corridor wall light pools and radar improvements.
+
 ## [0.7.14] - 2026-12-20
 
 ### Changed
