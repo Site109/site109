@@ -38,7 +38,7 @@ describe('threats, enemy AI, anomalies & allied squads simulation', () => {
     const base = { x: op.player.x + 180, y: op.player.y };
 
     const enemyTypes: data.EnemyType[] = [
-      'trooper', 'breacher', 'sapper', 'marksman', 'shield', 'adept', 'drone', 'zombie', 'pylon', 'exo', 'archon',
+      'trooper', 'breacher', 'sapper', 'marksman', 'gunner', 'grenadier', 'shield', 'adept', 'drone', 'zombie', 'pylon', 'exo', 'archon',
     ];
     for (const [i, type] of enemyTypes.entries()) {
       const e = op.threats.spawn(type, { x: base.x + (i % 3) * 48, y: base.y + Math.floor(i / 3) * 44 }, {
