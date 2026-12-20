@@ -174,7 +174,7 @@ describe('Operation core gameplay simulation', () => {
 
   it('supports armory purchases, checkpoint round-trip serialization, wave victory, and breach loss', () => {
     const op = new Operation(false, 1);
-    op.credits = op.guard.addCredits(9000);
+    op.credits = op.guard.addCredits(15000);
     const shotgun = data.SHOP.find(s => s.id === 'w_b12')!;
     const armorUp = data.SHOP.find(s => s.id === 'u_armor')!;
     const frag = data.SHOP.find(s => s.id === 's_frag')!;
