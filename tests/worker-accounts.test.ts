@@ -99,6 +99,22 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     }), env);
     expect(createRes.status).toBe(200);
 
+    const now = Date.now();
+    (env.ACCOUNTS_DB as unknown as SqliteD1Database).raw.prepare(
+      `INSERT INTO announcements (id, level, pinned, title_en, title_zh, body_en, body_zh, starts_at, ends_at, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run('n1', 'urgent', 1, 'Notice', '公告', 'Body', '正文', now - 1000, now + 60_000, now - 500);
+    (env.ACCOUNTS_DB as unknown as SqliteD1Database).raw.prepare(
+      `INSERT INTO announcements (id, level, pinned, title_en, title_zh, body_en, body_zh, starts_at, ends_at, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run('expired', 'info', 0, 'Old', '旧', 'Old', '旧', now - 10_000, now - 1000, now - 5000);
+    const annRes = await worker.fetch(new Request('https://site109.click/api/announcements'), env);
+    expect(annRes.status).toBe(200);
+    const annBody = (await annRes.json()) as { items: Array<{ id: string; pinned: boolean }> };
+    expect(annBody.items).toHaveLength(1);
+    expect(annBody.items[0].id).toBe('n1');
+    expect(annBody.items[0].pinned).toBe(true);
+
     const statsRes = await worker.fetch(new Request('https://site109.click/api/portal/stats'), env);
     expect(statsRes.status).toBe(200);
     expect((await statsRes.json() as { sorties: number }).sorties).toBe(0);
