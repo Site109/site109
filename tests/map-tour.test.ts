@@ -67,6 +67,16 @@ describe('Site-109 deterministic facility map', () => {
     const col = map.collide(0, 0, 12);
     expect(Number.isFinite(col.x)).toBe(true);
   });
+
+  it('paints the full facility floor without error', () => {
+    map.renderFloor();
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    map.drawFloor(ctx, 0, 0, map.pw, map.ph);
+    expect(map.floor).not.toBeNull();
+  });
 });
 
 describe('camera tour spline builder', () => {
