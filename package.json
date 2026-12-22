@@ -1,6 +1,7 @@
 {
   "name": "site109",
   "version": "0.7.18",
+  "license": "AGPL-3.0-only",
   "private": true,
   "scripts": {
     "dev": "vite",

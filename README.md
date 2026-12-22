@@ -45,7 +45,9 @@ A pushed version tag matching `package.json` builds and attaches `site109-<tag>.
 
 ## License
 
-Based on the SCP Foundation (scp-wiki.wikidot.com), licensed under CC BY-SA 3.0. This project is released under the same license.
+The source code of Site-109 Lockdown is licensed under the **GNU Affero General Public License v3.0** (`AGPL-3.0-only`). See [LICENSE](LICENSE) for the full text.
+
+SCP Foundation lore, names, and derivative worldbuilding elements are based on the SCP Foundation (`scp-wiki.wikidot.com`) and remain licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 The bundled Latin fonts use the SIL Open Font License 1.1. [Chakra Petch license](public/fonts/chakra-petch/OFL.txt) · [IBM Plex Mono license](public/fonts/ibm-plex-mono/OFL.txt)
 
