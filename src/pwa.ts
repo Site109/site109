@@ -35,6 +35,8 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
   const settingsInstall = document.querySelector<HTMLButtonElement>('#settings-install');
   const settingsUpdate = document.querySelector<HTMLButtonElement>('#settings-update');
   const settingsCheckUpdate = document.querySelector<HTMLButtonElement>('#settings-check-update');
+  const settingsPush = document.querySelector<HTMLButtonElement>('#settings-push');
+  const announcementsPush = document.querySelector<HTMLButtonElement>('#announcements-push');
   const settingsChangelog = document.querySelector<HTMLButtonElement>('#settings-changelog');
   if (
     !install || !installGuide || !installTitle || !installHint || !installSteps || !installDismiss ||
@@ -58,6 +60,99 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
   let lastCheckAt = 0;
   let activeMeta: SwMeta | null = null;
   let feedbackKey: string | null = null;
+  let vapidPublicKey: string | null = null;
+  let pushSubscribed = false;
+  let pushBusy = false;
+  const pushSupported = () =>
+    'Notification' in window && 'PushManager' in window && Boolean(registration?.pushManager);
+
+  const urlBase64ToUint8Array = (base64String: string): ArrayBuffer => {
+    const normalized = base64String.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+    const raw = atob(padded);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out.buffer as ArrayBuffer;
+  };
+
+  const syncPushButtons = () => {
+    const visible = Boolean(vapidPublicKey && pushSupported());
+    const labelKey = pushSubscribed ? 'push_disable' : 'push_enable';
+    for (const btn of [settingsPush, announcementsPush]) {
+      if (!btn) continue;
+      btn.hidden = !visible;
+      btn.disabled = pushBusy;
+      setText(btn, labelKey);
+    }
+    syncSettingsActions();
+  };
+
+  const initPush = async () => {
+    if (!pushSupported()) { syncPushButtons(); return; }
+    try {
+      const res = await fetch('/api/push/key', { signal });
+      if (!res.ok) return;
+      const body = await res.json() as { enabled?: boolean; publicKey?: string | null };
+      if (!body.enabled || !body.publicKey) {
+        vapidPublicKey = null;
+        syncPushButtons();
+        return;
+      }
+      vapidPublicKey = body.publicKey;
+      const existing = await registration?.pushManager.getSubscription();
+      pushSubscribed = Boolean(existing);
+    } catch {
+      vapidPublicKey = null;
+    } finally {
+      if (!signal.aborted) syncPushButtons();
+    }
+  };
+
+  const togglePush = async () => {
+    if (!registration?.pushManager || !vapidPublicKey || pushBusy) return;
+    pushBusy = true;
+    syncPushButtons();
+    try {
+      if (pushSubscribed) {
+        const existing = await registration.pushManager.getSubscription();
+        if (existing) {
+          await fetch('/api/push/subscribe', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint: existing.endpoint }),
+          }).catch(() => null);
+          await existing.unsubscribe().catch(() => false);
+        }
+        pushSubscribed = false;
+        setFeedback('push_disabled_ok');
+      } else {
+        const permission = Notification.permission === 'granted'
+          ? 'granted'
+          : await Notification.requestPermission();
+        if (permission !== 'granted') {
+          setFeedback('push_denied');
+          return;
+        }
+        const sub = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        });
+        const res = await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...sub.toJSON(), lang: core.settings.lang === 'en' ? 'en' : 'zh' }),
+        });
+        if (!res.ok) throw new Error('subscribe_failed');
+        pushSubscribed = true;
+        setFeedback('push_enabled_ok');
+      }
+    } catch {
+      setFeedback('push_error');
+    } finally {
+      pushBusy = false;
+      if (!signal.aborted) syncPushButtons();
+    }
+  };
 
   const setText = (el: HTMLElement, key: string) => translations.setI18nText(el, key);
 
@@ -76,7 +171,7 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
   };
 
   const syncSettingsActions = () => {
-    settingsActions.hidden = settingsInstall.hidden && settingsUpdate.hidden && settingsCheckUpdate.hidden && settingsChangelog.hidden;
+    settingsActions.hidden = settingsInstall.hidden && settingsUpdate.hidden && settingsCheckUpdate.hidden && (settingsPush?.hidden ?? true) && settingsChangelog.hidden;
   };
 
   const showInstallOptions = () => {
@@ -275,6 +370,8 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
     openChangelog?.();
   }, { signal });
   settingsCheckUpdate.addEventListener('click', () => { void checkForUpdates(true); }, { signal });
+  settingsPush?.addEventListener('click', () => { void togglePush(); }, { signal });
+  announcementsPush?.addEventListener('click', () => { void togglePush(); }, { signal });
   settingsChangelog.addEventListener('click', () => { openChangelog?.(); }, { signal });
 
   document.addEventListener('visibilitychange', () => {
@@ -284,6 +381,7 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
 
   const onLangChange = () => {
     renderVersion();
+    syncPushButtons();
     if (feedbackKey) setFeedback(feedbackKey);
   };
   document.getElementById('language')?.addEventListener('click', onLangChange, { signal });
@@ -308,6 +406,7 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
     lastCheckAt = Date.now();
     registration.addEventListener('updatefound', watchWorker, { signal });
     watchWorker();
+    void initPush();
   }).catch(() => {
     if (!signal.aborted) {
       settingsCheckUpdate.hidden = true;

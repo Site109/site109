@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.19] - 2026-12-22
+
+### Added
+- **PWA Web Push Notifications (`migrations/0008_push.sql`, `src/worker/web-push.ts`, `src/worker/accounts.ts`, `src/worker/sw.ts`, `src/pwa.ts`, `index.html`, `src/i18n.ts`)**:
+  - Added D1 `push_subscriptions` table and zero-dependency Web Crypto implementation of VAPID (RFC 8292 ES256) and `aes128gcm` encryption (RFC 8291).
+  - Added `GET /api/push/key`, `POST /api/push/subscribe`, `DELETE /api/push/subscribe`, and secret-gated `POST /api/push/send` (prunes `404`/`410` expired endpoints).
+  - Added Service Worker `push` / `notificationclick` handlers and subscribe/unsubscribe buttons in both Settings (`.pwa-settings`) and the Notices modal header (`#announcements`).
+
 ## [0.7.18] - 2026-12-22
 
 ### Fixed

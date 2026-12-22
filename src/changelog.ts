@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.19',
+    date: '2026-12-22',
+    title: { en: 'PWA push notifications', zh: 'PWA 通知推送' },
+    items: {
+      en: [
+        'Added Web Push subscription support with VAPID and aes128gcm encryption',
+        'Added push alert toggle in both Settings and the Notices sheet with Service Worker click handling',
+      ],
+      zh: [
+        '新增原生 Web Push 订阅与推送支持（VAPID + aes128gcm 零依赖加密）',
+        '设置页与公告弹窗均新增开启/关闭推送按钮 支持点击通知回到游戏',
+      ],
+    },
+  },
+  {
     version: '0.7.18',
     date: '2026-12-22',
     title: { en: 'Anti-cheat false-positive fixes', zh: '修复反作弊误封漏洞' },

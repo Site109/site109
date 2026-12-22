@@ -58,3 +58,38 @@ worker.addEventListener('fetch', event => {
     event.respondWith(serve(url.href, request));
   }
 });
+
+worker.addEventListener('push', event => {
+  const fallbackTitle = 'Site-109';
+  let data: { title?: string; body?: string; url?: string; tag?: string } = {};
+  try {
+    data = (event.data?.json() as typeof data) || {};
+  } catch {
+    const text = event.data?.text() || '';
+    if (text) data = { body: text };
+  }
+  const title = data.title || fallbackTitle;
+  const targetUrl = typeof data.url === 'string' && data.url.startsWith('/') ? data.url : './';
+  const options: NotificationOptions = {
+    body: data.body || '',
+    icon: new URL('icons/icon-192.png', scope).href,
+    badge: new URL('icons/icon-192.png', scope).href,
+    tag: data.tag || 'site109-notice',
+    data: { url: new URL(targetUrl, scope).href },
+  };
+  event.waitUntil(worker.registration.showNotification(title, options));
+});
+
+worker.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const targetUrl = (event.notification.data as { url?: string } | undefined)?.url || scope;
+  event.waitUntil((async () => {
+    const clients = await worker.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clients) {
+      if (client.url.startsWith(scope) && 'focus' in client) {
+        return client.focus();
+      }
+    }
+    return worker.clients.openWindow(targetUrl);
+  })());
+});

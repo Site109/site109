@@ -51,6 +51,7 @@ import {
   normalizeRoomCode,
 } from '../coop-protocol';
 import * as data from '../data';
+import { sendWebPush } from './web-push';
 export { DefenseRoom } from './coop-room';
 
 declare const __APP_VERSION__: string | undefined;
@@ -61,6 +62,10 @@ interface Env {
   COOP_ROOM: DurableObjectNamespace;
   AUTH_LIMIT: RateLimit;
   PASSWORD_PEPPER: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  PUSH_ADMIN_SECRET?: string;
   ASSETS: Fetcher;
 }
 
@@ -1142,6 +1147,141 @@ async function getAnnouncements(db: D1Database): Promise<Response> {
   });
 }
 
+interface PushSubRow {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  lang: string;
+}
+
+function isSafePushEndpoint(endpoint: string): boolean {
+  if (typeof endpoint !== 'string' || endpoint.length < 16 || endpoint.length > 1024) return false;
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function getPushKey(env: Env): Response {
+  const publicKey = env.VAPID_PUBLIC_KEY?.trim() || '';
+  if (!publicKey || !env.VAPID_PRIVATE_KEY?.trim()) {
+    return Response.json({ enabled: false, publicKey: null }, {
+      headers: { 'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff' },
+    });
+  }
+  return Response.json({ enabled: true, publicKey }, {
+    headers: { 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' },
+  });
+}
+
+async function subscribePush(request: Request, env: Env): Promise<Response> {
+  if (!sameOrigin(request)) return failure('invalid_request', 403);
+  const body = await readBody(request, 2048);
+  const keys = body && typeof body.keys === 'object' && body.keys !== null ? body.keys as Record<string, unknown> : null;
+  const endpoint = typeof body?.endpoint === 'string' ? body.endpoint.trim() : '';
+  const p256dh = typeof keys?.p256dh === 'string' ? keys.p256dh.trim() : '';
+  const auth = typeof keys?.auth === 'string' ? keys.auth.trim() : '';
+  const lang = body?.lang === 'en' ? 'en' : 'zh';
+  if (!isSafePushEndpoint(endpoint) || p256dh.length < 40 || p256dh.length > 200 || auth.length < 16 || auth.length > 100) {
+    return failure('invalid_request', 400);
+  }
+  const user = await sessionUser(request, env.ACCOUNTS_DB).catch(() => null);
+  const now = Date.now();
+  await env.ACCOUNTS_DB.prepare(
+    `INSERT INTO push_subscriptions (endpoint, p256dh, auth, lang, user_id, created_at, updated_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+     ON CONFLICT(endpoint) DO UPDATE SET
+       p256dh = excluded.p256dh,
+       auth = excluded.auth,
+       lang = excluded.lang,
+       user_id = COALESCE(excluded.user_id, push_subscriptions.user_id),
+       updated_at = excluded.updated_at`,
+  ).bind(endpoint, p256dh, auth, lang, user?.id ?? null, now).run();
+  return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+async function unsubscribePush(request: Request, env: Env): Promise<Response> {
+  if (!sameOrigin(request)) return failure('invalid_request', 403);
+  const body = await readBody(request, 2048);
+  const endpoint = typeof body?.endpoint === 'string' ? body.endpoint.trim() : '';
+  if (!isSafePushEndpoint(endpoint)) return failure('invalid_request', 400);
+  await env.ACCOUNTS_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(endpoint).run();
+  return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+async function sendPushBroadcast(request: Request, env: Env): Promise<Response> {
+  const adminSecret = env.PUSH_ADMIN_SECRET?.trim() || '';
+  const publicKey = env.VAPID_PUBLIC_KEY?.trim() || '';
+  const privateKey = env.VAPID_PRIVATE_KEY?.trim() || '';
+  const subject = env.VAPID_SUBJECT?.trim() || 'mailto:daum12569@gmail.com';
+  if (!adminSecret || !publicKey || !privateKey) return failure('unavailable', 503);
+
+  const authHeader = request.headers.get('Authorization') || '';
+  const expected = `Bearer ${adminSecret}`;
+  const enc = new TextEncoder();
+  const a = enc.encode(authHeader);
+  const b = enc.encode(expected);
+  const equal = a.length === b.length && timingSafeEqualBytes(a, b);
+  if (!equal) return failure('unauthorized', 401);
+
+  const body = await readBody(request, 4096);
+  const titleZh = typeof body?.titleZh === 'string' ? body.titleZh.trim().slice(0, 120) : '';
+  const titleEn = typeof body?.titleEn === 'string' ? body.titleEn.trim().slice(0, 120) : titleZh;
+  const bodyZh = typeof body?.bodyZh === 'string' ? body.bodyZh.trim().slice(0, 400) : '';
+  const bodyEn = typeof body?.bodyEn === 'string' ? body.bodyEn.trim().slice(0, 400) : bodyZh;
+  const url = typeof body?.url === 'string' && body.url.startsWith('/') ? body.url.slice(0, 200) : '/';
+  const tag = typeof body?.tag === 'string' ? body.tag.trim().slice(0, 64) : 'site109-notice';
+  if (!titleZh && !titleEn) return failure('invalid_request', 400);
+
+  const rows = await env.ACCOUNTS_DB.prepare(
+    'SELECT endpoint, p256dh, auth, lang FROM push_subscriptions ORDER BY updated_at DESC LIMIT 500',
+  ).all<PushSubRow>();
+  const subs = rows.results || [];
+  let sent = 0;
+  let failed = 0;
+  const gone: string[] = [];
+  const vapid = { publicKey, privateKey, subject };
+
+  await Promise.all(subs.map(async sub => {
+    const isZh = sub.lang === 'zh';
+    const payload = JSON.stringify({
+      title: isZh ? (titleZh || titleEn) : (titleEn || titleZh),
+      body: isZh ? (bodyZh || bodyEn) : (bodyEn || bodyZh),
+      url,
+      tag,
+    });
+    try {
+      const res = await sendWebPush(sub, payload, vapid);
+      if (res.ok) sent++;
+      else {
+        failed++;
+        if (res.gone) gone.push(sub.endpoint);
+      }
+    } catch {
+      failed++;
+    }
+  }));
+
+  if (gone.length) {
+    await Promise.all(gone.map(ep =>
+      env.ACCOUNTS_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?1').bind(ep).run().catch(() => null),
+    ));
+  }
+
+  return Response.json({ ok: true, total: subs.length, sent, failed, pruned: gone.length }, {
+    headers: { 'Cache-Control': 'no-store' },
+  });
+}
+
+function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
 async function coopRoomsList(env: Env): Promise<Response> {
   const lobby = env.COOP_ROOM.get(env.COOP_ROOM.idFromName(COOP_LOBBY_NAME));
   const res = await lobby.fetch('https://coop/lobby/rooms');
@@ -1217,6 +1357,17 @@ export default {
       }
       if (path === '/api/announcements' && request.method === 'GET') {
         return await getAnnouncements(env.ACCOUNTS_DB);
+      }
+      if (path === '/api/push/key' && request.method === 'GET') {
+        return getPushKey(env);
+      }
+      if (path === '/api/push/subscribe') {
+        if (request.method === 'POST') return await subscribePush(request, env);
+        if (request.method === 'DELETE') return await unsubscribePush(request, env);
+        return failure('invalid_request', 405, { Allow: 'POST, DELETE' });
+      }
+      if (path === '/api/push/send' && request.method === 'POST') {
+        return await sendPushBroadcast(request, env);
       }
       if (path === '/api/account') {
         if (request.method === 'GET') return await currentAccount(request, env.ACCOUNTS_DB);
