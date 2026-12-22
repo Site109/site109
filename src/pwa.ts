@@ -66,13 +66,13 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
   const pushSupported = () =>
     'Notification' in window && 'PushManager' in window && Boolean(registration?.pushManager);
 
-  const urlBase64ToUint8Array = (base64String: string): ArrayBuffer => {
+  const urlBase64ToUint8Array = (base64String: string): Uint8Array<ArrayBuffer> => {
     const normalized = base64String.replace(/-/g, '+').replace(/_/g, '/');
     const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
     const raw = atob(padded);
-    const out = new Uint8Array(raw.length);
+    const out = new Uint8Array(new ArrayBuffer(raw.length));
     for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-    return out.buffer as ArrayBuffer;
+    return out;
   };
 
   const syncPushButtons = () => {
@@ -108,13 +108,27 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
     }
   };
 
+  const showPushFeedback = (key: string, detail?: string) => {
+    const message = detail ? `${translations.t(key)} (${detail})` : translations.t(key);
+    feedbackKey = detail ? null : key;
+    settingsFeedback.hidden = false;
+    delete settingsFeedback.dataset.i18n;
+    settingsFeedback.textContent = message;
+    const annStatus = document.getElementById('announcements-status');
+    if (annStatus && session.state === 'announcements') {
+      annStatus.hidden = false;
+      annStatus.textContent = message;
+    }
+  };
+
   const togglePush = async () => {
     if (!registration?.pushManager || !vapidPublicKey || pushBusy) return;
     pushBusy = true;
     syncPushButtons();
     try {
+      const readyReg = await navigator.serviceWorker.ready;
       if (pushSubscribed) {
-        const existing = await registration.pushManager.getSubscription();
+        const existing = await readyReg.pushManager.getSubscription();
         if (existing) {
           await fetch('/api/push/subscribe', {
             method: 'DELETE',
@@ -124,30 +138,53 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
           await existing.unsubscribe().catch(() => false);
         }
         pushSubscribed = false;
-        setFeedback('push_disabled_ok');
+        showPushFeedback('push_disabled_ok');
       } else {
         const permission = Notification.permission === 'granted'
           ? 'granted'
           : await Notification.requestPermission();
         if (permission !== 'granted') {
-          setFeedback('push_denied');
+          showPushFeedback('push_denied');
           return;
         }
-        const sub = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-        });
+        const appKey = urlBase64ToUint8Array(vapidPublicKey);
+        let sub: PushSubscription;
+        try {
+          sub = await readyReg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: appKey,
+          });
+        } catch (err) {
+          // Stale subscription with a different VAPID key throws InvalidStateError.
+          const old = await readyReg.pushManager.getSubscription().catch(() => null);
+          if (old) {
+            await old.unsubscribe().catch(() => false);
+            sub = await readyReg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: appKey,
+            });
+          } else {
+            throw err;
+          }
+        }
+        const json = sub.toJSON();
         const res = await fetch('/api/push/subscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...sub.toJSON(), lang: core.settings.lang === 'en' ? 'en' : 'zh' }),
+          body: JSON.stringify({
+            endpoint: json.endpoint || sub.endpoint,
+            keys: json.keys,
+            lang: core.settings.lang === 'en' ? 'en' : 'zh',
+          }),
         });
-        if (!res.ok) throw new Error('subscribe_failed');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         pushSubscribed = true;
-        setFeedback('push_enabled_ok');
+        showPushFeedback('push_enabled_ok');
       }
-    } catch {
-      setFeedback('push_error');
+    } catch (err) {
+      const detail = err instanceof Error ? (err.message || err.name) : String(err);
+      console.warn('[push] toggle failed:', err);
+      showPushFeedback('push_error', detail.slice(0, 64));
     } finally {
       pushBusy = false;
       if (!signal.aborted) syncPushButtons();

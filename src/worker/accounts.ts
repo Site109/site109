@@ -1177,7 +1177,8 @@ function getPushKey(env: Env): Response {
 }
 
 async function subscribePush(request: Request, env: Env): Promise<Response> {
-  if (!sameOrigin(request)) return failure('invalid_request', 403);
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) return failure('invalid_request', 403);
   const body = await readBody(request, 2048);
   const keys = body && typeof body.keys === 'object' && body.keys !== null ? body.keys as Record<string, unknown> : null;
   const endpoint = typeof body?.endpoint === 'string' ? body.endpoint.trim() : '';
@@ -1203,7 +1204,8 @@ async function subscribePush(request: Request, env: Env): Promise<Response> {
 }
 
 async function unsubscribePush(request: Request, env: Env): Promise<Response> {
-  if (!sameOrigin(request)) return failure('invalid_request', 403);
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) return failure('invalid_request', 403);
   const body = await readBody(request, 2048);
   const endpoint = typeof body?.endpoint === 'string' ? body.endpoint.trim() : '';
   if (!isSafePushEndpoint(endpoint)) return failure('invalid_request', 400);

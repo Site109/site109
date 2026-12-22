@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.20] - 2026-12-22
+
+### Fixed
+- **PWA Push Subscription Reliability (`src/pwa.ts`, `src/worker/accounts.ts`)**:
+  - Awaited `navigator.serviceWorker.ready` before subscribing, retried after clearing stale subscriptions with mismatched VAPID keys, passed `Uint8Array<ArrayBuffer>` for `applicationServerKey`, and surfaced error details in both Settings and the Notices sheet.
+  - Allowed same-origin push subscribe/unsubscribe requests when privacy browsers omit the `Origin` header (still blocking mismatched cross-origin `Origin` headers).
+
 ## [0.7.19] - 2026-12-22
 
 ### Added

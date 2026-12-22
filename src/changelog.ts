@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.20',
+    date: '2026-12-22',
+    title: { en: 'Push subscription reliability fix', zh: '修复推送订阅稳定性' },
+    items: {
+      en: [
+        'Awaited active Service Worker, retried after clearing stale VAPID subscriptions, and surfaced clear failure reasons in Settings and Notices',
+        'Allowed same-origin push requests when browsers omit the Origin header',
+      ],
+      zh: [
+        '订阅前等待 Service Worker 就绪  自动清理旧密钥残留订阅并重试  在设置与公告页显示具体失败原因',
+        '兼容部分隐私浏览器省略 Origin 头的同源订阅请求',
+      ],
+    },
+  },
+  {
     version: '0.7.19',
     date: '2026-12-22',
     title: { en: 'PWA push notifications', zh: 'PWA 通知推送' },
