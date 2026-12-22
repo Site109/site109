@@ -124,7 +124,7 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     expect(await keyOff.json()).toEqual({ enabled: false, publicKey: null });
 
     const subPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
-    const subPub = Buffer.from(await crypto.subtle.exportKey('raw', subPair.publicKey)).toString('base64url');
+    const subPub = Buffer.from(await crypto.subtle.exportKey('raw', subPair.publicKey) as ArrayBuffer).toString('base64url');
     const subAuth = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url');
     const subRes = await worker.fetch(new Request('https://site109.click/api/push/subscribe', {
       method: 'POST',
@@ -136,8 +136,8 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     const vapidPair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
     const pushEnv = {
       ...env,
-      VAPID_PUBLIC_KEY: Buffer.from(await crypto.subtle.exportKey('raw', vapidPair.publicKey)).toString('base64url'),
-      VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', vapidPair.privateKey)).d!,
+      VAPID_PUBLIC_KEY: Buffer.from(await crypto.subtle.exportKey('raw', vapidPair.publicKey) as ArrayBuffer).toString('base64url'),
+      VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', vapidPair.privateKey) as JsonWebKey).d!,
       PUSH_ADMIN_SECRET: 'test-push-secret',
     };
     const keyOn = await worker.fetch(new Request('https://site109.click/api/push/key'), pushEnv);
