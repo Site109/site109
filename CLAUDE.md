@@ -2,14 +2,16 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Site-109 Lockdown: a browser top-down shooter (SCP Foundation vs Global Occult Coalition), Canvas 2D + Web Audio, strict TypeScript, bundled by Vite into a static site with an offline service worker. No runtime dependencies, no test suite, no linter.
+Site-109 Lockdown: a browser top-down shooter (SCP Foundation vs Global Occult Coalition), Canvas 2D + Web Audio, strict TypeScript, bundled by Vite into a static site with an offline service worker, Cloudflare Workers backend (D1 + Durable Objects), and a Vitest coverage suite. No runtime dependencies, no linter.
 
 ## Commands
 
-Node 20.19+ or 22.12+. `npm ci` installs Vite and TypeScript.
+Node 20.19+ or 22.12+. `npm ci` installs Vite, TypeScript, and Vitest.
 
 - `npm run dev`: Vite dev server with live reload. The service worker is disabled here (`import.meta.env.DEV` check in `src/pwa.ts`)
 - `npm run typecheck`: runs three passes, `tsconfig.json` (game, DOM lib, `src/*.ts`), `tsconfig.worker.json` (`src/worker/sw.ts`, WebWorker lib), and `tsconfig.accounts.json` (`src/worker/accounts.ts`, Workers types)
+- `npm run typecheck:test`: checks `tsconfig.test.json` and `tsconfig.worker-test.json`
+- `npm test` / `npm run test:local` / `npm run test:coverage`: runs Vitest (`happy-dom` + `node:sqlite`) with coverage gates (`lines >= 80%`, `functions >= 80%`, `branches >= 70%`, `statements >= 80%`)
 - `npm run build`: typecheck, then `vite build` into `dist/`
 - `npm run preview`: serves `dist/` with PWA features, which is the only way to exercise offline and update flows
 
@@ -36,6 +38,12 @@ Node 20.19+ or 22.12+. `npm ci` installs Vite and TypeScript.
 
 **Service worker.** `src/worker/sw.ts` is not part of the Vite module graph. The `site109-offline` plugin in `vite.config.mjs` runs after the bundle is written. It hashes the worker source plus every file in `dist/`, transpiles the worker with `ts.transpileModule`, substitutes `__SITE109_VERSION__`, `__SITE109_REVISION__` (the hash) and `__SITE109_ASSETS__` (the full `dist/` file list), writes `dist/sw.js` and an uncached `dist/version.json`. The worker precaches exactly that list into a revision-named cache and deletes older caches on activate. `pwa.ts` handles registration, update checks, the install prompt and the `APPLY_UPDATE`/`GET_META` messages. `base: './'` keeps all URLs relative so the build works from a subdirectory.
 
+**Additional subsystems.**
+- **Announcements (`migrations/0007_announcements.sql`, `src/announcements.ts`, `GET /api/announcements`)**: Public read-only bilingual notices stored in D1 with pinning, priority levels (`info`/`event`/`maintenance`/`urgent`), active time windows, local read tracking (`s109_readAnnouncements`), and one-time auto-popup for unread pinned/urgent items. Apply D1 migrations with `cf d1 query <db-id> --sql "..."` (local `cf` CLI lives at `/www/home_lemon/.npm-global/bin/cf`).
+- **Co-op & Share (`src/coop.ts`, `src/coop-protocol.ts`, `src/worker/coop-room.ts`, `src/share.ts`)**: Durable Object room sync (`DefenseRoom`), `?room=CODE` deep-links, and offscreen Canvas battle report PNG card generation.
+- **Anti-cheat (`src/anticheat.ts`, `src/worker/accounts.ts`)**: Server-side wave delta validation (`computeWaveBounds` includes `exo`/`archon` boss summons; `reinforce_forge` only flags client claims exceeding server-armed state; `speedhack_wallclock` skips `realWaveSec <= 5` and logs warnings at severity `1`).
+- **Official portal (`src/portal/`, `portal/`)**: Served on `www.site109.click` via Worker routing; `/play` redirects to `https://site109.click/`.
+
 ## License constraints
 
-Content derives from the SCP Wiki under CC BY-SA 3.0. The README lists the logo attribution requirements. `public/icons/seal.svg` keeps the official path geometry, so display variants may only change color, size and padding.
+The source code is licensed under **GNU AGPLv3** (`AGPL-3.0-only`, see `LICENSE`). Content derives from the SCP Wiki under CC BY-SA 3.0. The README lists the logo attribution requirements. `public/icons/seal.svg` keeps the official path geometry, so display variants may only change color, size and padding.

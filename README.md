@@ -11,9 +11,9 @@ The [old GitHub Pages address](https://site109.github.io/site109/) redirects to 
 On site109.click, open **Register or sign in** to choose a username and password. You can also launch a game as a guest.
 
 - WASD move, mouse aim, left click fire
-- Space dash, R reload, 1 to 6 or wheel switch weapons
-- Right click or G frag, E defuse charges and resupply at lockers
-- Q SCP-500, F SCP-018, C SCP-207, X sentry, Esc pause
+- Space dash, R reload, 1 to 9 or wheel switch weapons
+- Right click or G frag, E defuse charges, recontain anomalies, revive allies, and resupply at lockers
+- Q SCP-500, F SCP-018, C SCP-207, X sentry, Z squad posture, V rally beacon, Esc pause
 - Gamepad and touch are supported
 
 ## Installation and offline play
@@ -22,18 +22,29 @@ Open the game over HTTPS or on localhost. Once Settings shows **Ready to play of
 
 When your host serves a newer build, installed copies download it in the background. Choose **Update game** in the main menu to switch immediately, or close all game windows to let the update take effect on the next launch.
 
+## Modes & Features
+
+- **Standard & Endless Operations**: Defend Site-109 across 10 scripted waves or continue indefinitely under Endless protocol (ranked on the global leaderboard when signed in).
+- **Collective Operations**: Fight alongside autonomous MTF squads (riflemen, vanguards, medics, marksmen) with tactical squad orders and strategic airdrops.
+- **Co-op Joint Defense (Beta)**: Real-time multiplayer rooms powered by Durable Objects with deep-link room invites (`?room=CODE`).
+- **Arsenal (9 weapons)**: P-9 Sidearm, K-17 Carbine, Breach-12 Shotgun, M-60 Bulwark LMG, Tesla Carbine, Lance Railgun, **Viper-12 Auto** drum shotgun, **Breach RPG** rocket launcher, and **Vulcan Rotary** cannon.
+- **In-game Notices**: Live bilingual notices fetched from `/api/announcements` with unread badge and pinned/urgent alerts.
+- **Share & Battle Report Cards**: One-click lobby/co-op invite links and PNG battle report cards.
+
 ## Rules
 
-Sappers plant demolition charges on the blast doors. Two detonations breach a cell and release its anomaly, which hunts both sides until the cell is reinforced in the armory. Lose all three cells, or your operative, and the site is lost. Survive ten waves to secure it, or keep going in Endless protocol.
+Sappers plant demolition charges on the blast doors. Two detonations breach a cell and release its anomaly, which hunts both sides until recontained in the field or reinforced in the armory. Lose all three cells, or your operative, and the site is lost. Survive ten waves to secure it, or keep going in Endless protocol.
 
-Coalition troops investigate gunfire and share sightings with nearby units. Break line of sight and change position to slip their search. Breachers move around the front line, shields escort sappers, and adepts protect nearby allies. Sappers favor weak or lightly defended cells. Higher difficulties shorten enemy reaction times and improve their aim against moving targets.
+Coalition troops attack across all four perimeter vectors (`N`, `W`, `E`, `S`), investigate gunfire, and share sightings with nearby units. Break line of sight and change position to slip their search. Breachers flank around the front line, shields escort sappers, heavy gunners suppress corridors with rotary bursts, grenadiers fire telegraphed explosive shells, marksmen laser-lock targets, and adepts protect nearby allies. Higher difficulties shorten enemy reaction times and improve their aim against moving targets.
 
 ## Code
 
 Game modules live in `src/` and static assets with stable URLs live in `public/`. Use Node 20.19+ or 22.12+, then run `npm ci` to install Vite and TypeScript.
 
 - `npm run dev` serves the TypeScript modules with live reload. The service worker is disabled in this mode.
-- `npm run typecheck` checks the game and service worker with strict TypeScript settings.
+- `npm run typecheck` checks the game, service worker, and accounts Worker with strict TypeScript settings.
+- `npm run typecheck:test` checks unit and Worker test suites.
+- `npm test` runs the Vitest suite (`npm run test:local` caps workers for low-memory hosts; `npm run test:coverage` enforces coverage thresholds).
 - `npm run build` checks types and creates the static site in `dist`.
 - `npm run preview` serves the production build locally, including PWA features.
 
