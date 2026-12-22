@@ -2,6 +2,15 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.18] - 2026-12-22
+
+### Fixed
+- **Anti-cheat False Positives (`src/anticheat.ts`, `src/worker/accounts.ts`)**:
+  - Accounted for `exo`/`archon` boss summons in `computeWaveBounds` (fixes Wave 5 `kills_overflow` false bans) without inflating `minWaveTime`.
+  - Only trigger `reinforce_forge` when the client claims more reinforcements/airdrops than the server armed (fixes early-finish/death mismatches).
+  - Relaxed `speedhack_wallclock` tolerance and ignored instant resumed submits (`realWaveSec <= 5`), lowering severity to warning (`1`).
+  - Unbanned all 16 falsely-banned accounts and cleared erroneous flags in production D1.
+
 ## [0.7.17] - 2026-12-20
 
 ### Changed

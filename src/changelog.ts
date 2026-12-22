@@ -7,6 +7,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.18',
+    date: '2026-12-22',
+    title: { en: 'Anti-cheat false-positive fixes', zh: '修复反作弊误封漏洞' },
+    items: {
+      en: [
+        'Included boss summons in wave kill/score/credit bounds to eliminate Wave 5 kills_overflow false bans',
+        'Fixed reinforce_forge triggers on early wave finishes and relaxed speedhack_wallclock tolerance for resumed checkpoints',
+        'Unbanned all 16 falsely-banned accounts and cleared their flags',
+      ],
+      zh: [
+        '在波次校验上限中计入 Boss 召唤单位  彻底修复第 5 波 kills_overflow 误封',
+        '修复增援/空投未触发即结算时的 reinforce_forge 误判  并放宽读档恢复时的 speedhack_wallclock 容差',
+        '已将全部 16 个误封账号解封并清空误记标记',
+      ],
+    },
+  },
+  {
     version: '0.7.17',
     date: '2026-12-20',
     title: { en: 'Tighter camera zoom', zh: '缩小视野拉近镜头' },

@@ -625,9 +625,9 @@ async function validateWaveDelta(
   if (minTimeViolationCode && (stats.waveTime < bounds.minWaveTime || dTime < bounds.minWaveTime * 0.85)) {
     return recordViolation(db, userId, session.id, minTimeViolationCode, 3, { wave: stats.wave, waveTime: stats.waveTime, dTime, min: bounds.minWaveTime });
   }
-  const maxWallclockDrift = Math.max(18, realWaveSec * 0.2 + 12);
-  if (stats.waveTime > realWaveSec + maxWallclockDrift) {
-    return recordViolation(db, userId, session.id, 'speedhack_wallclock', 2, { wave: stats.wave, waveTime: stats.waveTime, realWaveSec });
+  const maxWallclockDrift = Math.max(45, realWaveSec * 0.5 + 30);
+  if (realWaveSec > 5 && stats.waveTime > realWaveSec + maxWallclockDrift) {
+    return recordViolation(db, userId, session.id, 'speedhack_wallclock', 1, { wave: stats.wave, waveTime: stats.waveTime, realWaveSec });
   }
   return { saveRow, prevCp };
 }
@@ -728,10 +728,10 @@ async function runWave(request: Request, env: Env): Promise<Response> {
     if (wave !== session.wave + 1 || (!isEndlessMode(session.mode) && wave >= data.FINAL_WAVE)) {
       return recordViolation(db, user.id, session.id, 'impossible_wave_jump', 3, { expected: session.wave + 1, got: wave });
     }
-    if (body.reinforced !== Boolean(session.reinforce_armed)) {
+    if (body.reinforced && !session.reinforce_armed) {
       return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, got: body.reinforced });
     }
-    if (typeof body.airdropped === 'boolean' && body.airdropped !== Boolean(session.airdrop_armed)) {
+    if (body.airdropped === true && !session.airdrop_armed) {
       return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'airdrop' });
     }
     if (cells.every(hp => hp === 0)) {
@@ -954,10 +954,10 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
     if (body.mode !== session.mode || body.difficulty !== session.difficulty || wave !== session.wave + 1) {
       return recordViolation(db, user.id, session.id, 'finish_state_mismatch', 3, { wave, expectedWave: session.wave + 1 });
     }
-    if (body.reinforced !== Boolean(session.reinforce_armed)) {
+    if (body.reinforced && !session.reinforce_armed) {
       return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish' });
     }
-    if (typeof body.airdropped === 'boolean' && body.airdropped !== Boolean(session.airdrop_armed)) {
+    if (body.airdropped === true && !session.airdrop_armed) {
       return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish_airdrop' });
     }
     if (body.outcome === 'win' && (isEndlessMode(session.mode) || wave !== data.FINAL_WAVE || intact < 1)) {

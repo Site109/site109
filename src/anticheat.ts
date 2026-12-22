@@ -64,20 +64,22 @@ export function computeWaveBounds(
     }
     if (def.boss) {
       const boss = data.ENEMY[def.boss];
-      baseUnitCount += 1;
-      baseScore += boss.score;
-      baseReward += boss.reward;
+      const bossSummons = def.boss === 'exo' ? 24 : def.boss === 'archon' ? 12 : 0;
+      baseUnitCount += 1 + bossSummons;
+      baseScore += boss.score + bossSummons * data.ENEMY.drone.score;
+      baseReward += boss.reward + bossSummons * data.ENEMY.drone.reward;
     }
   } else {
     const k = wave - data.WAVES.length;
     const budget = (40 + k * 6) * (collective ? data.COLLECTIVE_ENEMY_MUL : 1);
     const bossType = wave % 5 === 0 ? ((wave / 5) % 2 === 1 ? 'exo' : 'archon') : null;
     const bossDef = bossType ? data.ENEMY[bossType] : null;
+    const bossSummons = bossType === 'exo' ? 24 : bossType === 'archon' ? 12 : 0;
     nonBossCount = Math.ceil(budget / 0.6) + 1;
-    baseUnitCount = nonBossCount + (bossDef ? 1 : 0);
+    baseUnitCount = nonBossCount + (bossDef ? 1 + bossSummons : 0);
     // Max score/cost (160) and reward/cost (20) across all weighted units in buildWave.
-    baseScore = Math.ceil((budget + 2) * 160) + (bossDef ? bossDef.score : 0);
-    baseReward = Math.ceil((budget + 2) * 20) + (bossDef ? bossDef.reward : 0);
+    baseScore = Math.ceil((budget + 2) * 160) + (bossDef ? bossDef.score + bossSummons * data.ENEMY.drone.score : 0);
+    baseReward = Math.ceil((budget + 2) * 20) + (bossDef ? bossDef.reward + bossSummons * data.ENEMY.drone.reward : 0);
     sapperCount = Math.ceil((budget + 2) / ENDLESS_COSTS.sapper);
   }
 
@@ -126,7 +128,7 @@ export function computeWaveBounds(
     maxWaveKills + 20;
 
   const minClearUnits = wave <= data.WAVES.length
-    ? baseUnitCount
+    ? Math.max(1, baseUnitCount - (data.WAVES[wave - 1].boss === 'exo' ? 24 : data.WAVES[wave - 1].boss === 'archon' ? 12 : 0))
     : Math.max(1, Math.floor(((40 + (wave - data.WAVES.length) * 6) * (collective ? data.COLLECTIVE_ENEMY_MUL : 1)) / 2.0));
   const spawnInterval = collective
     ? Math.max(0.16, 0.42 - wave * 0.02)
