@@ -118,6 +118,44 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     const statsRes = await worker.fetch(new Request('https://site109.click/api/portal/stats'), env);
     expect(statsRes.status).toBe(200);
     expect((await statsRes.json() as { sorties: number }).sorties).toBe(0);
+
+    // Push endpoints: key disabled -> subscribe -> unsubscribe -> send unauthorized
+    const keyOff = await worker.fetch(new Request('https://site109.click/api/push/key'), env);
+    expect(await keyOff.json()).toEqual({ enabled: false, publicKey: null });
+
+    const subPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
+    const subPub = Buffer.from(await crypto.subtle.exportKey('raw', subPair.publicKey)).toString('base64url');
+    const subAuth = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url');
+    const subRes = await worker.fetch(new Request('https://site109.click/api/push/subscribe', {
+      method: 'POST',
+      headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: 'https://fcm.googleapis.com/fcm/send/test123456', keys: { p256dh: subPub, auth: subAuth }, lang: 'zh' }),
+    }), env);
+    expect(subRes.status).toBe(200);
+
+    const vapidPair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
+    const pushEnv = {
+      ...env,
+      VAPID_PUBLIC_KEY: Buffer.from(await crypto.subtle.exportKey('raw', vapidPair.publicKey)).toString('base64url'),
+      VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', vapidPair.privateKey)).d!,
+      PUSH_ADMIN_SECRET: 'test-push-secret',
+    };
+    const keyOn = await worker.fetch(new Request('https://site109.click/api/push/key'), pushEnv);
+    expect((await keyOn.json() as { enabled: boolean }).enabled).toBe(true);
+
+    const unauthSend = await worker.fetch(new Request('https://site109.click/api/push/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ titleZh: '测试' }),
+    }), pushEnv);
+    expect(unauthSend.status).toBe(401);
+
+    const unsubRes = await worker.fetch(new Request('https://site109.click/api/push/subscribe', {
+      method: 'DELETE',
+      headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: 'https://fcm.googleapis.com/fcm/send/test123456' }),
+    }), pushEnv);
+    expect(unsubRes.status).toBe(200);
   });
 
   it('registers, authenticates, syncs cloud save/settings, runs full wave verification and ranks on leaderboard', async () => {

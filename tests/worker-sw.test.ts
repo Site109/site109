@@ -12,6 +12,10 @@ describe('offline Service Worker (src/worker/sw.ts)', () => {
     const deletedCaches: string[] = [];
     const skipWaiting = vi.fn(async () => undefined);
     const claim = vi.fn(async () => undefined);
+    const showNotification = vi.fn(async () => undefined);
+    const focus = vi.fn(async () => undefined);
+    const openWindow = vi.fn(async () => undefined);
+    const matchAll = vi.fn(async () => [{ url: 'https://site109.click/', focus }]);
 
     const mockCache = {
       addAll: vi.fn(async (reqs: Request[]) => {
@@ -31,9 +35,9 @@ describe('offline Service Worker (src/worker/sw.ts)', () => {
       delete: vi.fn(async (name: string) => { deletedCaches.push(name); return true; }),
     });
     vi.stubGlobal('self', {
-      registration: { scope: 'https://site109.click/' },
+      registration: { scope: 'https://site109.click/', showNotification },
       location: { origin: 'https://site109.click' },
-      clients: { claim },
+      clients: { claim, matchAll, openWindow },
       skipWaiting,
       addEventListener: vi.fn((type: string, fn: (ev: unknown) => void) => handlers.set(type, fn)),
     });
@@ -77,5 +81,34 @@ describe('offline Service Worker (src/worker/sw.ts)', () => {
     handlers.get('message')!({ data: 'APPLY_UPDATE', waitUntil: (p: Promise<unknown>) => { updateWait = p; } });
     await updateWait;
     expect(skipWaiting).toHaveBeenCalledOnce();
+
+    // Push & notificationclick
+    let pushWait: Promise<unknown> | undefined;
+    handlers.get('push')!({
+      data: { json: () => ({ title: 'Alert', body: 'Body', url: '/' }) },
+      waitUntil: (p: Promise<unknown>) => { pushWait = p; },
+    });
+    await pushWait;
+    expect(showNotification).toHaveBeenCalledOnce();
+
+    const close = vi.fn();
+    let clickWait: Promise<unknown> | undefined;
+    handlers.get('notificationclick')!({
+      notification: { close, data: { url: 'https://site109.click/' } },
+      waitUntil: (p: Promise<unknown>) => { clickWait = p; },
+    });
+    await clickWait;
+    expect(close).toHaveBeenCalledOnce();
+    expect(focus).toHaveBeenCalledOnce();
+
+    // Also cover openWindow when no existing client matches
+    matchAll.mockResolvedValueOnce([]);
+    let clickOpenWait: Promise<unknown> | undefined;
+    handlers.get('notificationclick')!({
+      notification: { close, data: { url: 'https://site109.click/' } },
+      waitUntil: (p: Promise<unknown>) => { clickOpenWait = p; },
+    });
+    await clickOpenWait;
+    expect(openWindow).toHaveBeenCalledWith('https://site109.click/');
   });
 });
