@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.6] - 2026-12-25
+
+### Changed
+- **Site-109 Interior Soviet Decor & Decay (`src/map-render.ts`, `src/render.ts`)**:
+  - Added weathered crimson five-pointed stars, hammer & sickle floor seals, worn crimson-gold tactical bands, Cyrillic facility stencils (`ОБЪЕКТ-109`, `СЕКТОР-2`, `БЛОК-А/Б/В`, `РЕАКТОР`, etc.), and faded crimson-gold wall plaques.
+  - Deepened interior dilapidation with darker rust-tinted wall faces, indoor tile grime/chipped corners, increased stains/cracks, scattered concrete rubble, puddles, damp wall streaks, and moodier indoor ambient lighting.
+
 ## [0.9.5] - 2026-12-25
 
 ### Improved

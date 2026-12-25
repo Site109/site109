@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.6',
+    date: '2026-12-25',
+    title: { en: 'Weathered Soviet-styled Site-109 interior', zh: 'Site-109 站点内部破败化与苏联红元素装点' },
+    items: {
+      en: [
+        'Added weathered crimson stars, hammer & sickle floor seals, Soviet warning bands, Cyrillic facility stencils, and crimson-gold wall plaques across Site-109',
+        'Shifted the interior to a dilapidated aesthetic with heavier stains, rust patina, widespread cracks, concrete rubble, puddles, damp wall streaks, and moodier ambient lighting',
+      ],
+      zh: [
+        '在站点内部大厅 走廊 收容翼 反应堆与停机坪增加褪色红星 锤子镰刀徽记 暗红金边警戒带 俄文钢印与红底金边墙牌',
+        '整体室内调整为破败风格 增加锈渍污斑 密集裂缝 混凝土碎屑 积水洼 墙面渗水剥落并微调室内沉旧环境光',
+      ],
+    },
+  },
+  {
     version: '0.9.5',
     date: '2026-12-25',
     title: { en: 'Refine Outskirts ground emblem silhouette', zh: '优化郊外地面锤子镰刀徽记造型' },

@@ -70,14 +70,26 @@ const LABELS: MapLabel[] = [
   { t: 'VAULT SECTOR 9', x: 20.5, y: 100.3, s: 13, color: '#d8c29872' },
   { t: 'RAIL MAINTENANCE', x: 66, y: 108.5, s: 14, color: '#d8dee658' },
   { t: 'EMERGENCY SHELTER', x: 128, y: 100.3, s: 14, color: '#a6f0e478' },
+  // Faded Soviet facility stencils
+  { t: 'ОБЪЕКТ-109', x: 48, y: 10.6, s: 12, color: 'rgba(176,48,44,0.34)' },
+  { t: 'СЕКТОР-2', x: 48, y: 20.6, s: 11, color: 'rgba(176,48,44,0.30)' },
+  { t: 'СОВ. СЕКРЕТНО', x: 48, y: 39.8, s: 10, color: 'rgba(176,48,44,0.28)' },
+  { t: 'БЛОК-А', x: 30, y: 51.3, s: 10, color: 'rgba(176,48,44,0.32)' },
+  { t: 'БЛОК-Б', x: 48, y: 51.3, s: 10, color: 'rgba(176,48,44,0.32)' },
+  { t: 'БЛОК-В', x: 66, y: 51.3, s: 10, color: 'rgba(176,48,44,0.32)' },
+  { t: 'ДЕЗИНФЕКЦИЯ', x: 48, y: 70.1, s: 10, color: 'rgba(176,48,44,0.28)' },
+  { t: 'РЕАКТОР', x: 111, y: 54.6, s: 12, color: 'rgba(176,48,44,0.32)' },
+  { t: 'ВНИМАНИЕ', x: 13.5, y: 49.4, s: 9, color: 'rgba(176,48,44,0.30)' },
+  { t: 'ВНИМАНИЕ', x: 83.5, y: 49.4, s: 9, color: 'rgba(176,48,44,0.30)' },
+  { t: 'ХРАНИЛИЩЕ-9', x: 20.5, y: 102.4, s: 10, color: 'rgba(176,48,44,0.30)' },
 ];
 
 const FACE = 12;
 const FACE_COLOR: Record<number, string> = {
-  [FL.concrete]: '#3b434d', [FL.grate]: '#373f48', [FL.lobby]: '#4f463a', [FL.lab]: '#4d5b6c', [FL.cell]: '#46413a', [FL.rot]: '#3f3329',
-  [FL.server]: '#2d3646', [FL.med]: '#4b5f5c', [FL.depot]: '#444b3d', [FL.office]: '#4e4a40', [FL.yard]: '#605f58',
-  [FL.utility]: '#4a5049', [FL.decon]: '#4a626b', [FL.helipad]: '#525458', [FL.cryo]: '#455c6c', [FL.reactor]: '#4c463d',
-  [FL.quarantine]: '#3c5548', [FL.vault]: '#403d42', [FL.tarmac]: '#484c52',
+  [FL.concrete]: '#343638', [FL.grate]: '#303338', [FL.lobby]: '#463d34', [FL.lab]: '#434b54', [FL.cell]: '#3f3831', [FL.rot]: '#362a21',
+  [FL.server]: '#262b35', [FL.med]: '#404e4b', [FL.depot]: '#3b3e33', [FL.office]: '#453e35', [FL.yard]: '#504e47',
+  [FL.utility]: '#3e423b', [FL.decon]: '#3f5054', [FL.helipad]: '#464749', [FL.cryo]: '#3c4c56', [FL.reactor]: '#453c33',
+  [FL.quarantine]: '#33443a', [FL.vault]: '#383236', [FL.tarmac]: '#3e4044',
   [FL.grass]: '#5a6978', [FL.dirt]: '#4b5663', [FL.asphalt]: '#38404a', [FL.trench]: '#454c54',
 };
 
@@ -243,6 +255,75 @@ function drawOutskirtsSovietDecor(g: CanvasRenderingContext2D, T: number, x0: nu
   }
 }
 
+function drawSiteSovietDecor(g: CanvasRenderingContext2D, T: number, x0: number, y0: number, x1: number, y1: number) {
+  // Weathered crimson five-pointed stars stenciled across key Site-109 halls & pads
+  const stars: [number, number, number, number][] = [
+    [48, 13.8, 28, 0.22],
+    [36.5, 29, 22, 0.19],
+    [59.5, 29, 22, 0.19],
+    [14.5, 57, 24, 0.20],
+    [83.5, 62, 24, 0.20],
+    [111, 9.5, 48, 0.20],
+    [144, 10.5, 44, 0.20],
+    [111, 63, 30, 0.21],
+  ];
+  for (const [tx, ty, r, a] of stars) {
+    const cx = tx * T, cy = ty * T;
+    if (cx + r * 1.3 < x0 || cx - r * 1.3 > x1 || cy + r * 1.3 < y0 || cy - r * 1.3 > y1) continue;
+    g.save();
+    g.globalAlpha = a * 0.72;
+    g.strokeStyle = '#c9a152';
+    g.lineWidth = 1.8;
+    g.beginPath(); g.arc(cx, cy, r * 1.16, 0, core.TAU); g.stroke();
+    g.restore();
+    drawSovietStar(g, cx, cy, r, a);
+  }
+  // Faded weathered hammer & sickle floor seals in major sectors
+  const emblems: [number, number, number, number][] = [
+    [48, 24.4, 34, 0.24],
+    [48, 66, 36, 0.22],
+    [111, 35.5, 32, 0.22],
+    [20.5, 109, 34, 0.24],
+    [144, 34, 30, 0.20],
+  ];
+  for (const [tx, ty, r, a] of emblems) {
+    const cx = tx * T, cy = ty * T;
+    if (cx + r * 1.4 < x0 || cx - r * 1.4 > x1 || cy + r * 1.4 < y0 || cy - r * 1.4 > y1) continue;
+    drawHammerSickle(g, cx, cy, r, a);
+  }
+  // Worn crimson & muted-gold Soviet tactical bands on corridor thresholds
+  const bands: [number, number, number, number][] = [
+    [36, 19.2, 24, 0.22],
+    [18, 44.3, 60, 0.18],
+    [18, 47.55, 60, 0.18],
+    [41, 61.1, 14, 0.22],
+    [99, 51.9, 24, 0.20],
+    [26, 86.1, 45, 0.20],
+  ];
+  for (const [bx, by, bw, bh] of bands) {
+    const rx = bx * T, ry = by * T, rw = bw * T, rh = bh * T;
+    if (rx + rw < x0 || rx > x1 || ry + rh < y0 || ry > y1) continue;
+    g.fillStyle = 'rgba(148,34,32,0.28)';
+    g.fillRect(rx, ry, rw, rh);
+    g.fillStyle = 'rgba(208,168,86,0.18)';
+    g.fillRect(rx, ry + rh, rw, 1.8);
+  }
+  // Weathered crimson ring framing the main lobby floor seal
+  const lx = 48 * T, ly = 30.2 * T, rOut = 132;
+  if (lx + rOut + 10 >= x0 && lx - rOut - 10 <= x1 && ly + rOut + 10 >= y0 && ly - rOut - 10 <= y1) {
+    g.save();
+    g.strokeStyle = 'rgba(156,36,34,0.34)';
+    g.lineWidth = 4;
+    g.setLineDash([28, 18]);
+    g.beginPath(); g.arc(lx, ly, rOut, 0, core.TAU); g.stroke();
+    g.setLineDash([]);
+    g.strokeStyle = 'rgba(208,168,86,0.22)';
+    g.lineWidth = 1.5;
+    g.beginPath(); g.arc(lx, ly, rOut + 6, 0, core.TAU); g.stroke();
+    g.restore();
+  }
+}
+
 const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
 
 function stripes(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, a: number) {
@@ -331,17 +412,53 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
     });
   };
 
+  const rubble = (x: number, y: number, count: number, spread: number, rnd: () => number) => {
+    const chunks: [number, number, number, number, number, string][] = [];
+    for (let i = 0; i < count; i++) {
+      const dx = (rnd() - 0.5) * spread, dy = (rnd() - 0.5) * spread;
+      const w = 2 + rnd() * 5.5, h = 1.5 + rnd() * 4, rot = rnd() * Math.PI;
+      const col = rnd() < 0.22 ? 'rgba(128,62,48,0.42)' : rnd() < 0.4 ? 'rgba(200,192,175,0.22)' : 'rgba(54,52,48,0.55)';
+      chunks.push([x + dx, y + dy, w, h, rot, col]);
+    }
+    const pad = spread * 0.6 + 8;
+    add(x - pad, y - pad, x + pad, y + pad, g => {
+      for (const [cx, cy, w, h, rot, col] of chunks) {
+        g.save();
+        g.translate(cx, cy);
+        g.rotate(rot);
+        g.fillStyle = 'rgba(0,0,0,0.34)';
+        g.fillRect(-w / 2 + 1, -h / 2 + 1.2, w, h);
+        g.fillStyle = col;
+        g.fillRect(-w / 2, -h / 2, w, h);
+        g.restore();
+      }
+    });
+  };
+
   (() => {
     const rnd = core.seeded(109);
-    for (let i = 0; i < W * H * 0.07; i++) {
+    for (let i = 0; i < W * H * 0.14; i++) {
       const x = rnd() * W * T, y = rnd() * H * T;
       if (!floorTile(x, y)) continue;
-      stain(x, y, 10 + rnd() * 42, 0.5 + rnd() * 0.5, rnd() * 3, 'rgba(0,0,0,0.13)');
+      const roll = rnd();
+      const tint = roll < 0.28
+        ? 'rgba(72,26,20,0.20)'
+        : roll < 0.5
+          ? 'rgba(38,28,18,0.22)'
+          : 'rgba(0,0,0,0.18)';
+      stain(x, y, 12 + rnd() * 48, 0.45 + rnd() * 0.55, rnd() * 3, tint);
     }
-    for (let i = 0; i < H + 10; i++) {
+    for (let i = 0; i < H * 2.4 + 40; i++) {
       const x = rnd() * W * T, y = rnd() * H * T;
-      if (inRoom(x, y, FL.concrete) || inRoom(x, y, FL.yard) || inRoom(x, y, FL.depot) || inRoom(x, y, FL.cell) ||
-        inRoom(x, y, FL.utility)) crack(x, y, 26 + rnd() * 50, rnd);
+      if (floorTile(x, y)) crack(x, y, 22 + rnd() * 58, rnd);
+    }
+    for (let i = 0; i < 65; i++) {
+      const x = rnd() * W * T, y = rnd() * H * T;
+      if (floorTile(x, y)) rubble(x, y, 3 + ((rnd() * 6) | 0), 20 + rnd() * 30, rnd);
+    }
+    for (let i = 0; i < 24; i++) {
+      const x = rnd() * W * T, y = rnd() * H * T;
+      if (floorTile(x, y)) puddle(x, y, 14 + rnd() * 24);
     }
     add(44 * T, 7 * T, 52 * T, 8 * T, g => {
       g.fillStyle = 'rgba(230,230,220,0.2)';
@@ -778,6 +895,25 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       g.fillStyle = hash(x, y, 40 + k) < 0.5 ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.045)';
       g.fillRect(px + a * T, py + b * T, 1 + a * 2, 1 + b * 2);
     }
+    // Weathered grime, peeling edges & faint rust patina for indoor Site-109 tiles
+    if (f !== FL.grass && f !== FL.dirt && f !== FL.asphalt && f !== FL.trench) {
+      g.fillStyle = 'rgba(28,20,14,0.16)';
+      g.fillRect(px, py, T, T);
+      const wn = hash(x, y, 63);
+      if (wn < 0.24) {
+        g.fillStyle = wn < 0.1 ? 'rgba(92,34,26,0.16)' : 'rgba(18,14,10,0.20)';
+        g.fillRect(px + hash(x, y, 64) * 14, py + hash(x, y, 65) * 14, 7 + wn * 26, 4 + wn * 18);
+      }
+      if (hash(x, y, 66) < 0.16) {
+        g.fillStyle = 'rgba(8,8,8,0.34)';
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(px + 5 + hash(x, y, 67) * 5, py);
+        g.lineTo(px, py + 5 + hash(x, y, 68) * 5);
+        g.closePath();
+        g.fill();
+      }
+    }
   }
 
   const fixtureColor = (floor: number) =>
@@ -851,8 +987,26 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       g.fillStyle = '#111820'; g.fillRect(px + 6, fy + 2, 20, 6);
       g.fillStyle = fixtureColor(f); g.fillRect(px + 8, fy + 3, 16, 2.5);
       g.fillStyle = '#fff9e6'; g.fillRect(px + 9, fy + 3.5, 14, 1);
-    } else if (k < 0.22 && f !== FL.yard && f !== FL.grate) {
-      g.fillStyle = f === FL.med ? '#2f7d6e' : f === FL.lab ? '#2a5a8a' : '#6b5a2a'; g.fillRect(px + 8, fy + 3, 16, 5);
+    } else if (k < 0.24 && f !== FL.yard && f !== FL.grate) {
+      if (hash(x, y, 17) < 0.62) {
+        g.fillStyle = '#6e2120'; g.fillRect(px + 8, fy + 2.5, 16, 6);
+        g.strokeStyle = 'rgba(208,168,86,0.45)'; g.lineWidth = 0.8;
+        g.strokeRect(px + 8.5, fy + 3, 15, 5);
+        g.fillStyle = 'rgba(224,188,102,0.72)';
+        g.fillRect(px + 14.5, fy + 4.5, 3, 2);
+      } else {
+        g.fillStyle = f === FL.med ? '#2f6a5e' : f === FL.lab ? '#274c70' : '#5e4c28'; g.fillRect(px + 8, fy + 3, 16, 5);
+      }
+    }
+    if (hash(x, y, 71) < 0.42) {
+      const sx = px + 4 + hash(x, y, 72) * (T - 8);
+      const sw = 1.5 + hash(x, y, 73) * 3;
+      g.fillStyle = hash(x, y, 74) < 0.45 ? 'rgba(84,28,22,0.34)' : 'rgba(12,10,8,0.38)';
+      g.fillRect(sx, fy, sw, FACE);
+    }
+    if (hash(x, y, 75) < 0.22) {
+      g.fillStyle = 'rgba(10,10,10,0.46)';
+      g.fillRect(px + hash(x, y, 76) * (T - 6), fy + FACE - 4, 4 + hash(x, y, 77) * 5, 4);
     }
   }
 
@@ -1205,8 +1359,9 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
         drawOutskirtsSovietDecor(g, T, x0, y0, x1, y1);
       } else {
         for (const d of decor) if (d.x1 >= x0 && d.x0 <= x1 && d.y1 >= y0 && d.y0 <= y1) d.draw(g);
+        drawSiteSovietDecor(g, T, x0, y0, x1, y1);
         if (logoStamp && logo.x + logo.r >= x0 && logo.x - logo.r <= x1 && logo.y + logo.r >= y0 && logo.y - logo.r <= y1) {
-          g.globalAlpha = 0.075;
+          g.globalAlpha = 0.068;
           g.drawImage(logoStamp, logo.x - logo.r, logo.y - logo.r, logo.r * 2, logo.r * 2);
           g.globalAlpha = 1;
         }

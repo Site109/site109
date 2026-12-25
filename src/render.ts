@@ -416,7 +416,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     const alarm = s.alarm || 0;
     const pulse = alarm * (0.5 + 0.5 * Math.sin(time * 3.2));
     // Mobile screens need higher ambient floor so corridors and off-cone threats stay legible outdoors.
-    const base = M.mapId === 'outskirts' ? (mobileMode ? [96, 108, 126] : [76, 88, 108]) : attract ? [54, 58, 70] : mobileMode ? [88, 94, 110] : [62, 66, 78];
+    const base = M.mapId === 'outskirts' ? (mobileMode ? [96, 108, 126] : [76, 88, 108]) : attract ? [54, 48, 50] : mobileMode ? [86, 84, 90] : [60, 56, 62];
     lctx.fillStyle = `rgb(${Math.round(base[0] + pulse * 24)},${Math.round(base[1] - pulse * 8)},${Math.round(base[2] - pulse * 10)})`;
     lctx.fillRect(0, 0, W, H);
     lctx.globalCompositeOperation = 'lighter';
