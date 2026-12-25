@@ -7,6 +7,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.8.1',
+    date: '2026-12-25',
+    title: { en: 'Fix Sector description typography', zh: '修复战区描述文案字体样式' },
+    items: {
+      en: ['Applied shared muted description styling to #map-description across desktop and responsive breakpoints'],
+      zh: ['补齐 #map-description 的共享描述字体与字号样式 覆盖桌面与响应式断点'],
+    },
+  },
+  {
     version: '0.8.0',
     date: '2026-12-25',
     title: { en: 'New Outskirts blocking-position map (dev preview)', zh: '新地图 郊外阻击阵地 开发预览' },

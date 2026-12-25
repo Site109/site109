@@ -487,7 +487,7 @@ canvas { display: block; }
 .threat-select input:checked + label { background: #2c3540; color: #f2f4f6; }
 .threat-select label:hover { background: #222931; }
 .threat-select input:focus-visible + label { outline: 2px solid #e9a23b; outline-offset: 1px; }
-#difficulty-description, #mode-description { color: var(--muted); font-size: .78rem; line-height: 1.35; margin: .42rem 0 0; min-height: 1.35em; }
+#difficulty-description, #mode-description, #map-description { color: var(--muted); font-size: .78rem; line-height: 1.35; margin: .42rem 0 0; min-height: 1.35em; }
 .launch-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1712,7 +1712,7 @@ h1 { letter-spacing: -.035em; }
   .operator-card .lobby-record-box b { font-size: 1.05rem; }
   .deploy-console { padding: .82rem .85rem; gap: .68rem; }
   .threat-select label { padding: .5rem .45rem; }
-  #difficulty-description, #mode-description { font-size: .74rem; margin-top: .32rem; min-height: 0; }
+  #difficulty-description, #mode-description, #map-description { font-size: .74rem; margin-top: .32rem; min-height: 0; }
   .launch-actions { gap: .48rem; }
   .launch-actions button { min-height: 2.85rem; padding: .56rem .7rem; font-size: .92rem; }
   .launch-guide { max-width: 100%; }
@@ -1836,7 +1836,7 @@ h1 { letter-spacing: -.035em; }
   .stage-desc { font-size: .8rem; }
   .deploy-console { padding: .68rem .8rem; gap: .55rem; }
   .difficulty legend { margin-bottom: .28rem; }
-  #difficulty-description, #mode-description { font-size: .72rem; margin-top: .22rem; }
+  #difficulty-description, #mode-description, #map-description { font-size: .72rem; margin-top: .22rem; }
   .launch-actions button { min-height: 2.4rem; padding: .4rem .65rem; font-size: .84rem; }
   .lobby-footer { min-height: 1.8rem; }
   .site-status { display: none; }

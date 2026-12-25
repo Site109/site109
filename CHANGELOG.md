@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.8.1] - 2026-12-25
+
+### Fixed
+- **Lobby Sector Description Typography (`css/main.css`)**:
+  - Added `#map-description` to the shared `#difficulty-description, #mode-description` style rules across desktop and responsive breakpoints.
+
 ## [0.8.0] - 2026-12-25
 
 ### Added
