@@ -263,4 +263,35 @@ describe('Operation core gameplay simulation', () => {
     endlessRun.nextWave(true, true);
     expect(endlessRun.phase).toBe('combat');
   });
+
+  it('captures outskirts points when uncontested, recaptures when defended, and loses when all three fall', () => {
+    try {
+      siteMap.setMap('outskirts');
+      const op = new Operation(false, 1);
+      const pt = op.cells[0];
+      op.player.x = pt.x + 600;
+      op.player.y = pt.padY + 600;
+      const e = op.threats.spawn('trooper', { x: pt.x, y: pt.padY });
+      op.cells[1].hp = 0;
+      op.cells[2].hp = 0;
+      // Uncontested capture drain -> all three lost -> defeat
+      pt.hp = 10;
+      for (let i = 0; i < 40 && !op.result; i++) op.update(0.1, makeInput());
+      expect(pt.hp).toBe(0);
+      expect(op.result).toBe('lost');
+      expect(e.dead || op.phase === 'finished').toBe(true);
+
+      // Defender recapture path
+      const op2 = new Operation(false, 1);
+      op2.enemies.length = 0;
+      const p2 = op2.cells[0];
+      p2.hp = 50;
+      op2.player.x = p2.x;
+      op2.player.y = p2.padY;
+      op2.update(0.5, makeInput());
+      expect(p2.hp).toBeGreaterThan(50);
+    } finally {
+      siteMap.setMap('site109');
+    }
+  });
 });
