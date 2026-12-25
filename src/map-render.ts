@@ -541,18 +541,22 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       g.fillStyle = 'rgba(214,164,52,0.22)';
       g.fillRect(77 * T, 86 * T, 44 * T, 2.5);
     });
-    // Far-east AA Bastion H-02 tarmac and taxi lines
-    add(129 * T, 3 * T, 159 * T, 19 * T, g => {
+    // Far-east AA Bastion H-02 tarmac and taxi lines (matched to H-01 markings)
+    add(128 * T, 3 * T, 159 * T, 19 * T, g => {
       const cx = 144 * T, cy = 10.5 * T;
       stripes(g, 129 * T, 3 * T + 4, 29 * T, 8, 0.46);
       g.fillStyle = 'rgba(235,205,110,0.2)';
-      g.fillRect(128 * T, 9.5 * T - 2, 10 * T, 4);
-      g.strokeStyle = 'rgba(235,205,110,0.26)'; g.lineWidth = 3.5;
-      core.circle(g, cx, cy, 4 * T); g.stroke();
-      g.fillStyle = 'rgba(235,205,110,0.22)';
-      g.fillRect(cx - 38, cy - 46, 14, 92);
-      g.fillRect(cx + 24, cy - 46, 14, 92);
-      g.fillRect(cx - 24, cy - 8, 48, 16);
+      g.fillRect(128 * T, cy - 2, Math.max(0, cx - 4.6 * T - 128 * T), 4);
+      g.strokeStyle = 'rgba(235,205,110,0.28)'; g.lineWidth = 4;
+      core.circle(g, cx, cy, 4.1 * T); g.stroke();
+      g.strokeStyle = 'rgba(235,235,225,0.22)'; g.lineWidth = 2;
+      g.setLineDash([12, 10]);
+      core.circle(g, cx, cy, 4.6 * T); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = 'rgba(235,205,110,0.24)';
+      g.fillRect(cx - 42, cy - 52, 16, 104);
+      g.fillRect(cx + 26, cy - 52, 16, 104);
+      g.fillRect(cx - 26, cy - 9, 52, 18);
     });
     for (let i = 0; i < 4; i++) puddle((131 + rnd() * 25) * T, (5 + rnd() * 12) * T, 16 + rnd() * 22);
     // Bio-containment wing floor markings & range lanes
