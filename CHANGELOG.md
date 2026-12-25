@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.22] - 2026-12-25
+
+### Refactored
+- **Co-op Panel Modularization (`src/ui.ts`, `src/ui-coop.ts`)**:
+  - Extracted `COOP_PHASE_KEY`, `COOP_DIFF_KEY`, and `renderCoopPanel` out of `mountUi` into a dedicated typed module.
+- **Spatial & Airdrop Helpers (`src/game.ts`, `src/game-spatial.ts`)**:
+  - Extracted pure spatial queries (`entryDefense`, `inCellBounds`, `dropClear`, `dropCrowded`, `findWeakestDefenseZones`, `airdropSpot`) out of `Operation` behind a narrow `SpatialState` interface.
+
 ## [0.7.21] - 2026-12-25
 
 ### Refactored

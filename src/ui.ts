@@ -4,7 +4,7 @@ import type { GameMode, RunCheckpoint } from './account-contract';
 import { mountAnnouncements } from './announcements';
 import { audio } from './audio';
 import { CoopClient } from './coop';
-import { COOP_COLORS, COOP_MAX_PLAYERS, normalizeRoomCode, sanitizeCallsign } from './coop-protocol';
+import { COOP_MAX_PLAYERS, normalizeRoomCode, sanitizeCallsign } from './coop-protocol';
 import type { CoopDifficulty, CoopRoomState, CoopRoomSummary } from './coop-protocol';
 import * as core from './core';
 import type { Language } from './core';
@@ -20,6 +20,7 @@ import type { createRenderer } from './render';
 import { type RuntimeSession, type Screen } from './session';
 import { buildReportCardFile, buildShareUrl, dispatchShare } from './share';
 import { renderChangelogView, renderManualView, renderStatsGrid } from './ui-views';
+import { COOP_DIFF_KEY, COOP_PHASE_KEY, renderCoopPanel } from './ui-coop';
 import type { ManualTab } from './ui-views';
 
 const APP_VERSION = typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.0.0-dev';
@@ -216,17 +217,6 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     show('brief', 'deploy');
   }
 
-  const COOP_PHASE_KEY = {
-    lobby: 'coop_phase_lobby',
-    combat: 'coop_phase_combat',
-    armory: 'coop_phase_armory',
-    ended: 'coop_phase_ended',
-  } as const;
-  const COOP_DIFF_KEY = {
-    safe: 'diff_safe',
-    euclid: 'diff_euclid',
-    keter: 'diff_keter',
-  } as const;
   type CoopStatusKey = 'coop_status_creating' | 'coop_status_joining' | 'coop_status_full_or_failed' | 'coop_status_bad_code' | 'coop_copied' | 'coop_became_host' | 'coop_invite_shared' | 'coop_invite_copied' | 'coop_invite_failed';
 
   function setCoopStatus(key: CoopStatusKey | null, state: 'busy' | 'ok' | 'err' = 'busy') {
@@ -281,84 +271,19 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
 
   function drawCoop() {
-    document.querySelectorAll<HTMLButtonElement>('#coop-diff-tabs [data-coop-diff]').forEach(btn => {
-      btn.setAttribute('aria-pressed', String(btn.dataset.coopDiff === coopDiff));
+    renderCoopPanel({
+      coopDiff,
+      connected: coop.connected,
+      room: coop.room,
+      selfId: coop.selfId,
+      isHost: coop.isHost,
+      rtt: coop.rtt,
+      coopRooms,
+      signal,
+      getEl: $,
+      setText: text,
+      onJoinCode: code => { void joinCoopCode(code); },
     });
-    const inRoom = !!(coop.connected && coop.room);
-    $('coop-setup').hidden = inRoom;
-    $('coop-room').hidden = !inRoom;
-    if (inRoom && coop.room) {
-      const room = coop.room;
-      text('coop-room-code', room.code);
-      const rttEl = $('coop-rtt');
-      rttEl.textContent = coop.rtt ? `${coop.rtt} ms · DO` : 'DO';
-      rttEl.dataset.state = coop.rtt > 160 ? 'busy' : 'ready';
-      const self = room.members.find(m => m.id === coop.selfId);
-      const isHost = coop.isHost;
-      $('coop-ready').hidden = isHost || room.phase !== 'lobby';
-      $('coop-start').hidden = !isHost || room.phase !== 'lobby';
-      text('coop-ready', t(self?.ready ? 'coop_unready_btn' : 'coop_ready_btn'));
-      const hostCfg = $('coop-room-host-cfg');
-      hostCfg.hidden = !isHost || room.phase !== 'lobby';
-      if (!hostCfg.hidden) {
-        document.querySelectorAll<HTMLButtonElement>('#coop-room-diff-tabs [data-coop-room-diff]').forEach(btn => {
-          btn.setAttribute('aria-pressed', String(btn.dataset.coopRoomDiff === room.difficulty));
-        });
-        $('coop-room-endless').checked = room.endless;
-        $('coop-room-public').checked = room.isPublic;
-      }
-      const cfgParts = [
-        t(COOP_DIFF_KEY[room.difficulty]),
-        room.endless ? t('menu_endless') : t('menu_start'),
-        t(room.isPublic ? 'coop_public' : 'coop_private_tag'),
-        t(COOP_PHASE_KEY[room.phase], { w: room.wave }),
-      ];
-      text('coop-room-cfg-text', cfgParts.join(' · '));
-      const readyCount = room.members.filter(m => m.ready || m.id === room.hostId).length;
-      const allReady = readyCount >= room.members.length;
-      const summaryEl = $('coop-room-summary');
-      summaryEl.dataset.ready = String(allReady);
-      summaryEl.textContent = t(allReady ? 'coop_lobby_all_ready' : 'coop_lobby_wait', { ready: readyCount, total: room.members.length });
-      $('coop-members').replaceChildren(...room.members.map(m => {
-        const card = node('div', null, 'coop-member-card');
-        if (m.id === coop.selfId) card.dataset.self = 'true';
-        const swatch = node('i', null, 'coop-member-dot');
-        swatch.style.background = COOP_COLORS[m.colorIdx % COOP_COLORS.length];
-        const info = node('div', null, 'coop-member-info');
-        const nameRow = node('strong', m.name);
-        const sub = m.id === room.hostId
-          ? t('coop_host_tag')
-          : m.down
-            ? t('coop_down_tag')
-            : m.ready ? t('coop_ready_tag') : t('coop_wait_tag');
-        const badge = node('span', sub, 'coop-member-tag');
-        badge.dataset.state = m.id === room.hostId ? 'host' : m.down ? 'down' : m.ready ? 'ready' : 'wait';
-        info.append(nameRow, badge);
-        card.append(swatch, info);
-        return card;
-      }));
-      return;
-    }
-    const list = $('coop-rooms');
-    if (!coopRooms.length) {
-      list.replaceChildren(node('p', t('coop_rooms_empty'), 'coop-empty'));
-      return;
-    }
-    list.replaceChildren(...coopRooms.map(r => {
-      const row = node('div', null, 'coop-room-row');
-      const left = node('div', null, 'coop-room-info');
-      const title = node('strong', `${r.code} · ${r.host}`);
-      const phaseLabel = t(COOP_PHASE_KEY[r.phase], { w: r.wave });
-      const diffLabel = t(COOP_DIFF_KEY[r.difficulty]);
-      const meta = node('span', `${diffLabel}${r.endless ? ' · ' + t('menu_endless') : ''} · ${phaseLabel} · ${r.players}/${r.max}`);
-      left.append(title, meta);
-      const joinBtn = node('button', t('coop_join_btn'), 'secondary');
-      joinBtn.type = 'button';
-      joinBtn.disabled = r.players >= r.max;
-      joinBtn.addEventListener('click', () => { void joinCoopCode(r.code); }, { signal });
-      row.append(left, joinBtn);
-      return row;
-    }));
   }
 
   coop.handlers.onError = () => {

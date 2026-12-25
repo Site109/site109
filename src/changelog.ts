@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.22',
+    date: '2026-12-25',
+    title: { en: 'Co-op UI and spatial query modularization', zh: '联机界面与空间查询模块化' },
+    items: {
+      en: [
+        'Extracted co-op lobby and room panel rendering from src/ui.ts into src/ui-coop.ts',
+        'Extracted pure defense scoring, cell bounds, and airdrop placement helpers from src/game.ts into src/game-spatial.ts',
+      ],
+      zh: [
+        '将联机大厅与房间面板渲染从 src/ui.ts 拆分为独立模块 src/ui-coop.ts',
+        '将防线评分、收容室边界与空投选点等纯空间查询从 src/game.ts 拆分为 src/game-spatial.ts',
+      ],
+    },
+  },
+  {
     version: '0.7.21',
     date: '2026-12-25',
     title: { en: 'Technical debt cleanup and worker modularization', zh: '技术债务清理与 Worker 模块化' },

@@ -2,6 +2,7 @@ import { AllySystem } from './allies';
 import { CombatSystem } from './combat';
 import { EnemyTactics } from './enemy-ai';
 import { absorbArmor } from './tactics-shared';
+import { airdropSpot, entryDefense, findWeakestDefenseZones, inCellBounds } from './game-spatial';
 import { ThreatSystem } from './threats';
 import type { RunCheckpoint } from './account-contract';
 import { RunGuard } from './anticheat';
@@ -1062,7 +1063,7 @@ export class Operation {
         const dropCount = Math.min(2, this.airdropQueue.length);
         for (let i = 0; i < dropCount; i++) {
           const item = this.airdropQueue.shift()!;
-          const pt = this.airdropSpot(item.zone);
+          const pt = airdropSpot(this, item.zone);
           this.threats.spawn(item.type, pt, {
             elite: !data.ENEMY[item.type].boss && core.chance((this.def.elite || 0) + 0.16),
             grace: 0.72,
@@ -1131,35 +1132,9 @@ export class Operation {
     }
   }
 
-  /* Collective assaults score each breach and keep pushing the soft one until it is clearly held. */
-  private entryDefense(side: EntrySide): number {
-    const pts = siteMap.entries[side];
-    const cover = (x: number, y: number, reach: number, weight: number, needSight: boolean) => {
-      let nearest = pts[0];
-      let best = core.dist2(x, y, nearest.x, nearest.y);
-      for (let i = 1; i < pts.length; i++) {
-        const d2 = core.dist2(x, y, pts[i].x, pts[i].y);
-        if (d2 < best) { best = d2; nearest = pts[i]; }
-      }
-      const dist = Math.sqrt(best);
-      if (dist >= reach) return 0;
-      const seen = siteMap.trace(x, y, nearest.x, nearest.y) === 1;
-      if (needSight && !seen) return 0;
-      return (1 - dist / reach) * weight * (seen ? 1.85 : 1);
-    };
-    let defense = 0;
-    const p = this.player;
-    if (p.hp > 0) defense += cover(p.x, p.y, 780, 1.45, false);
-    for (const a of this.allies) if (!a.dead) defense += cover(a.x, a.y, 640, 1, false);
-    for (const d of this.devices) {
-      if (d.type === 'sentry' && d.life > 0) defense += cover(d.x, d.y, 410, 1.7, true);
-    }
-    return defense;
-  }
-
   private pickInvasionPoint(sides: readonly EntrySide[]): Point {
     if (!this.collective || sides.length < 2) return core.pick(siteMap.entries[core.pick(sides)]);
-    const scored = sides.map(side => ({ side, defense: this.entryDefense(side) }));
+    const scored = sides.map(side => ({ side, defense: entryDefense(this, side) }));
     let best = scored[0].defense;
     for (const row of scored) if (row.defense < best) best = row.defense;
     const held = this.invasionSide && this.invasionUntil > this.time
@@ -1176,72 +1151,26 @@ export class Operation {
     return core.pick(siteMap.entries[side]);
   }
 
-  private findWeakestDefenseZones(): Point[] {
-    const p = this.player;
-    const defenders: Point[] = [
-      ...(p.hp > 0 ? [p] : []),
-      ...this.allies.filter(a => !a.dead),
-    ];
-    const candidates: Point[] = [
-      ...siteMap.patrol,
-      ...this.cells.filter(c => c.hp > 0).map(c => ({ x: c.x, y: c.padY - 3 * siteMap.tile })),
-    ].filter(pt => this.dropClear(pt, 1) && core.dist(pt.x, pt.y, p.x, p.y) >= 240);
-
-    const pool = candidates.length ? candidates : siteMap.patrol.filter(pt => this.dropClear(pt, 0.5));
-    const scored = pool.map(pt => {
-      let defense = 0;
-      for (const u of defenders) {
-        const d = core.dist(u.x, u.y, pt.x, pt.y);
-        if (d < 540) {
-          defense += 540 - d;
-          if (siteMap.trace(u.x, u.y, pt.x, pt.y) === 1) defense += 180;
-        }
-      }
-      // Slightly prefer zones near intact containment cells that have thin coverage.
-      const nearCell = this.cells.some(c => c.hp > 0 && core.dist(c.x, c.padY, pt.x, pt.y) < 320);
-      if (nearCell) defense -= 90;
-      return { pt, defense: defense + core.rand(0, 40) };
-    }).sort((a, b) => a.defense - b.defense);
-
-    const chosen: Point[] = [];
-    for (const item of scored) {
-      if (chosen.every(c => core.dist(c.x, c.y, item.pt.x, item.pt.y) >= 260)) {
-        chosen.push(item.pt);
-        if (chosen.length >= 2) break;
-      }
-    }
-    return chosen.length ? chosen : [pool[0] || siteMap.patrol[0]];
-  }
-
-  private inCellBounds(x: number, y: number, padTiles = 0): ContainmentCell | undefined {
-    const tx = x / siteMap.tile, ty = y / siteMap.tile;
-    return this.cells.find(c => {
-      const [rx, ry, rw, rh] = c.rect;
-      // Cover the cell interior plus the blast door row (ry - 1) and corridor margin.
-      return tx >= rx - padTiles && ty >= ry - 1 - padTiles && tx < rx + rw + padTiles && ty < ry + rh + padTiles;
-    });
-  }
-
   private evacuateCell(c: ContainmentCell) {
     const exitSpot = (r: number) => {
       const candidate = siteMap.randomFloorNear(c.x, c.padY - 44, 0, 88, true) || { x: c.x, y: c.padY - 32 };
-      const clean = this.inCellBounds(candidate.x, candidate.y, 0.25) ? { x: c.x, y: c.padY - 36 } : candidate;
+      const clean = inCellBounds(this.cells, candidate.x, candidate.y, 0.25) ? { x: c.x, y: c.padY - 36 } : candidate;
       return siteMap.collide(clean.x, clean.y, r);
     };
     for (const e of this.enemies) {
       if (e.dead || e.type === 'drone' || e.type === 'zombie') continue;
-      if (this.inCellBounds(e.x, e.y, 0.2)?.index === c.index) {
+      if (inCellBounds(this.cells, e.x, e.y, 0.2)?.index === c.index) {
         const pt = exitSpot(e.r);
         e.x = pt.x; e.y = pt.y;
       }
     }
     for (const a of this.allies) {
-      if (!a.dead && this.inCellBounds(a.x, a.y, 0.2)?.index === c.index) {
+      if (!a.dead && inCellBounds(this.cells, a.x, a.y, 0.2)?.index === c.index) {
         const pt = exitSpot(a.r);
         a.x = pt.x; a.y = pt.y;
       }
     }
-    if (this.player.hp > 0 && this.inCellBounds(this.player.x, this.player.y, 0.15)?.index === c.index) {
+    if (this.player.hp > 0 && inCellBounds(this.cells, this.player.x, this.player.y, 0.15)?.index === c.index) {
       const pt = exitSpot(this.player.r);
       this.player.x = pt.x; this.player.y = pt.y;
     }
@@ -1252,7 +1181,7 @@ export class Operation {
       if (siteMap.doorOpen[c.index]) continue;
       for (const e of this.enemies) {
         if (e.dead || e.type === 'drone' || e.type === 'zombie') continue;
-        if (this.inCellBounds(e.x, e.y, 0.15)?.index === c.index) {
+        if (inCellBounds(this.cells, e.x, e.y, 0.15)?.index === c.index) {
           const pt = siteMap.collide(c.x, c.padY - 36, e.r);
           e.x = pt.x; e.y = pt.y;
         }
@@ -1260,36 +1189,10 @@ export class Operation {
     }
   }
 
-  private dropClear(pt: Point, padTiles = 0.5): boolean {
-    return siteMap.open(pt.x, pt.y, 18) && !this.inCellBounds(pt.x, pt.y, padTiles);
-  }
-
-  private dropCrowded(x: number, y: number): boolean {
-    const gap = 20 ** 2;
-    if (this.player.hp > 0 && core.dist2(x, y, this.player.x, this.player.y) < gap) return true;
-    for (const e of this.enemies) if (!e.dead && core.dist2(x, y, e.x, e.y) < gap) return true;
-    for (const a of this.allies) if (!a.dead && core.dist2(x, y, a.x, a.y) < gap) return true;
-    return false;
-  }
-
-  /* A pod has to land in the open, clear of every containment cell/doorway, and walkably connected to the beacon. */
-  private airdropSpot(zone: Point): Point {
-    const body = { x: zone.x, y: zone.y, r: 15 };
-    for (let i = 0; i < 18; i++) {
-      const needLos = i < 12;
-      const pt = siteMap.randomFloorNear(zone.x, zone.y, 28, 130, needLos);
-      if (!pt || !this.dropClear(pt, 0.5) || this.dropCrowded(pt.x, pt.y)) continue;
-      body.x = pt.x;
-      body.y = pt.y;
-      if (siteMap.canWalk(body, zone.x, zone.y)) return pt;
-    }
-    return this.dropClear(zone, 0.5) ? zone : siteMap.patrol.find(pt => this.dropClear(pt, 0.5)) || siteMap.entries.N[1];
-  }
-
   triggerStrategicAirdrop() {
     this.airdropArmed = false;
     this.waveAirdropped = true;
-    const zones = this.findWeakestDefenseZones();
+    const zones = findWeakestDefenseZones(this);
     const units = data.buildStrategicAirdrop(this.wave, this.diff.count);
     this.airdropQueue = units.map((type, idx) => ({ type, zone: zones[idx % zones.length] }));
     this.airdropZones = zones.map(z => ({ x: z.x, y: z.y, radius: 135, life: 1.8, max: 1.8 }));
