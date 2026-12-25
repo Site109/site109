@@ -6,6 +6,8 @@ Site-109 Lockdown: a browser top-down shooter (SCP Foundation vs Global Occult C
 
 ## Commands
 
+> **Hard rule (CI-only compilation):** Do NOT run compilation, typechecking, or bundling locally on this server (`npm run build`, `npm run typecheck`, `npm run typecheck:test`, `tsc`, `vite build`, etc.). This server has limited memory shared across multiple agents and services; all compilation and build checks are ONLY allowed to run in GitHub Actions (`.github/workflows/cloudflare.yml`, `.github/workflows/release.yml`).
+
 Node 20.19+ or 22.12+. `npm ci` installs Vite, TypeScript, and Vitest.
 
 - `npm run dev`: Vite dev server with live reload. The service worker is disabled here (`import.meta.env.DEV` check in `src/pwa.ts`)

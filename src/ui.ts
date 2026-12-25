@@ -22,6 +22,8 @@ import { buildReportCardFile, buildShareUrl, dispatchShare } from './share';
 import { renderChangelogView, renderManualView, renderStatsGrid } from './ui-views';
 import type { ManualTab } from './ui-views';
 
+const APP_VERSION = typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.0.0-dev';
+
 interface SpecialElements {
   'set-language': HTMLSelectElement;
   safe: HTMLInputElement; euclid: HTMLInputElement; keter: HTMLInputElement;
@@ -157,7 +159,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     }
     text('language', core.settings.lang === 'zh' ? 'English' : '简体中文');
     text('start-language', core.settings.lang === 'zh' ? 'English' : '简体中文');
-    const appVersion = typeof __APP_VERSION__ === 'string' ? 'v' + __APP_VERSION__ : 'v0.7.8';
+    const appVersion = 'v' + APP_VERSION;
     text('start-version', appVersion);
     text('lobby-version', appVersion);
     $('set-language').value = core.settings.lang;
@@ -1116,7 +1118,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       ? t('menu_coop')
       : t('lb_' + toGameMode(current.endless, current.collective));
     const modeTag = `${modeLabel} · ${t('diff_' + current.diff.id)}`;
-    const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.7.10';
+    const appVersion = APP_VERSION;
     const statRows: readonly (readonly [string, string | number])[] = [
       [t('end_score'), core.fmt(current.score)],
       [t('end_wave'), current.wave],

@@ -426,6 +426,8 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     if (name !== null) void pullCloudSave(false);
   }).catch(() => { /* Static copies and offline play keep the guest menu. */ });
 
+  const clientVersion = typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.0.0-dev';
+
   return {
     get username() { return name; },
     get online() { return apiOnline; },
@@ -433,13 +435,13 @@ export function mountAccount(host: AccountHost, signal: AbortSignal): AccountCon
     syncSettings,
     discardCheckpoint,
     refreshProfile: renderProfile,
-    startRun: (m, d) => postJson<RunStartResponse>('./api/run/start', { mode: m, difficulty: d, clientVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0' }),
-    reportWave: body => postJson<RunWaveResponse>('./api/run/wave', { ...body, clientVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0' }),
-    saveArmory: body => postJson<RunArmoryResponse>('./api/run/armory', { ...body, clientVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0' }),
-    advanceWave: body => postJson<RunNextResponse>('./api/run/next', { ...body, clientVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0' }),
-    resumeRun: runId => postJson<RunResumeResponse>('./api/run/resume', { runId, clientVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0' }),
-    finishRun: body => postJson<RunFinishResponse>('./api/run/finish', { ...body, clientVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0' }),
-    continueRun: body => postJson<RunContinueResponse>('./api/run/continue', { ...body, clientVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0' }),
+    startRun: (m, d) => postJson<RunStartResponse>('./api/run/start', { mode: m, difficulty: d, clientVersion }),
+    reportWave: body => postJson<RunWaveResponse>('./api/run/wave', { ...body, clientVersion }),
+    saveArmory: body => postJson<RunArmoryResponse>('./api/run/armory', { ...body, clientVersion }),
+    advanceWave: body => postJson<RunNextResponse>('./api/run/next', { ...body, clientVersion }),
+    resumeRun: runId => postJson<RunResumeResponse>('./api/run/resume', { runId, clientVersion }),
+    finishRun: body => postJson<RunFinishResponse>('./api/run/finish', { ...body, clientVersion }),
+    continueRun: body => postJson<RunContinueResponse>('./api/run/continue', { ...body, clientVersion }),
     handleModeration,
   };
 }

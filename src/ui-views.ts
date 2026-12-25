@@ -56,7 +56,7 @@ export function renderManualView(
 
 export function renderChangelogView(currentEl: HTMLElement, listEl: HTMLElement): void {
   const lang = core.settings.lang === 'zh' ? 'zh' : 'en';
-  const currentVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.2.0';
+  const currentVersion = typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.0.0-dev';
   currentEl.textContent = t('cl_current', { v: currentVersion });
   listEl.replaceChildren(...CHANGELOG.map((entry, idx) => {
     const card = node('article', null, 'changelog-entry');

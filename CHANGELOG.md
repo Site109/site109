@@ -2,6 +2,16 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.7.21] - 2026-12-25
+
+### Refactored
+- **Worker Modularization (`src/worker/accounts.ts`, `src/worker/accounts-notices.ts`, `src/worker/accounts-coop.ts`)**:
+  - Extracted announcements, Web Push key/subscribe/unsubscribe/broadcast handlers, and co-op lobby/room HTTP proxy handlers into dedicated strictly typed modules, reusing a single module-level `TextEncoder`.
+- **Version Fallback Cleanup (`src/account.ts`, `src/ui.ts`, `src/ui-views.ts`, `src/pwa.ts`, `src/portal/main.ts`, `src/worker/accounts.ts`, `vitest.config.mts`)**:
+  - Replaced stale hardcoded version fallbacks (`0.2.0`, `0.6.1`, `0.6.2`, `v0.7.8`, `0.7.10`, `0.7.11`) with `0.0.0-dev` and deduplicated repeated `__APP_VERSION__` checks in `src/account.ts`.
+- **Repository Hygiene (`.gitignore`, `CLAUDE.md`)**:
+  - Added `output/` and `tmp/` to `.gitignore`, normalized restrictive permissions on `src/haptics.ts`, `src/layer.ts`, `src/map-const.ts`, and `src/tour.ts`, and added the CI-only compilation rule to `CLAUDE.md`.
+
 ## [0.7.20] - 2026-12-22
 
 ### Fixed

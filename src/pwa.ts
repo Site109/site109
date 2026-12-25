@@ -48,7 +48,7 @@ export function startPwa(session: RuntimeSession, signal: AbortSignal, openChang
 
   const standalone = window.matchMedia('(display-mode: standalone)');
   const coarse = window.matchMedia('(any-pointer: coarse)');
-  const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
+  const appVersion = typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.0.0-dev';
   let installPrompt: BeforeInstallPromptEvent | null = null;
   let installed = false;
   let menuDismissed = core.store.get('installDismissed', false) === true;

@@ -7,6 +7,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.7.21',
+    date: '2026-12-25',
+    title: { en: 'Technical debt cleanup and worker modularization', zh: '技术债务清理与 Worker 模块化' },
+    items: {
+      en: [
+        'Extracted announcements/push and co-op room HTTP handlers out of src/worker/accounts.ts into dedicated modules',
+        'Unified stale __APP_VERSION__ fallbacks across client, portal, worker, and Vitest config',
+        'Ignored local output/ and tmp/ directories and documented CI-only compilation policy in CLAUDE.md',
+      ],
+      zh: [
+        '将公告/推送与联机房间 HTTP 处理器从 src/worker/accounts.ts 拆分为独立子模块',
+        '统一客户端、门户、Worker 与 Vitest 配置中的旧版 __APP_VERSION__ 兜底常量并消除重复判断',
+        '忽略本地 output/ 与 tmp/ 目录并在 CLAUDE.md 中明确仅允许 GitHub Actions 执行编译构建',
+      ],
+    },
+  },
+  {
     version: '0.7.20',
     date: '2026-12-22',
     title: { en: 'Push subscription reliability fix', zh: '修复推送订阅稳定性' },

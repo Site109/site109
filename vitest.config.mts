@@ -5,7 +5,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 export default defineConfig({
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version ?? '0.7.11'),
+    __APP_VERSION__: JSON.stringify(pkg.version || '0.0.0-dev'),
   },
   test: {
     environment: 'happy-dom',

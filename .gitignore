@@ -2,3 +2,5 @@ node_modules/
 dist/
 .cloudflare/
 site109-v*.zip
+output/
+tmp/

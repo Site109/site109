@@ -81,7 +81,7 @@ function renderText(): void {
   el('nav-02-name').textContent = L.nav_02_name;
   el('nav-03-name').textContent = L.nav_03_name;
   el('nav-04-name').textContent = L.nav_04_name;
-  const appVer = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.6.1';
+  const appVer = typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.0.0-dev';
   el('version-pill').textContent = `v${appVer}`;
   el('ui-radar-hint').textContent = L.radar_hint;
 
