@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.8.3] - 2026-12-25
+
+### Changed
+- **Expanded Outskirts Terrain (`src/map-outskirts.ts`, `src/map-render.ts`)**:
+  - Expanded Outskirts to fill the full `164 × 124` grid with 23 rocky ridge islands, zig-zag trench traverses, north-south asphalt highway, west logging forest/lumber yard, east relay station, far-east heli LZ & armored staging, fuel depot, motor pool, rail siding, SW ammo depot, SE triage camp, and far-SE AA ridge.
+
 ## [0.8.2] - 2026-12-25
 
 ### Changed

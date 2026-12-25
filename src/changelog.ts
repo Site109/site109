@@ -7,6 +7,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.8.3',
+    date: '2026-12-25',
+    title: { en: 'Expanded Outskirts battlefield across full grid', zh: '大幅扩充郊外全图与地形复杂度' },
+    items: {
+      en: [
+        'Expanded Outskirts across the full 164x124 grid with logging trails, pine ridges, relay station, heli LZ-02, armored staging, zig-zag trenches, fuel depot, motor pool, rail siding, ammo depot, triage camp, and AA ridge',
+      ],
+      zh: [
+        '将郊外阵地扩充至完整 164x124 网格 新增林间土路 岩脊 通讯中继站 直升机起降场 装甲集结区 折线战壕 油料库 车场 铁路侧线 弹药库 野战救护营与防空高地',
+      ],
+    },
+  },
+  {
     version: '0.8.2',
     date: '2026-12-25',
     title: { en: 'Outskirts pure survival mode and sector copy', zh: '郊外切换为纯生存玩法并补齐文案' },
