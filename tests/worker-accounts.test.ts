@@ -541,7 +541,7 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
       headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'register', username: 'PropUser', password: 'password123' }),
     }), env);
-    expect(reg.status).toBe(200);
+    expect(reg.status).toBe(201);
     const cookie = reg.headers.get('Set-Cookie')!.split(';')[0];
     const authHeaders = { Origin: 'https://site109.click', 'Content-Type': 'application/json', Cookie: cookie };
 
