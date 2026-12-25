@@ -28,7 +28,7 @@ jobs:
           npm --prefix "$RUNNER_TEMP/pw" install --no-save playwright
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build dist preview
-        if: inputs.target_url == ""
+        if: inputs.target_url == ''
         run: npm run build
       - name: Run headless playtest smoke
         env:
