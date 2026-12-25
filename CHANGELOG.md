@@ -2,6 +2,16 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.8.8] - 2026-12-25
+
+### Changed
+- **Outskirts Enclosed Rooms & Removal of Containment Cells (`src/map-outskirts.ts`, `src/map.ts`, `src/render.ts`, `src/map-render.ts`)**:
+  - Removed the three central containment rooms and suppressed containment blast doors on Outskirts.
+  - Built 6 enclosed tactical buildings (`Guardhouse`, `Relay Bunker`, `Staging Hangar`, `Pump House`, `Ammo Bunker`, `Triage Clinic`) housing all indoor props cleanly inside walls with wide doorways.
+  - Dispersed capture points across the full battlefield: `PT A · RELAY`, `PT B · LZ-02`, and `PT C · AA-01`.
+- **Immersive Copy & Dedicated Outskirts Radio (`src/game.ts`, `src/i18n.ts`)**:
+  - Rewrote Outskirts briefing/end copy to match Foundation in-universe tone and added `out_com_*` bilingual radio chatter resolved automatically in `Operation.radio`.
+
 ## [0.8.7] - 2026-12-25
 
 ### Performance

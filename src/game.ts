@@ -534,7 +534,9 @@ export class Operation {
   }
 
   radio(from: string, key: string, vars: TranslationVars = {}, delay = 0) {
-    this.radioQueue.push({ from, key, vars, at: this.time + delay });
+    const outKey = 'out_' + key;
+    const resolved = siteMap.mapId === 'outskirts' && translations.STR.en[outKey] ? outKey : key;
+    this.radioQueue.push({ from, key: resolved, vars, at: this.time + delay });
   }
 
   notify(key: string, vars: TranslationVars = {}, tone = 'info') {

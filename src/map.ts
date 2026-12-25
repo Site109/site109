@@ -321,6 +321,7 @@ export const map: SiteMap = (() => {
   const doorOpen: boolean[] = [false, false, false];
   let navEpoch = 0;
   const setDoor: SiteMap['setDoor'] = function (i, closed) {
+    if (M.mapId === 'outskirts') { M.doorOpen[i] = true; return; }
     const c = M.cells[i];
     for (const x of c.door) tiles[idx(x, c.doorRow)] = closed ? 3 : 0;
     M.doorOpen[i] = !closed;

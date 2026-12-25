@@ -511,23 +511,40 @@ const en = {
     brief_outskirts_id: 'OUT-01',
     brief_outskirts_tag: 'Field defense order',
     brief_outskirts_p1: 'At 03:18 local time, Coalition armored scouts breached the outskirts highway checkpoint outside Site-109. Multiple strike teams are advancing down the main road and flanking dirt tracks.',
-    brief_outskirts_p2: 'No containment cells are housed in this sector. Use the sandbag nests, barbed wire coils, roadblocks, and fallback trench to stop their advance before they reach the facility.',
-    brief_outskirts_p3: 'Hold and recapture Points A, B, and C along the outskirts line. If the Coalition takes all three, the sector falls.',
+    brief_outskirts_p2: 'Forward telemetry links three vital positions across the valley: Relay Bunker A, Heli LZ-02 B, and AA-01 Ridge C. Lose all three and air cover goes dark.',
+    brief_outskirts_p3: 'Move between the guardhouse, relay bunker, staging hangar, and ridge positions. Break every wave before the outer line collapses.',
     brief_outskirts_p3e: 'Reinforcements are not coming. Hold the outskirts blocking line until you fall.',
     brief_outskirts_p3c: 'MTF Nu-7 fireteams have deployed to the outskirts blocking line alongside you. Hold the highway together.',
     brief_outskirts_p3ce: 'MTF Nu-7 fireteams are holding the outskirts blocking line with wave-end reinforcements. Hold until the end.',
     brief_outskirts_o2: 'Use sandbag cover and roadblocks to control the highway kill zone',
-    brief_outskirts_o3: 'Do not let the Coalition capture all three points A B and C',
+    brief_outskirts_o3: 'Keep at least one forward node under Foundation control',
     end_outskirts_win: 'Sector held',
-    end_outskirts_win_d: 'The Coalition assault stalled and withdrew along the outskirts highway.',
+    end_outskirts_win_d: 'The Coalition column broke off north of the checkpoint. Air defense and relay uplinks remain online.',
     end_outskirts_kia_d: 'Nu-7 lost contact with its operative on the outskirts blocking line.'
     ,hud_points: 'Control points'
     ,arm_points: 'Points held'
     ,end_points: 'Points held'
-    ,end_outskirts_lost: 'All points lost'
-    ,end_outskirts_lost_d: 'Coalition forces captured every strongpoint along the outskirts line.'
+    ,end_outskirts_lost: 'Perimeter collapsed'
+    ,end_outskirts_lost_d: 'Relay Bunker, LZ-02, and AA-01 fell silent at 04:42. Coalition armor crossed the highway unchecked.'
     ,alert_point_lost: 'Point {c} captured by Coalition'
     ,alert_point_secured: 'Point {c} secured',
+    out_com_1a: 'Outskirts Watch online. Headlights moving south on the highway. Engage at Roadblock Alpha.',
+    out_com_2a: 'East flank scouted. Coalition recon teams pushing toward Relay Bunker A.',
+    out_com_3a: 'Multiple trucks crossing the logging trail. Watch the sandbag line.',
+    out_com_4a: 'Heli LZ-02 reports incoming smoke on the perimeter. Keep the pad open.',
+    out_com_5a: 'Heavy armor noise from the north ridge. Hold the crossroads.',
+    out_com_6a: 'Coalition breach teams splitting toward AA-01 and the Relay.',
+    out_com_7a: 'Triage Clinic under stray fire. Keep them out of the south road.',
+    out_com_8a: 'Signal jamming spiking across the valley. Rely on visual contact.',
+    out_com_9a: 'Last reserve column detected on the asphalt road. Dig in.',
+    out_com_10a: 'Command spearhead advancing through the checkpoint. Break them here.',
+    out_com_clear: 'Valley quiet for now. Fall back to the hangar or lockers to resupply.',
+    out_com_lowhp: 'Vitals critical. Break line of sight and reach the triage clinic.',
+    out_com_airdrop_goc: 'Drop pods away. Take Relay, LZ-02, and AA-01 before they regroup.',
+    out_com_airdrop_site: 'Coalition orbital drop in the valley. Intercept the landing zones.',
+    out_com_reinforce_goc: 'Second echelon rolling down the highway. Press every open flank.',
+    out_com_reinforce_site: 'Fresh hostile convoy entering the perimeter road. Hold all lines.',
+    out_com_lost2: 'Two outer nodes dark. Hold the last position or we lose the valley.',
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -1039,23 +1056,40 @@ const zh: Record<keyof typeof en, string> = {
     brief_outskirts_id: 'OUT-01',
     brief_outskirts_tag: '外围阻击指令',
     brief_outskirts_p1: '当地时间 03:18 全球超自然联盟先头武装突破 Site-109 郊外公路哨卡 多支打击小队正沿主干道与两侧土路快速推进',
-    brief_outskirts_p2: '本战区不设异常收容室 依托前沿沙袋掩体 铁丝网 路障与二线战壕层层阻击 阻止联盟部队接近设施外围',
-    brief_outskirts_p3: '扼守并夺回郊外防线的 A B C 三个据点 敌军一旦占领全部据点即失败',
+    brief_outskirts_p2: '山谷外围分布三处关键阵地 通讯中继站 A 直升机起降场 B 与防空高地 C 三处节点共同支撑 Site-109 的外围雷达与防空火力',
+    brief_outskirts_p3: '依托哨所 机库 中继站与折线战壕机动换防 夺回失守阵地 绝不能让联盟全面接管外围防线',
     brief_outskirts_p3e: '不会有增援了 依托阵地死守到倒下为止',
     brief_outskirts_p3c: 'MTF Nu-7 火力小队已部署至郊外阻击阵地 与你协同扼守公路防线',
     brief_outskirts_p3ce: 'MTF Nu-7 火力小队会在波次间隙持续增援 共同死守郊外阻击阵地',
     brief_outskirts_o2: '利用沙袋掩体与公路路障控制正面火力通道',
-    brief_outskirts_o3: '守住据点 敌军占领全部三个据点即判定游戏失败',
+    brief_outskirts_o3: '保持至少一处外围据点在基金会控制之下',
     end_outskirts_win: '据点防线守住',
-    end_outskirts_win_d: '联盟攻势在郊外公路受阻并撤退 阵地完成封锁任务',
+    end_outskirts_win_d: '联盟先头部队在哨卡以北受挫撤退 外围雷达与防空火力网恢复正常运行',
     end_outskirts_kia_d: 'Nu-7 与郊外阻击阵地特工失去联系 防线失守'
     ,hud_points: '据点'
     ,arm_points: '保有据点'
     ,end_points: '保有据点'
-    ,end_outskirts_lost: '全部据点失守'
-    ,end_outskirts_lost_d: '联盟部队占领了郊外防线的全部据点 阻击任务失败'
+    ,end_outskirts_lost: '外围防线失守'
+    ,end_outskirts_lost_d: '04:42 中继站 起降场与防空高地全部失去信号 联盟装甲部队突破公路防线'
     ,alert_point_lost: '据点 {c} 已被敌军占领'
     ,alert_point_secured: '据点 {c} 已重新控制',
+    out_com_1a: '外围哨卡已接通 公路北段出现车队灯光 在阿尔法路障迎击',
+    out_com_2a: '东翼发现敌军侦察分队 正在向 A 点通讯中继站摸进',
+    out_com_3a: '多辆联盟卡车正驶入西侧林间土路 守住沙袋火力线',
+    out_com_4a: '起降场 B 周边发现烟雾信号 确保停机坪不被接管',
+    out_com_5a: '北侧岩脊传来重型装甲动静 扼守中央十字路口',
+    out_com_6a: '联盟突击组正在分兵扑向防空高地 C 与中继站',
+    out_com_7a: '野战救护站外围出现流弹 阻止敌军渗入南侧补给道',
+    out_com_8a: '山谷通讯干扰急剧上升 保持目视警戒',
+    out_com_9a: '主干道监测到敌军最后预备纵队 依托掩体死守',
+    out_com_10a: '联盟指挥突击群正在强冲哨卡 在这里彻底拦截',
+    out_com_clear: '山谷暂时安静 抓紧回机库或补给柜整备弹药',
+    out_com_lowhp: '生命体征危险 脱离视线后撤往掩体或救护站',
+    out_com_airdrop_goc: '空投舱已投放 趁其未稳夺取中继站 起降场与防空高地',
+    out_com_airdrop_site: '山谷上空监测到联盟空投 立即拦截降落区',
+    out_com_reinforce_goc: '第二梯队正沿主干道压上 冲击所有空虚侧翼',
+    out_com_reinforce_site: '敌军增援车队正进入外围公路 死守各处阵地',
+    out_com_lost2: '两处外围节点失联 守住最后一处据点 否则整条山谷防线崩溃',
 };
 
 export const STR: Record<Language, Record<string, string>> = { en, zh };

@@ -7,6 +7,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.8.8',
+    date: '2026-12-25',
+    title: { en: 'Outskirts rooms, dispersed points, and radio chatter', zh: '郊外建筑房间化 据点分散与专属电台' },
+    items: {
+      en: [
+        'Removed all three containment rooms from Outskirts and replaced them with an open crossroads plaza',
+        'Built 6 walled tactical buildings (Guardhouse, Relay Bunker, Staging Hangar, Pump House, Ammo Bunker, Triage Clinic) so indoor equipment never sits exposed outdoors',
+        'Dispersed Capture Points across the map: PT A (RELAY), PT B (LZ-02), and PT C (AA-01), with immersive copy and dedicated Outskirts radio chatter',
+      ],
+      zh: [
+        '彻底移除郊外地图中的三座收容间 并改为十字路口广场',
+        '新建 6 座带墙体与出入口的战术建筑房间（哨所 通讯中继站 装甲机库 油料泵房 弹药库 野战救护站） 室内设备全部入室不再裸露',
+        '三个据点分散至全图关键点位（A 中继站 / B 起降场 / C 防空高地） 并重写沉浸式文案与专属电台通讯',
+      ],
+    },
+  },
+  {
     version: '0.8.7',
     date: '2026-12-25',
     title: { en: 'Global DOM caching and compositor optimizations', zh: '全局 DOM 缓存与合成器性能优化' },

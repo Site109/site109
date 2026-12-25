@@ -128,6 +128,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   }
 
   function drawDoors(cells: ContainmentCell[], time: number) {
+    if (M.mapId === 'outskirts') return;
     for (const c of cells) {
       const x = c.door[0] * T, y = c.doorRow * T, w = 2 * T;
       const open = M.doorOpen[c.index];
@@ -216,7 +217,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         ctx.font = `700 13px ${core.FONT}`;
         ctx.fillStyle = col;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(`PT ${c.label}`, c.x, c.padY - 22);
+        ctx.fillText(`PT ${c.label} · ${c.scp}`, c.x, c.padY - 22);
         ctx.restore();
       }
     }
