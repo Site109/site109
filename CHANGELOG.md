@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.4] - 2026-12-25
+
+### Changed
+- **Outskirts Ground Markings (`src/map-render.ts`)**:
+  - Removed vertical steel-pole marker pennants.
+  - Added weathered crimson-gold ground hammer & sickle emblems and outer stencil rings across the Crossroads, Staging Hangar, Forward Line, and Relay Bunker pads.
+
 ## [0.9.3] - 2026-12-25
 
 ### Added

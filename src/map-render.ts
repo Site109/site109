@@ -130,25 +130,84 @@ function drawSovietStar(g: CanvasRenderingContext2D, cx: number, cy: number, out
   g.restore();
 }
 
+function drawHammerSickle(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, alpha = 0.2) {
+  g.save();
+  g.translate(cx, cy);
+  g.globalAlpha = alpha;
+  // Subtle weathered outer stencil ring
+  g.strokeStyle = '#d0a856';
+  g.lineWidth = Math.max(1.4, r * 0.08);
+  g.beginPath(); g.arc(0, 0, r * 1.18, 0, core.TAU); g.stroke();
+  g.strokeStyle = '#a82d2d';
+  g.lineWidth = Math.max(1.8, r * 0.11);
+  g.beginPath(); g.arc(0, 0, r * 1.02, 0, core.TAU); g.stroke();
+
+  // Sickle blade (crescent arc)
+  g.strokeStyle = '#a82d2d';
+  g.lineWidth = Math.max(2.5, r * 0.2);
+  g.lineCap = 'round';
+  g.beginPath();
+  g.arc(r * 0.02, r * 0.02, r * 0.56, -Math.PI * 0.72, Math.PI * 0.58);
+  g.stroke();
+  // Sickle handle
+  g.lineWidth = Math.max(2, r * 0.16);
+  g.beginPath();
+  g.moveTo(-r * 0.34, r * 0.44);
+  g.lineTo(-r * 0.62, r * 0.72);
+  g.stroke();
+
+  // Crossed hammer handle & head
+  g.strokeStyle = '#d0a856';
+  g.lineWidth = Math.max(2, r * 0.15);
+  g.beginPath();
+  g.moveTo(-r * 0.52, -r * 0.48);
+  g.lineTo(r * 0.5, r * 0.54);
+  g.stroke();
+  g.fillStyle = '#d0a856';
+  g.save();
+  g.translate(-r * 0.38, -r * 0.34);
+  g.rotate(-Math.PI / 4);
+  g.fillRect(-r * 0.28, -r * 0.14, r * 0.56, r * 0.28);
+  g.restore();
+  g.restore();
+}
+
 function drawOutskirtsSovietDecor(g: CanvasRenderingContext2D, T: number, x0: number, y0: number, x1: number, y1: number) {
   // Weathered crimson five-pointed stars painted on concrete/tarmac pads
   const stars: [number, number, number, number][] = [
     [48, 12.8, 34, 0.22],
-    [48, 54, 48, 0.16],
-    [139, 16, 56, 0.2],
-    [137, 42, 42, 0.18],
+    [139, 16, 54, 0.2],
     [132, 106, 40, 0.2],
   ];
   for (const [tx, ty, r, a] of stars) {
     const cx = tx * T, cy = ty * T;
-    if (cx + r < x0 || cx - r > x1 || cy + r < y0 || cy - r > y1) continue;
+    if (cx + r * 1.3 < x0 || cx - r * 1.3 > x1 || cy + r * 1.3 < y0 || cy - r * 1.3 > y1) continue;
+    g.save();
+    g.globalAlpha = a * 0.7;
+    g.strokeStyle = '#d0a856';
+    g.lineWidth = 2;
+    g.beginPath(); g.arc(cx, cy, r * 1.16, 0, core.TAU); g.stroke();
+    g.restore();
     drawSovietStar(g, cx, cy, r, a);
   }
-  // Faded crimson tactical warning bars along the checkpoint & bunker approaches
+  // Weathered ground hammer & sickle emblems on key crossroads/hangar/fuel aprons
+  const emblems: [number, number, number, number][] = [
+    [48, 54, 46, 0.2],
+    [137, 42, 42, 0.2],
+    [48, 31, 36, 0.16],
+    [88, 24, 34, 0.18],
+  ];
+  for (const [tx, ty, r, a] of emblems) {
+    const cx = tx * T, cy = ty * T;
+    if (cx + r * 1.4 < x0 || cx - r * 1.4 > x1 || cy + r * 1.4 < y0 || cy - r * 1.4 > y1) continue;
+    drawHammerSickle(g, cx, cy, r, a);
+  }
+  // Faded crimson tactical warning bars along checkpoint & bunker approaches
   const bands: [number, number, number, number][] = [
     [38, 22.7, 20, 0.24],
     [38, 37.3, 20, 0.24],
     [122, 35.6, 30, 0.24],
+    [38, 48.2, 20, 0.2],
   ];
   for (const [bx, by, bw, bh] of bands) {
     const rx = bx * T, ry = by * T, rw = bw * T, rh = bh * T;
@@ -157,28 +216,6 @@ function drawOutskirtsSovietDecor(g: CanvasRenderingContext2D, T: number, x0: nu
     g.fillRect(rx, ry, rw, rh);
     g.fillStyle = 'rgba(208,168,86,0.18)';
     g.fillRect(rx, ry + rh, rw, 2);
-  }
-  // Weathered crimson marker pennants planted at strategic corners
-  const flags: [number, number][] = [
-    [36.8, 17.5], [58.8, 17.5],
-    [82, 15.2], [128, 8.8], [121, 100.8],
-  ];
-  for (const [fx, fy] of flags) {
-    const x = fx * T, y = fy * T;
-    if (x + 28 < x0 || x - 8 > x1 || y + 18 < y0 || y - 22 > y1) continue;
-    g.fillStyle = 'rgba(0,0,0,0.32)';
-    g.fillRect(x + 2, y + 2, 18, 3);
-    g.fillStyle = '#353c42';
-    g.fillRect(x - 1, y - 20, 2.5, 22);
-    g.fillStyle = '#9e2b2b';
-    g.beginPath();
-    g.moveTo(x + 1.5, y - 20);
-    g.lineTo(x + 20, y - 14);
-    g.lineTo(x + 1.5, y - 8);
-    g.closePath();
-    g.fill();
-    g.fillStyle = '#cfa44c';
-    g.fillRect(x + 4, y - 15.5, 4, 3);
   }
 }
 

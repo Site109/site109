@@ -7,6 +7,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.4',
+    date: '2026-12-25',
+    title: { en: 'Replace Outskirts pennants with ground emblems', zh: '郊外移除旗杆并新增地面徽记' },
+    items: {
+      en: ['Removed steel marker pennants and added weathered crimson-gold ground hammer & sickle emblems plus stencil rings on key Outskirts pads'],
+      zh: ['移除郊外钢杆旗标 在十字路口 机库 前沿公路与中继站地面新增斑驳红金锤子镰刀徽记与圆环地标'],
+    },
+  },
+  {
     version: '0.9.3',
     date: '2026-12-25',
     title: { en: 'Outskirts weathered red-star landmarks', zh: '郊外战区融入苏联红色地标元素' },
