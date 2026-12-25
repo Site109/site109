@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.5] - 2026-12-25
+
+### Improved
+- **Outskirts Ground Emblem (`src/map-render.ts`)**:
+  - Replaced the uniform-stroke arc emblem with filled Bezier paths (tapered crescent sickle, beveled hammerhead, rounded grip) centered on a muted crimson circular stencil pad with a faded gold double ring.
+
 ## [0.9.4] - 2026-12-25
 
 ### Changed

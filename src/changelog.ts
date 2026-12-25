@@ -7,6 +7,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.5',
+    date: '2026-12-25',
+    title: { en: 'Refine Outskirts ground emblem silhouette', zh: '优化郊外地面锤子镰刀徽记造型' },
+    items: {
+      en: ['Redrew the hammer & sickle ground emblem with tapered Bezier curves, beveled hammerhead, crimson circular stencil pad, and faded gold double ring'],
+      zh: ['重绘锤子镰刀地面徽记为经典贝塞尔月牙刃与斜角锤头 配暗红圆底与褪色金双环描边'],
+    },
+  },
+  {
     version: '0.9.4',
     date: '2026-12-25',
     title: { en: 'Replace Outskirts pennants with ground emblems', zh: '郊外移除旗杆并新增地面徽记' },

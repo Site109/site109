@@ -130,45 +130,69 @@ function drawSovietStar(g: CanvasRenderingContext2D, cx: number, cy: number, out
   g.restore();
 }
 
-function drawHammerSickle(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, alpha = 0.2) {
+function drawHammerSickle(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, alpha = 0.24) {
   g.save();
   g.translate(cx, cy);
   g.globalAlpha = alpha;
-  // Subtle weathered outer stencil ring
-  g.strokeStyle = '#d0a856';
-  g.lineWidth = Math.max(1.4, r * 0.08);
-  g.beginPath(); g.arc(0, 0, r * 1.18, 0, core.TAU); g.stroke();
-  g.strokeStyle = '#a82d2d';
-  g.lineWidth = Math.max(1.8, r * 0.11);
-  g.beginPath(); g.arc(0, 0, r * 1.02, 0, core.TAU); g.stroke();
 
-  // Sickle blade (crescent arc)
-  g.strokeStyle = '#a82d2d';
-  g.lineWidth = Math.max(2.5, r * 0.2);
-  g.lineCap = 'round';
-  g.beginPath();
-  g.arc(r * 0.02, r * 0.02, r * 0.56, -Math.PI * 0.72, Math.PI * 0.58);
-  g.stroke();
-  // Sickle handle
-  g.lineWidth = Math.max(2, r * 0.16);
-  g.beginPath();
-  g.moveTo(-r * 0.34, r * 0.44);
-  g.lineTo(-r * 0.62, r * 0.72);
-  g.stroke();
+  // Muted weathered crimson circular stencil pad
+  g.fillStyle = '#8f2626';
+  g.beginPath(); g.arc(0, 0, r * 1.12, 0, core.TAU); g.fill();
+  g.strokeStyle = '#d2aa54';
+  g.lineWidth = Math.max(1.4, r * 0.055);
+  g.beginPath(); g.arc(0, 0, r * 1.12, 0, core.TAU); g.stroke();
+  g.lineWidth = Math.max(0.9, r * 0.03);
+  g.beginPath(); g.arc(0, 0, r * 0.98, 0, core.TAU); g.stroke();
 
-  // Crossed hammer handle & head
-  g.strokeStyle = '#d0a856';
-  g.lineWidth = Math.max(2, r * 0.15);
-  g.beginPath();
-  g.moveTo(-r * 0.52, -r * 0.48);
-  g.lineTo(r * 0.5, r * 0.54);
-  g.stroke();
-  g.fillStyle = '#d0a856';
+  // Unified classic faded-gold silhouette in normalized space [-1, 1]
+  g.scale(r * 0.78, r * 0.78);
+  g.fillStyle = '#e0bc66';
+
+  // Hammer handle + beveled head (angled diagonally from lower-right to upper-left)
   g.save();
-  g.translate(-r * 0.38, -r * 0.34);
   g.rotate(-Math.PI / 4);
-  g.fillRect(-r * 0.28, -r * 0.14, r * 0.56, r * 0.28);
+  // Handle shaft
+  g.beginPath();
+  g.moveTo(-0.08, -0.52);
+  g.lineTo(0.08, -0.52);
+  g.lineTo(0.11, 0.88);
+  g.lineTo(-0.11, 0.88);
+  g.closePath();
+  g.fill();
+  // Classic tapered beveled hammerhead
+  g.beginPath();
+  g.moveTo(-0.46, -0.78);
+  g.lineTo(0.24, -0.78);
+  g.lineTo(0.42, -0.62);
+  g.lineTo(0.24, -0.44);
+  g.lineTo(-0.46, -0.44);
+  g.closePath();
+  g.fill();
   g.restore();
+
+  // Sickle blade: true crescent tapering cleanly to a sharp tip above the hammer
+  g.beginPath();
+  g.moveTo(-0.56, 0.36);
+  g.bezierCurveTo(-0.04, 0.72, 0.62, 0.56, 0.72, -0.02);
+  g.bezierCurveTo(0.8, -0.52, 0.44, -0.84, -0.08, -0.88);
+  g.bezierCurveTo(0.28, -0.68, 0.48, -0.36, 0.44, -0.02);
+  g.bezierCurveTo(0.38, 0.36, -0.04, 0.48, -0.44, 0.24);
+  g.closePath();
+  g.fill();
+
+  // Sickle handle (angled slightly down-left from the blade heel)
+  g.save();
+  g.translate(-0.5, 0.34);
+  g.rotate(Math.PI * 0.72);
+  g.beginPath();
+  g.moveTo(-0.09, 0);
+  g.lineTo(0.09, 0);
+  g.lineTo(0.12, 0.42);
+  g.quadraticCurveTo(0, 0.5, -0.12, 0.42);
+  g.closePath();
+  g.fill();
+  g.restore();
+
   g.restore();
 }
 
@@ -192,10 +216,10 @@ function drawOutskirtsSovietDecor(g: CanvasRenderingContext2D, T: number, x0: nu
   }
   // Weathered ground hammer & sickle emblems on key crossroads/hangar/fuel aprons
   const emblems: [number, number, number, number][] = [
-    [48, 54, 46, 0.2],
-    [137, 42, 42, 0.2],
-    [48, 31, 36, 0.16],
-    [88, 24, 34, 0.18],
+    [48, 54, 48, 0.28],
+    [137, 42, 44, 0.28],
+    [48, 31, 38, 0.24],
+    [88, 24, 36, 0.26],
   ];
   for (const [tx, ty, r, a] of emblems) {
     const cx = tx * T, cy = ty * T;
