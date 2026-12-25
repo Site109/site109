@@ -239,6 +239,18 @@ describe('input, renderer, chunk layer, procedural art & web audio', () => {
     expect(Number.isFinite(pt.x)).toBe(true);
     expect(data.DIFFS.length).toBe(3);
 
+    try {
+      map.setMap('outskirts');
+      const outOp = new Operation(false, 1);
+      outOp.cells[0].hp = 100;
+      outOp.cells[1].hp = 50;
+      outOp.cells[2].hp = 0;
+      outOp.time += 1;
+      renderer.snap({ x: outOp.cells[1].x, y: outOp.cells[1].padY });
+      renderer.frame(outOp, input, 0.2);
+    } finally {
+      map.setMap('site109');
+    }
     const ctx = arena.getContext('2d')!;
     expect(ctx.fillRect).toHaveBeenCalled();
   });
