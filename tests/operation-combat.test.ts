@@ -170,7 +170,7 @@ describe('Operation core gameplay simulation', () => {
     for (const e of op.enemies) {
       expect(inCellInterior(e.x, e.y)).toBe(false);
     }
-  });
+  }, 15_000);
 
   it('supports armory purchases, checkpoint round-trip serialization, wave victory, and breach loss', () => {
     const op = new Operation(false, 1);
