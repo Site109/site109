@@ -812,6 +812,30 @@ canvas { display: block; }
   padding-top: .85rem;
 }
 .settings-grid input { accent-color: var(--hot); max-width: 100%; }
+.settings-about-row {
+  margin-top: 1rem;
+  padding-top: .75rem;
+  border-top: 1px solid #ffffff14;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+.settings-about-meta { color: var(--muted); font: 500 .78rem var(--mono); }
+.about-card { margin: .25rem 0; }
+.about-actions { margin-top: .65rem; }
+.about-link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.35rem;
+  padding: .42rem .9rem;
+  font-size: .86rem;
+  text-decoration: none;
+  border-radius: 3px;
+}
+.about-link-btn.secondary { color: var(--paper); }
+.about-link-btn.flat { color: var(--safe); }
 .pwa-settings { margin-top: 1.25rem; }
 .pwa-card {
   background: #1a2026;

@@ -572,6 +572,17 @@ const en = {
     out_com_reinforce_goc: 'Second echelon rolling down the highway. Press every open flank.',
     out_com_reinforce_site: 'Fresh hostile convoy entering the perimeter road. Hold all lines.',
     out_com_lost2: 'Two outer nodes dark. Hold the last position or we lose the valley.',
+    about_title: 'About',
+    about_lic_badge: 'Open source · AGPL-3.0-only',
+    about_intro: 'Site-109 Lockdown is free and open-source software. Both the client game and the online backend source code are publicly available.',
+    about_source_heading: 'Source code & license',
+    about_agpl_body: 'Licensed under GNU Affero General Public License v3.0 (AGPL-3.0-only). If you interact with this service over a network, you are entitled to receive the complete Corresponding Source code of the running version free of charge from the repository below.',
+    about_repo_btn: 'View source code',
+    about_license_btn: 'AGPL-3.0 license',
+    about_releases_btn: 'Release archives',
+    about_third_party: 'Worldbuilding, official iconography, and bundled fonts remain under their respective licenses:',
+    about_src_code: 'Application & server source',
+    about_src_scp: 'SCP Foundation lore & emblem',
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -1144,6 +1155,17 @@ const zh: Record<keyof typeof en, string> = {
     out_com_reinforce_goc: '第二梯队正沿主干道压上 冲击所有空虚侧翼',
     out_com_reinforce_site: '敌军增援车队正进入外围公路 死守各处阵地',
     out_com_lost2: '两处外围节点失联 守住最后一处据点 否则整条山谷防线崩溃',
+    about_title: '关于',
+    about_lic_badge: '开源软件 · AGPL-3.0-only',
+    about_intro: 'Site-109 Lockdown 为自由开源软件，前端游戏与联机服务端完整源代码均公开提供。',
+    about_source_heading: '源代码与开源协议',
+    about_agpl_body: '本项目源码采用 GNU Affero General Public License v3.0（AGPL-3.0-only）协议发布。凡通过网络与本服务交互的用户，均可从下方仓库免费获取对应版本的完整源代码。',
+    about_repo_btn: '查看源代码',
+    about_license_btn: 'AGPL-3.0 协议',
+    about_releases_btn: '发行版源码包',
+    about_third_party: '世界观设定、官方徽标及内置字体分别遵循其原许可协议：',
+    about_src_code: '客户端与服务端源码',
+    about_src_scp: 'SCP 基金会设定与徽标',
 };
 
 export const STR: Record<Language, Record<string, string>> = { en, zh };
