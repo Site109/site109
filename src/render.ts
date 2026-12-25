@@ -218,6 +218,8 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         ctx.fillStyle = col;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(`PT ${c.label} · ${c.scp}`, c.x, c.padY - 22);
+        ctx.font = `600 11px ${core.FONT}`;
+        ctx.fillText(lost ? 'LOST' : contested ? `${Math.ceil(c.hp)}%` : 'HELD', c.x, c.padY - 6);
         ctx.restore();
       }
     }
@@ -745,7 +747,16 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const r of s.remotePlayers || []) {
       if (r.down) marks.push({ x: r.x, y: r.y, color: Math.sin(time * 10) > 0 ? '#ff5a3c' : '#ffb547', label: r.name.slice(0, 4) });
     }
-    for (const c of s.cells) if (c.charge) marks.push({ x: c.charge.x, y: c.charge.y, color: '#ff5a3c', label: c.label + ' ' + c.charge.fuse.toFixed(0) });
+    if (M.mapId === 'outskirts') {
+      for (const c of s.cells) {
+        const lost = c.hp <= 0;
+        const contested = c.hp > 0 && c.hp < 100;
+        const col = lost ? '#ff5a3c' : contested ? (Math.sin(time * 9) > 0 ? '#f5b841' : '#ffe099') : '#5fd9a6';
+        marks.push({ x: c.x, y: c.padY, color: col, label: contested ? `${c.label} ${Math.ceil(c.hp)}%` : c.label });
+      }
+    } else {
+      for (const c of s.cells) if (c.charge) marks.push({ x: c.charge.x, y: c.charge.y, color: '#ff5a3c', label: c.label + ' ' + c.charge.fuse.toFixed(0) });
+    }
     for (const e of s.enemies) {
       if (e.boss) marks.push({ x: e.x, y: e.y, color: '#ff9a4a', label: '!' });
       else if (e.planting > 0) marks.push({ x: e.x, y: e.y, color: '#ffb070', label: e.target ? e.target.label : '!' });
@@ -851,12 +862,24 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     mini.fillRect(view.x - vw / 2, view.y - vh / 2, vw, vh);
     mini.strokeRect(view.x - vw / 2, view.y - vh / 2, vw, vh);
     for (const c of s.cells) {
-      const col = c.charge ? (Math.sin(time * 10) > 0 ? '#ff5a3c' : '#5a1a14') : c.hp > 0 ? '#7ee0a0' : '#c38bff';
-      mini.fillStyle = col;
-      mini.fillRect(c.x - 60, c.padY, 120, 72);
-      if (c.charge) {
-        mini.strokeStyle = '#ff6246'; mini.lineWidth = 29;
-        core.circle(mini, c.x, c.padY, 95 + Math.sin(time * 6) * 24); mini.stroke();
+      if (M.mapId === 'outskirts') {
+        const lost = c.hp <= 0;
+        const contested = c.hp > 0 && c.hp < 100;
+        const col = lost ? '#ff5a3c' : contested ? (Math.sin(time * 9) > 0 ? '#f5b841' : '#7a5a18') : '#5fd9a6';
+        mini.fillStyle = col;
+        mini.beginPath(); mini.arc(c.x, c.padY, 85, 0, core.TAU); mini.fill();
+        if (contested || lost) {
+          mini.strokeStyle = col; mini.lineWidth = 26;
+          core.circle(mini, c.x, c.padY, 130 + Math.sin(time * 7) * 24); mini.stroke();
+        }
+      } else {
+        const col = c.charge ? (Math.sin(time * 10) > 0 ? '#ff5a3c' : '#5a1a14') : c.hp > 0 ? '#7ee0a0' : '#c38bff';
+        mini.fillStyle = col;
+        mini.fillRect(c.x - 60, c.padY, 120, 72);
+        if (c.charge) {
+          mini.strokeStyle = '#ff6246'; mini.lineWidth = 29;
+          core.circle(mini, c.x, c.padY, 95 + Math.sin(time * 6) * 24); mini.stroke();
+        }
       }
     }
     for (const l of s.lockers || []) { mini.fillStyle = '#7ee0a0'; mini.fillRect(l.x - 24, l.y - 24, 48, 48); }

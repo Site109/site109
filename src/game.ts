@@ -1521,15 +1521,16 @@ export class Operation {
         if (!e.dead && core.dist2(e.x, e.y, c.x, c.padY) <= r2) hostiles++;
       }
       let defenders = this.player.hp > 0 && core.dist2(this.player.x, this.player.y, c.x, c.padY) <= r2 ? 1 : 0;
-      if (!defenders) {
-        for (const a of this.allies) {
-          if (!a.dead && core.dist2(a.x, a.y, c.x, c.padY) <= r2) { defenders = 1; break; }
-        }
+      for (const a of this.allies) {
+        if (!a.dead && core.dist2(a.x, a.y, c.x, c.padY) <= r2) defenders++;
       }
       const prev = c.hp;
       if (hostiles > 0 && defenders === 0 && c.hp > 0) {
         const rate = 5.5 + Math.min(3, hostiles - 1) * 2.5;
         c.hp = Math.max(0, c.hp - rate * dt);
+        if (prev >= 100 && c.hp < 100) {
+          this.notify('alert_point_attack', { c: c.label }, 'danger');
+        }
         if (prev > 0 && c.hp === 0) {
           this.notify('alert_point_lost', { c: c.label }, 'danger');
           this.fx(c.x, c.padY, { type: 'ring', color: '#ff5a3c', radius: 155, duration: 0.9, bright: true });
@@ -1540,8 +1541,10 @@ export class Operation {
           }
         }
       } else if (defenders > 0 && hostiles === 0 && c.hp < 100) {
-        c.hp = Math.min(100, c.hp + 12 * dt);
+        c.hp = Math.min(100, c.hp + (12 + Math.min(2, defenders - 1) * 4) * dt);
         if (prev < 100 && c.hp === 100) {
+          this.credits = this.guard.addCredits(60);
+          this.score = this.guard.addScore(120);
           this.notify('alert_point_secured', { c: c.label }, 'info');
           this.fx(c.x, c.padY, { type: 'ring', color: '#5fd9a6', radius: 145, duration: 0.7, bright: true });
         }

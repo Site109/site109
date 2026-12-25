@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.8.9] - 2026-12-25
+
+### Improved
+- **Capture Points Polish (`src/game.ts`, `src/render.ts`, `src/i18n.ts`)**:
+  - Added off-screen directional edge markers with live percentage, pulsing minimap rings, and in-world `HELD` / `%` / `LOST` status readouts.
+  - Added under-attack notifications (`alert_point_attack`), multi-defender recapture acceleration, and recapture bounty (`+60` credits, `+120` score).
+
 ## [0.8.8] - 2026-12-25
 
 ### Changed

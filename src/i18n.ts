@@ -526,6 +526,7 @@ const en = {
     ,end_points: 'Points held'
     ,end_outskirts_lost: 'Perimeter collapsed'
     ,end_outskirts_lost_d: 'Relay Bunker, LZ-02, and AA-01 fell silent at 04:42. Coalition armor crossed the highway unchecked.'
+    ,alert_point_attack: 'Point {c} under attack'
     ,alert_point_lost: 'Point {c} captured by Coalition'
     ,alert_point_secured: 'Point {c} secured',
     out_com_1a: 'Outskirts Watch online. Headlights moving south on the highway. Engage at Roadblock Alpha.',
@@ -1071,6 +1072,7 @@ const zh: Record<keyof typeof en, string> = {
     ,end_points: '保有据点'
     ,end_outskirts_lost: '外围防线失守'
     ,end_outskirts_lost_d: '04:42 中继站 起降场与防空高地全部失去信号 联盟装甲部队突破公路防线'
+    ,alert_point_attack: '据点 {c} 遭到敌军渗透'
     ,alert_point_lost: '据点 {c} 已被敌军占领'
     ,alert_point_secured: '据点 {c} 已重新控制',
     out_com_1a: '外围哨卡已接通 公路北段出现车队灯光 在阿尔法路障迎击',

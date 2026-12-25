@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.8.9',
+    date: '2026-12-25',
+    title: { en: 'Capture point markers, alerts, and recapture bounty', zh: '据点战态势指示 告警与夺回赏金打磨' },
+    items: {
+      en: [
+        'Added off-screen edge markers, minimap alert rings, and in-world HELD/LOST/% status labels for PT A, B, and C',
+        'Added under-attack warning alert, multi-defender recapture speed bonus, and +60 credit / +120 score bounty on securing a point',
+      ],
+      zh: [
+        '新增全图屏幕边缘据点指引 小地图圆形告警光环 以及地面 HELD/LOST/百分比 状态标识',
+        '新增据点受袭告警 多人协同加速夺回 以及重控据点赏金（+60 补给点 / +120 分）',
+      ],
+    },
+  },
+  {
     version: '0.8.8',
     date: '2026-12-25',
     title: { en: 'Outskirts rooms, dispersed points, and radio chatter', zh: '郊外建筑房间化 据点分散与专属电台' },
