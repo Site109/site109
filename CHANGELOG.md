@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.7] - 2026-12-25
+
+### Added
+- **About Page (`index.html`, `css/main.css`, `src/session.ts`, `src/ui.ts`, `src/i18n.ts`)**:
+  - Added an always-visible About entry at the bottom of Settings opening a dedicated bilingual About sheet with version info, AGPL-3.0-only source-code disclosure, links to the GitHub repository, license file, and release archives, plus SCP (CC BY-SA 3.0) and font (SIL OFL 1.1) attributions.
+
 ## [0.9.6] - 2026-12-25
 
 ### Changed

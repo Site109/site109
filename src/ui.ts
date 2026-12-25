@@ -136,8 +136,9 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const from = session.state;
     session.state = state;
     document.body.classList.toggle('playing', state === 'play');
-    const menuBackground = ['brief', 'coop', 'manual', 'settings', 'credits', 'account', 'leaderboard', 'changelog', 'announcements'].includes(state)
+    const menuBackground = ['brief', 'coop', 'manual', 'settings', 'about', 'credits', 'account', 'leaderboard', 'changelog', 'announcements'].includes(state)
       && !(state === 'settings' && settingsFrom === 'pause')
+      && !(state === 'about' && settingsFrom === 'pause')
       && !(state === 'leaderboard' && leaderboardFrom === 'report')
       && !(state === 'changelog' && changelogFrom === 'settings' && settingsFrom === 'pause');
     const active = state === 'play' ? null : $(state);
@@ -933,6 +934,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     leaderboard.load();
   });
   on('settings-open', () => { settingsFrom = 'menu'; show('settings', 'master'); });
+  on('settings-about', () => {
+    $('about-version').textContent = 'v' + APP_VERSION;
+    show('about');
+  });
   on('changelog-open', () => { changelogFrom = 'menu'; show('changelog'); });
   on('announcements-open', () => {
     announcements.render();
@@ -1179,12 +1184,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (id === 'coop' && !run && coop.connected) coop.disconnect();
     if (id === 'settings' && settingsFrom === 'pause') show('pause', 'pause-settings');
     else if (id === 'leaderboard' && leaderboardFrom === 'report') show('report', 'report-leaderboard');
+    else if (id === 'about') show('settings', 'settings-about');
     else if (id === 'changelog' && changelogFrom === 'settings') show('settings', 'settings-changelog');
     else show('menu', id === 'brief' ? 'begin' : id + '-open');
   }
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.close;
-    if (id === 'settings' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog' || id === 'announcements' || id === 'proposals' || id === 'coop') closeOverlay(id);
+    if (id === 'settings' || id === 'about' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog' || id === 'announcements' || id === 'proposals' || id === 'coop') closeOverlay(id);
   }, { signal }));
   document.querySelectorAll<HTMLButtonElement>('#hud-orders [data-order]').forEach(btn => btn.addEventListener('click', () => {
     const order = btn.dataset.order;
@@ -1255,7 +1261,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const state = session.state;
     if (state === 'play') show('pause', 'resume');
     else if (state === 'pause') show('play');
-    else if (state === 'brief' || state === 'settings' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog' || state === 'announcements' || state === 'proposals' || state === 'coop') closeOverlay(state);
+    else if (state === 'brief' || state === 'settings' || state === 'about' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog' || state === 'announcements' || state === 'proposals' || state === 'coop') closeOverlay(state);
   }
 
   // Inputs handle their own arrow keys and still allow Escape to close the current screen.

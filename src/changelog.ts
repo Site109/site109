@@ -7,6 +7,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.7',
+    date: '2026-12-25',
+    title: { en: 'Add About page with AGPL source disclosure', zh: '设置内新增关于页并公开 AGPL 源码信息' },
+    items: {
+      en: ['Added an About page accessible from Settings displaying the app version, AGPL-3.0-only notice, source repository, license text, release archives, and third-party attributions'],
+      zh: ['在设置底部常驻新增关于页 展示当前版本 AGPL-3.0-only 开源声明 源码仓库 协议全文 发行版源码包及第三方许可署名'],
+    },
+  },
+  {
     version: '0.9.6',
     date: '2026-12-25',
     title: { en: 'Weathered Soviet-styled Site-109 interior', zh: 'Site-109 站点内部破败化与苏联红元素装点' },
