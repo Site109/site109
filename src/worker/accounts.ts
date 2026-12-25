@@ -45,6 +45,7 @@ import {
 import * as data from '../data';
 import { coopRoomConnect, coopRoomCreate, coopRoomsList } from './accounts-coop';
 import { getAnnouncements, getPushKey, sendPushBroadcast, subscribePush, unsubscribePush } from './accounts-notices';
+import { getSilentFlags } from './accounts-flags';
 import { commentProposal, createProposal, getProposalDetail, getProposals, voteProposal } from './accounts-proposals';
 export { DefenseRoom } from './coop-room';
 
@@ -1118,6 +1119,9 @@ export default {
       }
       if (path === '/api/announcements' && request.method === 'GET') {
         return await getAnnouncements(env.ACCOUNTS_DB);
+      }
+      if (path === '/api/flags' && request.method === 'GET') {
+        return await getSilentFlags(env.ACCOUNTS_DB);
       }
       if (path === '/api/proposals') {
         if (request.method === 'GET') return await getProposals(request, env, { sessionUser });

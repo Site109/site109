@@ -590,4 +590,18 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     expect(detail.proposal.commentCount).toBe(1);
     expect(detail.comments.length).toBe(1);
   });
+
+  it('serves enabled runtime silent flags from D1', async () => {
+    const { env, db } = createEnv();
+    const empty = await worker.fetch(new Request('https://site109.click/api/flags'), env);
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toEqual({ flags: {} });
+
+    await db.prepare(
+      'INSERT INTO silent_flags (key, enabled, payload_json, updated_at) VALUES (?1, ?2, ?3, ?4)',
+    ).bind('alpha_drop', 1, JSON.stringify({ level: 2 }), Date.now()).run();
+    const res = await worker.fetch(new Request('https://site109.click/api/flags'), env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ flags: { alpha_drop: { enabled: true, payload: { level: 2 } } } });
+  });
 });

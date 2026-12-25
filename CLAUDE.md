@@ -49,3 +49,9 @@ Node 20.19+ or 22.12+. `npm ci` installs Vite, TypeScript, and Vitest.
 ## License constraints
 
 The source code is licensed under **GNU AGPLv3** (`AGPL-3.0-only`, see `LICENSE`). Content derives from the SCP Wiki under CC BY-SA 3.0. The README lists the logo attribution requirements. `public/icons/seal.svg` keeps the official path geometry, so display variants may only change color, size and padding.
+
+## Secret Updates (Silent Drops)
+
+- Unannounced design changes are staged on the `secret` branch with **no** version bump in `package.json` and **no** entries in `src/changelog.ts` or `CHANGELOG.md`.
+- When a public release updates `package.json` on `main`, `.github/workflows/blend-secret.yml` automatically attempts a clean merge of `origin/secret` into `main` (skipping cleanly on conflict) so secret updates ride out inside the public release without a dedicated version record.
+- For runtime silent activation, store flags in D1 `silent_flags` (`migrations/0010_silent_flags.sql`), served by `GET /api/flags` and read on the client via `src/silent-flags.ts`.
