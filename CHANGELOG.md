@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.3] - 2026-12-25
+
+### Added
+- **Outskirts Soviet Crimson Accents (`src/map-render.ts`, `src/map-outskirts.ts`)**:
+  - Added weathered crimson five-pointed stars with faded gold trim on key concrete/tarmac pads, Cyrillic tactical stencils (`КПП-АЛЬФА`, `СЕКТОР-09`, `АНГАР-3`, `ПОСТ ПВО-01`), crimson warning stripes, steel-pole marker pennants, and muted signal-red snow lighting.
+
 ## [0.9.2] - 2026-12-25
 
 ### Fixed

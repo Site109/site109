@@ -103,7 +103,84 @@ const OUTSKIRTS_LABELS: MapLabel[] = [
   { t: 'AMMO BUNKER', x: 17, y: 104, s: 13, color: '#d8c29872' },
   { t: 'TRIAGE CLINIC', x: 80, y: 105, s: 13, color: '#a6f0e475' },
   { t: 'AA-01 RIDGE  C', x: 132, y: 110, s: 14, color: '#ffb56b78' },
+  { t: 'КПП-АЛЬФА', x: 48, y: 15.2, s: 11, color: 'rgba(186,58,52,0.34)' },
+  { t: 'СЕКТОР-09', x: 48, y: 56.2, s: 12, color: 'rgba(186,58,52,0.28)' },
+  { t: 'АНГАР-3', x: 137, y: 47.4, s: 12, color: 'rgba(186,58,52,0.32)' },
+  { t: 'ПОСТ ПВО-01', x: 132, y: 112.2, s: 11, color: 'rgba(186,58,52,0.34)' },
 ];
+
+function drawSovietStar(g: CanvasRenderingContext2D, cx: number, cy: number, outerR: number, alpha = 0.24) {
+  const innerR = outerR * 0.4;
+  g.save();
+  g.translate(cx, cy);
+  g.globalAlpha = alpha;
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? outerR : innerR;
+    if (i === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  g.closePath();
+  g.fillStyle = '#a82d2d';
+  g.fill();
+  g.strokeStyle = '#d0a856';
+  g.lineWidth = Math.max(1, outerR * 0.06);
+  g.stroke();
+  g.restore();
+}
+
+function drawOutskirtsSovietDecor(g: CanvasRenderingContext2D, T: number, x0: number, y0: number, x1: number, y1: number) {
+  // Weathered crimson five-pointed stars painted on concrete/tarmac pads
+  const stars: [number, number, number, number][] = [
+    [48, 12.8, 34, 0.22],
+    [48, 54, 48, 0.16],
+    [139, 16, 56, 0.2],
+    [137, 42, 42, 0.18],
+    [132, 106, 40, 0.2],
+  ];
+  for (const [tx, ty, r, a] of stars) {
+    const cx = tx * T, cy = ty * T;
+    if (cx + r < x0 || cx - r > x1 || cy + r < y0 || cy - r > y1) continue;
+    drawSovietStar(g, cx, cy, r, a);
+  }
+  // Faded crimson tactical warning bars along the checkpoint & bunker approaches
+  const bands: [number, number, number, number][] = [
+    [38, 22.7, 20, 0.24],
+    [38, 37.3, 20, 0.24],
+    [122, 35.6, 30, 0.24],
+  ];
+  for (const [bx, by, bw, bh] of bands) {
+    const rx = bx * T, ry = by * T, rw = bw * T, rh = bh * T;
+    if (rx + rw < x0 || rx > x1 || ry + rh < y0 || ry > y1) continue;
+    g.fillStyle = 'rgba(168,45,45,0.28)';
+    g.fillRect(rx, ry, rw, rh);
+    g.fillStyle = 'rgba(208,168,86,0.18)';
+    g.fillRect(rx, ry + rh, rw, 2);
+  }
+  // Weathered crimson marker pennants planted at strategic corners
+  const flags: [number, number][] = [
+    [36.8, 17.5], [58.8, 17.5],
+    [82, 15.2], [128, 8.8], [121, 100.8],
+  ];
+  for (const [fx, fy] of flags) {
+    const x = fx * T, y = fy * T;
+    if (x + 28 < x0 || x - 8 > x1 || y + 18 < y0 || y - 22 > y1) continue;
+    g.fillStyle = 'rgba(0,0,0,0.32)';
+    g.fillRect(x + 2, y + 2, 18, 3);
+    g.fillStyle = '#353c42';
+    g.fillRect(x - 1, y - 20, 2.5, 22);
+    g.fillStyle = '#9e2b2b';
+    g.beginPath();
+    g.moveTo(x + 1.5, y - 20);
+    g.lineTo(x + 20, y - 14);
+    g.lineTo(x + 1.5, y - 8);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#cfa44c';
+    g.fillRect(x + 4, y - 15.5, 4, 3);
+  }
+}
 
 const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
 
@@ -1063,7 +1140,9 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       g.fillRect(tx0 * T, ty0 * T, (tx1 - tx0 + 1) * T, (ty1 - ty0 + 1) * T);
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (tiles[idx(x, y)] !== 1) paintTile(g, x, y, ftype[idx(x, y)]);
       const isOutskirts = src.mapId === 'outskirts';
-      if (!isOutskirts) {
+      if (isOutskirts) {
+        drawOutskirtsSovietDecor(g, T, x0, y0, x1, y1);
+      } else {
         for (const d of decor) if (d.x1 >= x0 && d.x0 <= x1 && d.y1 >= y0 && d.y0 <= y1) d.draw(g);
         if (logoStamp && logo.x + logo.r >= x0 && logo.x - logo.r <= x1 && logo.y + logo.r >= y0 && logo.y - logo.r <= y1) {
           g.globalAlpha = 0.075;

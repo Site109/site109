@@ -7,6 +7,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.3',
+    date: '2026-12-25',
+    title: { en: 'Outskirts weathered red-star landmarks', zh: '郊外战区融入苏联红色地标元素' },
+    items: {
+      en: [
+        'Added weathered crimson five-pointed stars, gold-trimmed warning bars, Cyrillic tactical stencils, crimson marker pennants, and subtle signal-red snow lighting to Outskirts',
+      ],
+      zh: [
+        '为郊外雪地战区融入斑驳红星地标 金边红色警戒带 俄文战术印记 暗红三角旗标与雪地信号红灯氛围光',
+      ],
+    },
+  },
+  {
     version: '0.9.2',
     date: '2026-12-25',
     title: { en: 'Fix Proposals modal close and Escape handling', zh: '修复议案看板无法关闭的问题' },

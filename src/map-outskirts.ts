@@ -300,7 +300,7 @@ export function buildOutskirtsLayout(ctx: OutskirtsBuildCtx): OutskirtsLayout {
 
   const lampSpecs: [number, number, number, string, number, number?][] = [
     [43, 6, 260, '#c9dcff', 0.72], [53, 6, 260, '#c9dcff', 0.72],
-    [29, 18, 220, '#ffe2bf', 0.8], [48, 16, 270, '#ffd29b', 0.75, 1],
+    [29, 18, 220, '#ffe2bf', 0.8], [48, 16, 260, '#e05a4f', 0.56, 1],
     [36, 24, 240, '#dce8ff', 0.8], [48, 28, 320, '#ffe2bf', 0.92], [60, 24, 240, '#dce8ff', 0.8],
     [48, 54, 260, '#ffd59a', 0.75],
     [88, 24, 280, '#8fe2ff', 0.85], [96, 28, 220, '#a6d2ff', 0.7],
@@ -310,7 +310,7 @@ export function buildOutskirtsLayout(ctx: OutskirtsBuildCtx): OutskirtsLayout {
     [15, 80, 250, '#ffb56b', 0.78], [48, 78, 270, '#dce8ff', 0.8],
     [78, 82, 260, '#ffd498', 0.78], [130, 80, 270, '#dce8ff', 0.76],
     [17, 105, 240, '#d8c298', 0.76], [80, 105, 260, '#9ae6de', 0.82],
-    [132, 108, 280, '#ffb469', 0.85],
+    [132, 108, 260, '#e05a4f', 0.58],
   ];
 
   const beacons: Point[] = [
