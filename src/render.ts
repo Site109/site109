@@ -825,7 +825,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   }
 
   function minimap(s: Operation, time: number) {
-    if (lastRadarTime >= 0 && time >= lastRadarTime && time - lastRadarTime < 0.045) return;
+    if (Math.abs(time - lastRadarTime) < 0.045) return;
     lastRadarTime = time;
     const w = radar.width, h = radar.height;
     mini.setTransform(1, 0, 0, 1, 0, 0);
