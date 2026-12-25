@@ -3,7 +3,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-const baseUrl = (process.env.E2E_URL || 'http://127.0.0.1:4173/').replace(//?$/, '/');
+const rawUrl = process.env.E2E_URL || 'http://127.0.0.1:4173/';
+const baseUrl = rawUrl.endsWith('/') ? rawUrl : rawUrl + '/';
 const checkLiveApi = process.env.E2E_CHECK_API === '1';
 const artifactDir = 'e2e-artifacts';
 mkdirSync(artifactDir, { recursive: true });
@@ -23,7 +24,7 @@ page.on('console', msg => {
   if (msg.type() !== 'error') return;
   const text = msg.text();
   // Local static vite preview does not mount the Cloudflare Worker /api/* endpoints.
-  if (!checkLiveApi && (//api//.test(text) || /Failed to load resource: the server responded with a status of 404/.test(text))) {
+  if (!checkLiveApi && (text.includes('/api/') || text.includes('status of 404'))) {
     return;
   }
   consoleErrors.push(text);
