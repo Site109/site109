@@ -1898,3 +1898,27 @@ body.low-perf *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+.prop-list { display: flex; flex-direction: column; gap: .7rem; margin-top: .5rem; }
+.prop-filters { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .25rem; }
+.prop-filter-btn[aria-pressed="true"] { background: rgba(233,162,59,0.2); color: var(--amber, #e9a23b); }
+.prop-card { background: rgba(255,255,255,0.035); border-radius: 6px; padding: .8rem .9rem; display: flex; flex-direction: column; gap: .4rem; }
+.prop-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .72rem; color: var(--muted); }
+.prop-code { font-family: var(--mono); color: #9ec8ff; }
+.prop-badge { background: rgba(255,255,255,0.08); padding: .1rem .4rem; border-radius: 3px; font-size: .7rem; }
+.prop-title { font-size: .96rem; margin: 0; color: var(--ink, #eef1f4); }
+.prop-body { font-size: .82rem; line-height: 1.45; margin: 0; color: var(--muted); white-space: pre-wrap; }
+.prop-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .2rem; }
+.prop-vote { font-size: .78rem; padding: .28rem .58rem; background: rgba(255,255,255,0.05); border-radius: 4px; }
+.prop-vote[data-active="true"] { background: rgba(95,217,166,0.2); color: #7ee0a0; }
+.prop-compose { background: rgba(255,255,255,0.04); border-radius: 6px; padding: .8rem; margin-bottom: .6rem; }
+.prop-form { display: flex; flex-direction: column; gap: .5rem; }
+.prop-form input, .prop-form textarea, .prop-select, .prop-reply input {
+  background: rgba(10,12,15,0.65); color: #eef1f4; border: none; border-radius: 4px; padding: .48rem .65rem; font: inherit; font-size: .84rem;
+}
+.prop-comments { margin-top: .45rem; padding-top: .5rem; background: rgba(0,0,0,0.2); border-radius: 4px; padding: .55rem .65rem; display: flex; flex-direction: column; gap: .45rem; }
+.prop-comment-row strong { font-size: .72rem; color: var(--muted); }
+.prop-comment-row p { margin: .15rem 0 0; font-size: .8rem; line-height: 1.4; white-space: pre-wrap; }
+.prop-reply { display: flex; gap: .45rem; margin-top: .25rem; }
+.prop-reply input { flex: 1; }
+.prop-hint { font-size: .8rem; color: var(--muted); margin: .25rem 0; }

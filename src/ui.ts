@@ -2,6 +2,7 @@ import { mountAccount } from './account';
 import { sanitizeCheckpoint, toGameMode } from './account-contract';
 import type { GameMode, RunCheckpoint } from './account-contract';
 import { mountAnnouncements } from './announcements';
+import { mountProposals } from './proposals';
 import { audio } from './audio';
 import { CoopClient } from './coop';
 import { COOP_MAX_PLAYERS, normalizeRoomCode, sanitizeCallsign } from './coop-protocol';
@@ -533,6 +534,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     badge.textContent = count > 9 ? '9+' : String(count);
   };
   const announcements = mountAnnouncements($('announcements-list'), $('announcements-status'), updateAnnouncementsBadge);
+  const proposals = mountProposals($('proposals-list'), $('proposals-status'), $('proposals-compose'), () => account.username !== null);
 
   const stats = (id: string, values: readonly (readonly [string, number | string])[]) => renderStatsGrid($(id), values);
 
@@ -946,6 +948,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       if (session.state === 'announcements') announcements.render();
     });
   });
+  on('proposals-open', () => {
+    proposals.render();
+    show('proposals');
+    void proposals.load();
+  });
+  on('proposals-refresh', () => { void proposals.load(); });
+  on('proposals-new', () => { proposals.toggleComposer(); });
   on('credits-open', () => show('credits'));
   on('pause-open', () => show('pause', 'resume'));
   on('resume', () => show('play'));

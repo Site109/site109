@@ -533,4 +533,61 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
       body: JSON.stringify({}),
     }), env)).status).toBe(409);
   });
+
+  it('supports public proposals listing, creation, voting, and comments', async () => {
+    const env = createWorkerEnv();
+    const reg = await worker.fetch(new Request('https://site109.click/api/account', {
+      method: 'POST',
+      headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'register', username: 'PropUser', password: 'password123' }),
+    }), env);
+    expect(reg.status).toBe(200);
+    const cookie = reg.headers.get('Set-Cookie')!.split(';')[0];
+    const authHeaders = { Origin: 'https://site109.click', 'Content-Type': 'application/json', Cookie: cookie };
+
+    const createRes = await worker.fetch(new Request('https://site109.click/api/proposals', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ category: 'map', title: 'Add night optics', body: 'Optional thermal scope for Outskirts highway fights.' }),
+    }), env);
+    expect(createRes.status).toBe(201);
+    const created = await createRes.json() as { proposal: { id: string; code: string; upvotes: number; myVote: number } };
+    expect(created.proposal.code).toBe('PROP-001');
+    expect(created.proposal.upvotes).toBe(1);
+
+    const listRes = await worker.fetch(new Request('https://site109.click/api/proposals', { headers: { Cookie: cookie } }), env);
+    expect(listRes.status).toBe(200);
+    const list = await listRes.json() as { items: Array<{ id: string }> };
+    expect(list.items.length).toBe(1);
+
+    const voteDown = await worker.fetch(new Request(`https://site109.click/api/proposals/${created.proposal.id}/vote`, {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({ vote: -1 }),
+    }), env);
+    expect(voteDown.status).toBe(200);
+    const voted = await voteDown.json() as { upvotes: number; downvotes: number; myVote: number };
+    expect(voted.upvotes).toBe(0);
+    expect(voted.downvotes).toBe(1);
+
+    const voteClear = await worker.fetch(new Request(`https://site109.click/api/proposals/${created.proposal.id}/vote`, {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({ vote: 0 }),
+    }), env);
+    expect(voteClear.status).toBe(200);
+
+    const cmtRes = await worker.fetch(new Request(`https://site109.click/api/proposals/${created.proposal.id}/comments`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ body: 'Sounds great for dusk waves.' }),
+    }), env);
+    expect(cmtRes.status).toBe(201);
+
+    const detailRes = await worker.fetch(new Request(`https://site109.click/api/proposals/${created.proposal.id}'), env);
+    expect(detailRes.status).toBe(200);
+    const detail = await detailRes.json() as { proposal: { commentCount: number }; comments: Array<{ body: string }> };
+    expect(detail.proposal.commentCount).toBe(1);
+    expect(detail.comments.length).toBe(1);
+  });
 });

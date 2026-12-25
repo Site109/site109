@@ -22,6 +22,47 @@ export interface AnnouncementsResponse {
   serverTime: number;
 }
 
+export type ProposalCategory = 'gameplay' | 'map' | 'weapon' | 'ui' | 'other';
+export type ProposalStatus = 'open' | 'accepted' | 'shipped' | 'declined';
+
+export interface ProposalItem {
+  id: string;
+  code: string;
+  category: ProposalCategory;
+  status: ProposalStatus;
+  title: string;
+  body: string;
+  authorName: string;
+  upvotes: number;
+  downvotes: number;
+  commentCount: number;
+  myVote: -1 | 0 | 1;
+  createdAt: number;
+}
+
+export interface ProposalComment {
+  id: string;
+  authorName: string;
+  body: string;
+  createdAt: number;
+}
+
+export interface ProposalsResponse {
+  items: ProposalItem[];
+  serverTime: number;
+}
+
+export interface ProposalDetailResponse {
+  proposal: ProposalItem;
+  comments: ProposalComment[];
+}
+
+export interface ProposalVoteResponse {
+  upvotes: number;
+  downvotes: number;
+  myVote: -1 | 0 | 1;
+}
+
 export type GameMode = 'operation' | 'endless' | 'collective' | 'collective_endless';
 export type DifficultyKey = 'safe' | 'euclid' | 'keter';
 export type RunOutcome = 'win' | 'kia' | 'lost';

@@ -90,6 +90,7 @@
         <button type="button" class="lobby-nav-tab" id="leaderboard-open" data-i18n="menu_leaderboard" hidden></button>
         <button type="button" class="lobby-nav-tab" id="changelog-open" data-i18n="menu_changelog"></button>
         <button type="button" class="lobby-nav-tab" id="announcements-open"><span data-i18n="menu_announcements"></span><span class="nav-badge" id="announcements-badge" hidden></span></button>
+        <button type="button" class="lobby-nav-tab" id="proposals-open" data-i18n="menu_proposals"></button>
         <button type="button" class="lobby-nav-tab" id="credits-open" data-i18n="menu_credits"></button>
       </nav>
 
@@ -555,6 +556,22 @@
       </header>
       <div id="announcements-list" class="ann-list"></div>
       <p class="account-status" id="announcements-status" role="status" hidden></p>
+    </div>
+  </section>
+
+  <section id="proposals" class="screen overlay ui-layer" aria-labelledby="proposals-title" hidden>
+    <div class="sheet">
+      <header class="sheet-header">
+        <div><p class="eyebrow" data-i18n="prop_eyebrow"></p><h2 id="proposals-title" data-i18n="menu_proposals"></h2></div>
+        <div class="lb-head-actions">
+          <button type="button" class="secondary" id="proposals-new" data-i18n="prop_new"></button>
+          <button type="button" class="flat" id="proposals-refresh" data-i18n="lb_refresh"></button>
+          <button type="button" class="flat" data-close="proposals" data-i18n="close"></button>
+        </div>
+      </header>
+      <div id="proposals-compose" class="prop-compose" hidden></div>
+      <p class="account-status" id="proposals-status" role="status" hidden></p>
+      <div id="proposals-list" class="prop-list"></div>
     </div>
   </section>
 

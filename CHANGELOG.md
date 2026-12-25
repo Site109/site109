@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.0] - 2026-12-25
+
+### Added
+- **Proposals Feedback Board (`migrations/0009_proposals.sql`, `src/worker/accounts-proposals.ts`, `src/proposals.ts`, `src/account-contract.ts`, `src/ui.ts`, `index.html`, `css/main.css`, `src/i18n.ts`)**:
+  - Added D1 tables `proposals`, `proposal_votes`, and `proposal_comments`.
+  - Added `GET /api/proposals`, `POST /api/proposals`, `GET /api/proposals/:id`, `PUT /api/proposals/:id/vote`, and `POST /api/proposals/:id/comments`.
+  - Added lobby `Proposals` tab and modal with category filtering, proposal composer, vote toggling, and expandable comment threads.
+
 ## [0.8.9] - 2026-12-25
 
 ### Improved

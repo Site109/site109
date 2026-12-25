@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.0',
+    date: '2026-12-25',
+    title: { en: 'Public Proposals feedback board', zh: '上线公开议案意见看板系统' },
+    items: {
+      en: [
+        'Added Proposals board backed by D1 (migrations/0009_proposals.sql) allowing signed-in players to publish proposals, cast support/oppose votes, and comment',
+        'Added Proposals tab in the lobby navigation and dedicated bilingual UI controller',
+      ],
+      zh: [
+        '新增基于 D1 的议案系统（migrations/0009_proposals.sql） 注册玩家可发表议案 赞成/反对表决并展开评论交流',
+        '大厅导航新增议案入口与双语看板界面',
+      ],
+    },
+  },
+  {
     version: '0.8.9',
     date: '2026-12-25',
     title: { en: 'Capture point markers, alerts, and recapture bounty', zh: '据点战态势指示 告警与夺回赏金打磨' },

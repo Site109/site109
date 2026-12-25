@@ -45,6 +45,7 @@ import {
 import * as data from '../data';
 import { coopRoomConnect, coopRoomCreate, coopRoomsList } from './accounts-coop';
 import { getAnnouncements, getPushKey, sendPushBroadcast, subscribePush, unsubscribePush } from './accounts-notices';
+import { commentProposal, createProposal, getProposalDetail, getProposals, voteProposal } from './accounts-proposals';
 export { DefenseRoom } from './coop-room';
 
 declare const __APP_VERSION__: string | undefined;
@@ -1117,6 +1118,20 @@ export default {
       }
       if (path === '/api/announcements' && request.method === 'GET') {
         return await getAnnouncements(env.ACCOUNTS_DB);
+      }
+      if (path === '/api/proposals') {
+        if (request.method === 'GET') return await getProposals(request, env, { sessionUser });
+        if (request.method === 'POST') return await createProposal(request, env, { sameOrigin, readBody, sessionUser, requireActiveUser, failure });
+        return failure('invalid_request', 405, { Allow: 'GET, POST' });
+      }
+      const propMatch = /^\/api\/proposals\/([a-zA-Z0-9-]+)(?:\/(vote|comments))?$/.exec(path);
+      if (propMatch) {
+        const [, propId, sub] = propMatch;
+        const deps = { sameOrigin, readBody, sessionUser, requireActiveUser, failure };
+        if (!sub && request.method === 'GET') return await getProposalDetail(request, env, propId, deps);
+        if (sub === 'vote' && request.method === 'PUT') return await voteProposal(request, env, propId, deps);
+        if (sub === 'comments' && request.method === 'POST') return await commentProposal(request, env, propId, deps);
+        return failure('invalid_request', 405);
       }
       if (path === '/api/push/key' && request.method === 'GET') {
         return getPushKey(env);
