@@ -206,6 +206,7 @@ const en = {
     set_hints: 'Tutorial hints',
     set_rumble: 'Controller vibration',
     set_clean_hud: 'Hide non-essential HUD',
+    set_low_perf: 'Low-end performance mode',
     set_lang: 'Language',
 
     man_title: 'Field manual',
@@ -733,6 +734,7 @@ const zh: Record<keyof typeof en, string> = {
     set_hints: '新手提示',
     set_rumble: '手柄振动',
     set_clean_hud: '隐藏非必要 HUD',
+    set_low_perf: '低性能兼容模式',
     set_lang: '语言',
 
     man_title: '战地手册',

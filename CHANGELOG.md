@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.8.6] - 2026-12-25
+
+### Added
+- **Low-end Performance Mode (`src/core.ts`, `src/account-contract.ts`, `src/render.ts`, `src/fx.ts`, `src/map.ts`, `src/ui.ts`, `index.html`, `src/i18n.ts`)**:
+  - Added optional `lowPerf` checkbox in Settings (synced with cloud settings without schema migration).
+  - When enabled: caps canvas DPR to `1`, replaces the offscreen `lightCanvas` multiply pass with a lightweight flat tint, skips decorative vignette fill, lowers floor cache scale to `0.75x`, skips dynamic particle lights and halves spark bursts, and throttles minimap redraws to ~10 Hz.
+
 ## [0.8.5] - 2026-12-25
 
 ### Performance

@@ -102,7 +102,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function syncSettingInputs() {
     document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(input => {
       const key = input.dataset.setting;
-      if (key === 'dmgNums' || key === 'hints' || key === 'rumble' || key === 'cleanHud') {
+      if (key === 'dmgNums' || key === 'hints' || key === 'rumble' || key === 'cleanHud' || key === 'lowPerf') {
         input.checked = core.settings[key];
       } else if (key === 'master' || key === 'music' || key === 'sfx' || key === 'shake') {
         input.value = String(core.settings[key]);
@@ -1198,11 +1198,12 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   document.body.classList.toggle('clean-hud', core.settings.cleanHud);
   document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(input => {
     const key = input.dataset.setting;
-    if (key === 'dmgNums' || key === 'hints' || key === 'rumble' || key === 'cleanHud') {
+    if (key === 'dmgNums' || key === 'hints' || key === 'rumble' || key === 'cleanHud' || key === 'lowPerf') {
       input.checked = core.settings[key];
       input.addEventListener('input', () => {
         core.settings[key] = input.checked;
         if (key === 'cleanHud') document.body.classList.toggle('clean-hud', input.checked);
+        if (key === 'lowPerf') window.dispatchEvent(new Event('resize'));
         core.saveSettings();
         syncSettingsToCloud();
       }, { signal });

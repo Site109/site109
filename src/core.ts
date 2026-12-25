@@ -159,11 +159,12 @@ export interface Settings {
   hints: boolean;
   rumble: boolean;
   cleanHud: boolean;
+  lowPerf: boolean;
 }
 
 const defaults: Settings = {
   master: 0.8, music: 0.55, sfx: 0.85, shake: 1, dmgNums: true, lang: 'en', difficulty: 1,
-  hints: true, rumble: true, cleanHud: false,
+  hints: true, rumble: true, cleanHud: false, lowPerf: false,
 };
 
 function sanitizeSettingsObject(raw: unknown, fallback: Settings): Settings {
@@ -174,7 +175,7 @@ function sanitizeSettingsObject(raw: unknown, fallback: Settings): Settings {
     const value = saved[key];
     if (typeof value === 'number' && Number.isFinite(value)) result[key] = value;
   }
-  for (const key of ['dmgNums', 'hints', 'rumble', 'cleanHud'] as const) {
+  for (const key of ['dmgNums', 'hints', 'rumble', 'cleanHud', 'lowPerf'] as const) {
     const value = saved[key];
     if (typeof value === 'boolean') result[key] = value;
   }

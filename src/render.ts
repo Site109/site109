@@ -72,7 +72,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     lightScale = mobileMode ? 0.36 : 0.5;
     view.w = window.innerWidth;
     view.h = window.innerHeight;
-    view.dpr = Math.min(window.devicePixelRatio || 1, mobileMode ? 1.25 : 2);
+    view.dpr = core.settings.lowPerf ? 1 : Math.min(window.devicePixelRatio || 1, mobileMode ? 1.25 : 2);
     canvas.width = Math.round(view.w * view.dpr);
     canvas.height = Math.round(view.h * view.dpr);
     lc.width = Math.ceil(view.w * lightScale) + 2;
@@ -392,6 +392,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
 
   /* Light buffer, multiplied over the scene */
   function lighting(s: Scene, time: number, attract: boolean) {
+    if (core.settings.lowPerf) {
+      ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+      ctx.fillStyle = 'rgba(10,14,22,0.16)';
+      ctx.fillRect(0, 0, view.w, view.h);
+      return;
+    }
     const W = lc.width, H = lc.height;
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = 'source-over';
@@ -673,8 +679,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     const { w, h } = view;
     const p = s.player;
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, w, h);
+    if (!core.settings.lowPerf) {
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, w, h);
+    }
     if (!p) return;
     const lim = s.healthLimit || 100;
     const low = p.hp > 0 && p.hp < lim * 0.3 ? (0.5 + 0.5 * Math.sin(time * 6)) * (1 - p.hp / (lim * 0.3)) : 0;
@@ -825,7 +833,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   }
 
   function minimap(s: Operation, time: number) {
-    if (Math.abs(time - lastRadarTime) < 0.045) return;
+    if (Math.abs(time - lastRadarTime) < (core.settings.lowPerf ? 0.1 : 0.045)) return;
     lastRadarTime = time;
     const w = radar.width, h = radar.height;
     mini.setTransform(1, 0, 0, 1, 0, 0);

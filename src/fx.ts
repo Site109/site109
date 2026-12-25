@@ -94,13 +94,15 @@ export const fx: Effects = (() => {
   };
 
   const light: Effects['light'] = function (x, y, r, color, life, intensity = 1) {
+    if (core.settings.lowPerf) return;
     if (lights.length > 90) lights.shift();
     lights.push({ x, y, r, color, life, max: life, i: intensity });
   };
 
   /* presets */
   const sparks: Effects['sparks'] = function (x, y, color, n = 6, speed = 260, angle, spread = Math.PI) {
-    for (let i = 0; i < n; i++) {
+    const count = core.settings.lowPerf ? Math.max(1, Math.ceil(n * 0.45)) : n;
+    for (let i = 0; i < count; i++) {
       const a = angle === undefined ? Math.random() * core.TAU : angle + core.rand(-spread, spread);
       const v = core.rand(speed * 0.3, speed);
       F.add({ t: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.12, 0.38), color, size: core.rand(1, 2), drag: 5 });

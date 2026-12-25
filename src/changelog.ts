@@ -7,6 +7,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.8.6',
+    date: '2026-12-25',
+    title: { en: 'Low-end performance compatibility mode', zh: '新增低性能兼容模式设置' },
+    items: {
+      en: [
+        'Added optional Low-end performance mode toggle in Settings (caps DPR to 1x, bypasses offscreen lightmap multiply pass and vignette, lowers floor cache scale to 0.75x, trims dynamic lights and sparks, and throttles minimap to 10 Hz)',
+      ],
+      zh: [
+        '设置页新增低性能兼容模式开关 开启后自动锁 1x 分辨率 跳过离屏光照合成与暗角 降低地面缓存倍率至 0.75x 裁剪动态光与火花粒子 并将小地图节流至 10 Hz',
+      ],
+    },
+  },
+  {
     version: '0.8.5',
     date: '2026-12-25',
     title: { en: 'High-leverage rendering and memory optimizations', zh: '高杠杆渲染与内存占用优化' },
