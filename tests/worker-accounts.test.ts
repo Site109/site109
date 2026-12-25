@@ -535,7 +535,7 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
   });
 
   it('supports public proposals listing, creation, voting, and comments', async () => {
-    const env = createWorkerEnv();
+    const { env } = createEnv();
     const reg = await worker.fetch(new Request('https://site109.click/api/account', {
       method: 'POST',
       headers: { Origin: 'https://site109.click', 'Content-Type': 'application/json' },
