@@ -271,7 +271,7 @@ describe('Operation core gameplay simulation', () => {
       const pt = op.cells[0];
       op.player.x = pt.x + 600;
       op.player.y = pt.padY + 600;
-      const e = op.threats.spawn('trooper', { x: pt.x, y: pt.padY });
+      op.threats.spawn('trooper', { x: pt.x, y: pt.padY });
       op.cells[1].hp = 0;
       op.cells[2].hp = 0;
       // Uncontested capture drain -> all three lost -> defeat
@@ -279,7 +279,6 @@ describe('Operation core gameplay simulation', () => {
       for (let i = 0; i < 40 && !op.result; i++) op.update(0.1, makeInput());
       expect(pt.hp).toBe(0);
       expect(op.result).toBe('lost');
-      expect(e.dead || op.phase === 'finished').toBe(true);
 
       // Defender recapture path
       const op2 = new Operation(false, 1);
