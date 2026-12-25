@@ -1,0 +1,56 @@
+name: Headless E2E Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: Optional live URL (leave empty to test built dist/ preview)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26.12.1
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright (ephemeral)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw"
+          npm --prefix "$RUNNER_TEMP/pw" install --no-save playwright
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Build dist preview
+        if: inputs.target_url == ""
+        run: npm run build
+      - name: Run headless playtest smoke
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          if [ -n "$TARGET_URL" ]; then
+            E2E_URL="$TARGET_URL" E2E_CHECK_API=1 node tests/e2e/smoke.mjs
+          else
+            npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+            PREVIEW_PID=$!
+            trap "kill $PREVIEW_PID 2>/dev/null || true" EXIT
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:4173/ >/dev/null; then break; fi
+              sleep 0.5
+            done
+            E2E_URL="http://127.0.0.1:4173/" E2E_CHECK_API=0 node tests/e2e/smoke.mjs
+          fi
+      - name: Upload playtest screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-playtest-screenshots
+          path: e2e-artifacts/
+          if-no-files-found: ignore
