@@ -178,6 +178,33 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.strokeStyle = '#7ec8ff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(z.x, z.y, Math.max(8, z.radius * (1 - t)), 0, core.TAU); ctx.stroke();
     }
+    // outskirts capture zones
+    if (M.mapId === 'outskirts') {
+      for (const c of s.cells) {
+        if (!inView(c.x, c.padY, 170)) continue;
+        const pct = core.clamp(c.hp / 100, 0, 1);
+        const lost = c.hp <= 0;
+        const contested = c.hp > 0 && c.hp < 100;
+        const col = lost ? '#ff5a3c' : contested ? '#f5b841' : '#5fd9a6';
+        ctx.save();
+        ctx.fillStyle = lost ? 'rgba(255,90,60,0.08)' : contested ? 'rgba(245,184,65,0.09)' : 'rgba(95,217,166,0.07)';
+        ctx.beginPath(); ctx.arc(c.x, c.padY, 135, 0, core.TAU); ctx.fill();
+        ctx.setLineDash([10, 8]);
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = contested ? 0.55 + Math.sin(time * 8) * 0.25 : 0.45;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(c.x, c.padY, 135, 0, core.TAU); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(c.x, c.padY, 135, -Math.PI / 2, -Math.PI / 2 + core.TAU * pct); ctx.stroke();
+        ctx.font = `700 13px ${core.FONT}`;
+        ctx.fillStyle = col;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`PT ${c.label}`, c.x, c.padY - 22);
+        ctx.restore();
+      }
+    }
     // charges
     for (const c of s.cells) {
       const b = c.charge;

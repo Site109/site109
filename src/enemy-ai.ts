@@ -371,7 +371,21 @@ export class EnemyTactics {
   }
 
   chooseSapperCell(e: EnemyWithMind): void {
-    if (M.mapId === 'outskirts') { e.target = null; e.planting = 0; return; }
+    if (M.mapId === 'outskirts') {
+      e.target = null;
+      e.planting = 0;
+      const aiOut = e.ai;
+      if (aiOut && !aiOut.visible) {
+        let bestPt: ContainmentCell | null = null, bestDist = Infinity;
+        for (const c of this.run.cells) {
+          if (c.hp <= 0) continue;
+          const d = core.dist2(e.x, e.y, c.x, c.padY);
+          if (d < bestDist) { bestDist = d; bestPt = c; }
+        }
+        if (bestPt) aiOut.goal = { x: bestPt.x, y: bestPt.padY };
+      }
+      return;
+    }
     const ai = e.ai;
     if (e.target && e.target.hp > 0 && !e.target.charge &&
       (e.planting > 0 || this.run.time < (ai.chooseAgainAt || 0))) return;

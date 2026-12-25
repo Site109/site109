@@ -504,22 +504,29 @@ const en = {
     brief_outskirts_o1: 'Repel ten waves of Coalition forces along the outskirts road',
     brief_outskirts_o1e: 'Hold the outskirts blocking line indefinitely under Endless protocol',
     lobby_outskirts_label: 'Objective',
-    lobby_outskirts_value: 'Survival',
+    lobby_outskirts_value: 'Capture',
     lobby_outskirts_mode_solo_note: 'Solo defense along the outskirts highway  hold until every wave breaks',
     lobby_outskirts_mode_collective_note: 'Joint Nu-7 defense along the outskirts highway  hold the blocking line together',
     brief_outskirts_id: 'OUT-01',
     brief_outskirts_tag: 'Field defense order',
     brief_outskirts_p1: 'At 03:18 local time, Coalition armored scouts breached the outskirts highway checkpoint outside Site-109. Multiple strike teams are advancing down the main road and flanking dirt tracks.',
     brief_outskirts_p2: 'No containment cells are housed in this sector. Use the sandbag nests, barbed wire coils, roadblocks, and fallback trench to stop their advance before they reach the facility.',
-    brief_outskirts_p3: 'You are the forward Nu-7 operative holding the outskirts blocking line. Survive and break the Coalition advance.',
+    brief_outskirts_p3: 'Hold and recapture Points A, B, and C along the outskirts line. If the Coalition takes all three, the sector falls.',
     brief_outskirts_p3e: 'Reinforcements are not coming. Hold the outskirts blocking line until you fall.',
     brief_outskirts_p3c: 'MTF Nu-7 fireteams have deployed to the outskirts blocking line alongside you. Hold the highway together.',
     brief_outskirts_p3ce: 'MTF Nu-7 fireteams are holding the outskirts blocking line with wave-end reinforcements. Hold until the end.',
     brief_outskirts_o2: 'Use sandbag cover and roadblocks to control the highway kill zone',
-    brief_outskirts_o3: 'Stay alive  only your operative falling loses the line',
-    end_outskirts_win: 'Blocking line held',
+    brief_outskirts_o3: 'Do not let the Coalition capture all three points A B and C',
+    end_outskirts_win: 'Sector held',
     end_outskirts_win_d: 'The Coalition assault stalled and withdrew along the outskirts highway.',
-    end_outskirts_kia_d: 'Nu-7 lost contact with its operative on the outskirts blocking line.',
+    end_outskirts_kia_d: 'Nu-7 lost contact with its operative on the outskirts blocking line.'
+    ,hud_points: 'Control points'
+    ,arm_points: 'Points held'
+    ,end_points: 'Points held'
+    ,end_outskirts_lost: 'All points lost'
+    ,end_outskirts_lost_d: 'Coalition forces captured every strongpoint along the outskirts line.'
+    ,alert_point_lost: 'Point {c} captured by Coalition'
+    ,alert_point_secured: 'Point {c} secured',
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -1024,22 +1031,29 @@ const zh: Record<keyof typeof en, string> = {
     brief_outskirts_o1: '依托前沿沙袋与战壕阻击阵地 击退十波 GOC 攻势',
     brief_outskirts_o1e: '在无尽协议下死守郊外阻击阵地 直至防线崩溃',
     lobby_outskirts_label: '任务类型',
-    lobby_outskirts_value: '纯生存阻击',
+    lobby_outskirts_value: '据点战',
     lobby_outskirts_mode_solo_note: '单兵依托郊外公路阻击阵地 独立抵御 GOC 攻势',
     lobby_outskirts_mode_collective_note: 'Nu-7 小队联合扼守郊外公路阻击阵地 协同击退 GOC 集群',
     brief_outskirts_id: 'OUT-01',
     brief_outskirts_tag: '外围阻击指令',
     brief_outskirts_p1: '当地时间 03:18 全球超自然联盟先头武装突破 Site-109 郊外公路哨卡 多支打击小队正沿主干道与两侧土路快速推进',
     brief_outskirts_p2: '本战区不设异常收容室 依托前沿沙袋掩体 铁丝网 路障与二线战壕层层阻击 阻止联盟部队接近设施外围',
-    brief_outskirts_p3: '你是扼守郊外阻击阵地的前沿 Nu-7 特工 只要你还活着 防线就在',
+    brief_outskirts_p3: '扼守并夺回郊外防线的 A B C 三个据点 敌军一旦占领全部据点即失败',
     brief_outskirts_p3e: '不会有增援了 依托阵地死守到倒下为止',
     brief_outskirts_p3c: 'MTF Nu-7 火力小队已部署至郊外阻击阵地 与你协同扼守公路防线',
     brief_outskirts_p3ce: 'MTF Nu-7 火力小队会在波次间隙持续增援 共同死守郊外阻击阵地',
     brief_outskirts_o2: '利用沙袋掩体与公路路障控制正面火力通道',
-    brief_outskirts_o3: '保持存活 本战区仅在特工阵亡时判定失守',
-    end_outskirts_win: '阻击阵地守住',
+    brief_outskirts_o3: '守住据点 敌军占领全部三个据点即判定游戏失败',
+    end_outskirts_win: '据点防线守住',
     end_outskirts_win_d: '联盟攻势在郊外公路受阻并撤退 阵地完成封锁任务',
-    end_outskirts_kia_d: 'Nu-7 与郊外阻击阵地特工失去联系 防线失守',
+    end_outskirts_kia_d: 'Nu-7 与郊外阻击阵地特工失去联系 防线失守'
+    ,hud_points: '据点'
+    ,arm_points: '保有据点'
+    ,end_points: '保有据点'
+    ,end_outskirts_lost: '全部据点失守'
+    ,end_outskirts_lost_d: '联盟部队占领了郊外防线的全部据点 阻击任务失败'
+    ,alert_point_lost: '据点 {c} 已被敌军占领'
+    ,alert_point_secured: '据点 {c} 已重新控制',
 };
 
 export const STR: Record<Language, Record<string, string>> = { en, zh };

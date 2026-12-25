@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.8.4] - 2026-12-25
+
+### Changed
+- **Outskirts Capture Points Mode (`src/game.ts`, `src/enemy-ai.ts`, `src/render.ts`, `src/ui.ts`, `src/i18n.ts`)**:
+  - Replaced pure survival on Outskirts with three-point capture warfare (`PT A`, `PT B`, `PT C`). Coalition units capture uncontested points and losing all three fails the run.
+  - Added world-space capture ring/progress rendering, enemy objective steering, recapturing by defenders, and sector-accurate HUD/armory/briefing/report copy.
+
 ## [0.8.3] - 2026-12-25
 
 ### Changed

@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.8.4',
+    date: '2026-12-25',
+    title: { en: 'Outskirts capture points mode', zh: '郊外升级为据点战玩法' },
+    items: {
+      en: [
+        'GOC units now capture Points A, B, and C when uncontested; losing all three points ends the run',
+        'Players and allies can recapture contested points, with radial world indicators and updated HUD/report copy',
+      ],
+      zh: [
+        '郊外阵地改为据点战 敌军占领 A B C 全部三个据点即判定游戏失败',
+        '玩家与友军可反占夺回据点 新增地面占领光环进度与对应 HUD/简报/结算文案',
+      ],
+    },
+  },
+  {
     version: '0.8.3',
     date: '2026-12-25',
     title: { en: 'Expanded Outskirts battlefield across full grid', zh: '大幅扩充郊外全图与地形复杂度' },

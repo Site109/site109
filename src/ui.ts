@@ -535,7 +535,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       ['arm_kills', current.kills - current.waveKills], ['arm_acc', (shots ? Math.round((current.hits - current.waveHits) / shots * 100) : 0) + '%'],
       ['arm_bonus', '+' + core.fmt(current.bonus)],
     ];
-    if (!isOutskirtsArm) armStatRows.push(['arm_cells', current.intact + ' / 3']);
+    armStatRows.push([isOutskirtsArm ? 'arm_points' : 'arm_cells', current.intact + ' / 3']);
     stats('arm-stats', armStatRows);
     tabs('arm-tabs', data.SHOP_CATS.map(key => [key, 'cat_' + key] as const), category, key => { category = key; drawArmory(); });
     const loadout = $('arm-loadout');
@@ -635,9 +635,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const current = run;
     if (!current) return;
     const isOutskirtsEnd = siteMap.mapId === 'outskirts';
-    text('result', t(isOutskirtsEnd && current.result === 'win' ? 'end_outskirts_win' : 'end_' + current.result));
+    text('result', t(isOutskirtsEnd && current.result === 'win'
+      ? 'end_outskirts_win'
+      : isOutskirtsEnd && current.result === 'lost'
+        ? 'end_outskirts_lost'
+        : 'end_' + current.result));
     text('result-story', t(isOutskirtsEnd
-      ? (current.result === 'win' ? 'end_outskirts_win_d' : 'end_outskirts_kia_d')
+      ? (current.result === 'win' ? 'end_outskirts_win_d' : current.result === 'lost' ? 'end_outskirts_lost_d' : 'end_outskirts_kia_d')
       : (current.result === 'win' && current.intact < 3 ? 'end_partial' : 'end_' + current.result + '_d')));
     $('result-endless').hidden = !current.endless;
     text('result-endless', current.endless ? t('end_endless_d', { n: current.wave }) : '');
@@ -651,7 +655,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       ['end_score', core.fmt(current.score)], ['end_wave', current.wave], ['end_kills', current.kills],
       ['end_acc', current.accuracy + '%'],
     ];
-    if (!isOutskirtsEnd) endRows.push(['end_cells', current.intact + ' / 3']);
+    endRows.push([isOutskirtsEnd ? 'end_points' : 'end_cells', current.intact + ' / 3']);
     endRows.push(['end_time', core.fmtTime(current.time)]);
     stats('result-stats', endRows);
   }
@@ -709,13 +713,23 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
         return el;
       }));
     }
-    $('hud-containment').hidden = siteMap.mapId === 'outskirts';
-    if (siteMap.mapId !== 'outskirts') for (const [i, c] of s.cells.entries()) {
+    const isOutskirtsHud = siteMap.mapId === 'outskirts';
+    $('hud-containment').hidden = false;
+    const labelEl = $('hud-containment').querySelector<HTMLElement>('.hud-label');
+    if (labelEl) {
+      const desired = t(isOutskirtsHud ? 'hud_points' : 'hud_cells');
+      if (labelEl.textContent !== desired) labelEl.textContent = desired;
+    }
+    for (const [i, c] of s.cells.entries()) {
       const { block, readout, fill } = monitors[i];
-      const value = c.charge ? c.label + ' ' + c.charge.fuse.toFixed(1) : c.label + '  ' + c.scp;
+      const value = isOutskirtsHud
+        ? `PT ${c.label}  ${Math.ceil(c.hp)}%`
+        : (c.charge ? c.label + ' ' + c.charge.fuse.toFixed(1) : c.label + '  ' + c.scp);
       if (readout.textContent !== value) readout.textContent = value;
-      block.dataset.state = c.charge ? 'alert' : c.hp > 0 ? 'intact' : 'breach';
-      block.setAttribute('aria-label', t('cell') + ' ' + c.label + ' ' + (c.hp ? c.hp + '%' : t('hud_breached')));
+      block.dataset.state = isOutskirtsHud
+        ? (c.hp <= 0 ? 'breach' : c.hp < 100 ? 'alert' : 'intact')
+        : (c.charge ? 'alert' : c.hp > 0 ? 'intact' : 'breach');
+      block.setAttribute('aria-label', (isOutskirtsHud ? t('hud_points') : t('cell')) + ' ' + c.label + ' ' + (c.hp ? Math.ceil(c.hp) + '%' : t('hud_breached')));
       meter(fill, c.hp / 100);
     }
     const boss = s.enemies.find(e => e.boss && !e.dead);
