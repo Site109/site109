@@ -266,7 +266,7 @@ describe('Operation core gameplay simulation', () => {
 
   it('captures outskirts points when uncontested, recaptures when defended, and loses when all three fall', () => {
     try {
-      siteMap.setMap('outskirts');
+      map.setMap('outskirts');
       const op = new Operation(false, 1);
       const pt = op.cells[0];
       op.player.x = pt.x + 600;
@@ -291,7 +291,7 @@ describe('Operation core gameplay simulation', () => {
       op2.update(0.5, makeInput());
       expect(p2.hp).toBeGreaterThan(50);
     } finally {
-      siteMap.setMap('site109');
+      map.setMap('site109');
     }
   });
 });
