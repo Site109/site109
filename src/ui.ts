@@ -41,7 +41,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   const elCache = new Map<string, HTMLElement>();
   function $<Id extends string>(id: Id): Id extends keyof SpecialElements ? SpecialElements[Id] : HTMLElement {
     let el = elCache.get(id);
-    if (!el || !el.isConnected) {
+    if (!el) {
       el = core.byId(id);
       elCache.set(id, el);
     }
@@ -691,10 +691,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     $('hud-orders').hidden = !s.collective;
     if (s.collective) {
       text('hud-allies', core.pad(s.allies.filter(a => !a.dead).length));
-      for (const btn of hudOrderButtons) {
-        const pressed = String(btn.dataset.order === s.squadOrder);
-        if (btn.getAttribute('aria-pressed') !== pressed) btn.setAttribute('aria-pressed', pressed);
-      }
+      for (const btn of hudOrderButtons) btn.setAttribute('aria-pressed', String(btn.dataset.order === s.squadOrder));
     }
     text('hud-hostiles', core.pad(s.hostiles));
     text('hud-credits', core.fmt(s.credits));
