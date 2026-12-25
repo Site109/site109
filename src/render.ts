@@ -33,6 +33,16 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     x >= view.bx0 - pad && x <= view.bx1 + pad && y >= view.by0 - pad && y <= view.by1 + pad;
   const FONT = core.FONT;
   let vignette: CanvasGradient;
+  let hurtVignette: CanvasGradient;
+  let lastRadarTime = -1;
+  const threatBuckets = new Set<number>();
+  const DASH_EMPTY: number[] = [];
+  const DASH_12_8 = [12, 8];
+  const DASH_10_8 = [10, 8];
+  const DASH_7_6 = [7, 6];
+  const DASH_6_5 = [6, 5];
+  const DASH_5_4 = [5, 4];
+  const DASH_3_5 = [3, 5];
 
   const auraGrad = lctx.createRadialGradient(0, 0, 0, 0, 0, 245);
   auraGrad.addColorStop(0, 'rgba(255,236,210,0.62)');
@@ -75,6 +85,11 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     g.addColorStop(0, 'rgba(6,8,10,0)');
     g.addColorStop(1, 'rgba(6,8,10,0.78)');
     vignette = g;
+    const hg = ctx.createRadialGradient(view.w / 2, view.h / 2, Math.min(view.w, view.h) * 0.25, view.w / 2, view.h / 2, Math.hypot(view.w, view.h) * 0.6);
+    hg.addColorStop(0, 'rgba(170,20,20,0)');
+    hg.addColorStop(1, 'rgba(170,20,20,1)');
+    hurtVignette = hg;
+    lastRadarTime = -1;
   }
 
   function snap(p: Point) { view.x = p.x; view.y = p.y; }
@@ -172,9 +187,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.fillStyle = `rgba(255,82,50,${(0.08 + t * 0.14) * pulse})`;
       ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, 0, core.TAU); ctx.fill();
       ctx.strokeStyle = `rgba(255,112,72,${0.65 * pulse})`; ctx.lineWidth = 2.2;
-      ctx.setLineDash([12, 8]);
+      ctx.setLineDash(DASH_12_8);
       ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, time * 1.4, time * 1.4 + core.TAU); ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(DASH_EMPTY);
       ctx.strokeStyle = '#7ec8ff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(z.x, z.y, Math.max(8, z.radius * (1 - t)), 0, core.TAU); ctx.stroke();
     }
@@ -189,12 +204,12 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         ctx.save();
         ctx.fillStyle = lost ? 'rgba(255,90,60,0.08)' : contested ? 'rgba(245,184,65,0.09)' : 'rgba(95,217,166,0.07)';
         ctx.beginPath(); ctx.arc(c.x, c.padY, 135, 0, core.TAU); ctx.fill();
-        ctx.setLineDash([10, 8]);
+        ctx.setLineDash(DASH_10_8);
         ctx.strokeStyle = col;
         ctx.globalAlpha = contested ? 0.55 + Math.sin(time * 8) * 0.25 : 0.45;
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(c.x, c.padY, 135, 0, core.TAU); ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.setLineDash(DASH_EMPTY);
         ctx.globalAlpha = 0.85;
         ctx.lineWidth = 3.5;
         ctx.beginPath(); ctx.arc(c.x, c.padY, 135, -Math.PI / 2, -Math.PI / 2 + core.TAU * pct); ctx.stroke();
@@ -522,9 +537,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       const pulse = 0.5 + 0.5 * Math.sin(d.life * 26);
       ctx.strokeStyle = `rgba(255,96,60,${0.26 + pulse * 0.24})`;
       ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 5]);
+      ctx.setLineDash(DASH_6_5);
       ctx.beginPath(); ctx.arc(d.x, d.y, 151, 0, core.TAU); ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(DASH_EMPTY);
     }
     if (p && input?.grenadePreview) {
       const ang = input.grenadePreview.angle ?? p.aim;
@@ -535,14 +550,14 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       const ex = sx + Math.cos(ang) * dist * clear, ey = sy + Math.sin(ang) * dist * clear;
       ctx.strokeStyle = 'rgba(233,162,59,0.75)';
       ctx.lineWidth = 2;
-      ctx.setLineDash([7, 6]);
+      ctx.setLineDash(DASH_7_6);
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
       ctx.fillStyle = 'rgba(233,162,59,0.12)';
       ctx.beginPath(); ctx.arc(ex, ey, 151, 0, core.TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(233,162,59,0.75)';
       ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.arc(ex, ey, 151, 0, core.TAU); ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(DASH_EMPTY);
       dot(ctx, ex, ey, 4, '#e9a23b');
     }
     for (const a of s.anomalies) {
@@ -550,9 +565,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       if ((a.dormant ?? 0) > 0) {
         ctx.strokeStyle = `rgba(195,139,255,${0.48 + Math.sin(time * 7) * 0.22})`;
         ctx.lineWidth = 1.8;
-        ctx.setLineDash([5, 4]);
+        ctx.setLineDash(DASH_5_4);
         ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 12, 0, core.TAU); ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.setLineDash(DASH_EMPTY);
         const p = Math.min(1, (a.recontain ?? 0) / 1.8);
         if (p > 0) {
           ctx.strokeStyle = '#7ee0a0';
@@ -570,9 +585,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       if (a.kind !== 'scp173' || !s.player) continue;
       ctx.strokeStyle = a.watched ? 'rgba(242,239,228,0.55)' : `rgba(255,70,50,${0.4 + Math.sin(time * 14) * 0.25})`;
       ctx.lineWidth = 1.5;
-      ctx.setLineDash(a.watched ? [3, 5] : []);
+      ctx.setLineDash(a.watched ? DASH_3_5 : DASH_EMPTY);
       ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 9, 0, core.TAU); ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(DASH_EMPTY);
     }
     for (const a of s.allies || []) {
       if (!inView(a.x, a.y, 45)) continue;
@@ -597,9 +612,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       if (r.down) {
         ctx.strokeStyle = `rgba(255,106,61,${0.5 + 0.4 * Math.sin(time * 8)})`;
         ctx.lineWidth = 2.2;
-        ctx.setLineDash([5, 4]);
+        ctx.setLineDash(DASH_5_4);
         ctx.beginPath(); ctx.arc(r.x, r.y, r.r + 10, 0, core.TAU); ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.setLineDash(DASH_EMPTY);
       } else {
         const w = 34;
         ctx.fillStyle = 'rgba(8,10,12,0.78)'; ctx.fillRect(r.x - w / 2, r.y - r.r - 11, w, 4);
@@ -665,9 +680,11 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     const low = p.hp > 0 && p.hp < lim * 0.3 ? (0.5 + 0.5 * Math.sin(time * 6)) * (1 - p.hp / (lim * 0.3)) : 0;
     const hurt = Math.max(p.hit / 0.45 * 0.55, low * 0.6);
     if (hurt > 0.01) {
-      const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.hypot(w, h) * 0.6);
-      g.addColorStop(0, 'rgba(170,20,20,0)'); g.addColorStop(1, `rgba(170,20,20,${hurt})`);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.save();
+      ctx.globalAlpha = hurt;
+      ctx.fillStyle = hurtVignette;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
     }
     if (p.hit > 0 && p.hurtAngle !== undefined) {
       const c = screen(p.x, p.y);
@@ -679,11 +696,11 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     // Incoming bullet & off-screen sniper direction indicators around player so players never wonder where shots came from
     {
       const pc = screen(p.x, p.y);
-      const buckets = new Set<number>();
+      threatBuckets.clear();
       const drawThreatArc = (ang: number, col: string, alpha: number) => {
         const b = ((Math.round(ang / (core.TAU / 12)) % 12) + 12) % 12;
-        if (buckets.has(b)) return;
-        buckets.add(b);
+        if (threatBuckets.has(b)) return;
+        threatBuckets.add(b);
         const r = 74;
         ctx.save();
         ctx.translate(pc.x, pc.y);
@@ -808,6 +825,8 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   }
 
   function minimap(s: Operation, time: number) {
+    if (lastRadarTime >= 0 && time >= lastRadarTime && time - lastRadarTime < 0.045) return;
+    lastRadarTime = time;
     const w = radar.width, h = radar.height;
     mini.setTransform(1, 0, 0, 1, 0, 0);
     mini.clearRect(0, 0, w, h);

@@ -2,6 +2,16 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.8.5] - 2026-12-25
+
+### Performance
+- **Floor Cache Memory (`src/map.ts`)**:
+  - Lowered desktop `ChunkLayer` scale from `1.5` to `1.25`, cutting offscreen floor canvas memory and initial rasterization cost by ~31% (`1.25² / 1.5² = 0.694`).
+- **Frame Loop Allocations & Radar Throttle (`src/render.ts`)**:
+  - Pre-created `hurtVignette` gradient on resize instead of allocating every frame when hurt or low HP.
+  - Reused a persistent `threatBuckets` `Set<number>` and constant `setLineDash` pattern arrays.
+  - Throttled minimap full-canvas redraws to ~22 Hz (`0.045s` interval).
+
 ## [0.8.4] - 2026-12-25
 
 ### Changed

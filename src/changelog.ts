@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.8.5',
+    date: '2026-12-25',
+    title: { en: 'High-leverage rendering and memory optimizations', zh: '高杠杆渲染与内存占用优化' },
+    items: {
+      en: [
+        'Reduced desktop floor chunk cache scale from 1.5x to 1.25x (~31% less offscreen canvas memory with negligible visual difference)',
+        'Cached hurt vignette gradient, reused threat-arc bucket Set and line-dash arrays, and throttled minimap redraws to ~22 Hz',
+      ],
+      zh: [
+        '桌面端地面分块缓存倍率由 1.5x 调为 1.25x 离屏画布内存与首次栅格化开销降低约 31% 画质无明显变化',
+        '缓存受击暗角渐变 复用威胁方向集合与虚线数组 并将小地图重绘节流至约 22 Hz',
+      ],
+    },
+  },
+  {
     version: '0.8.4',
     date: '2026-12-25',
     title: { en: 'Outskirts capture points mode', zh: '郊外升级为据点战玩法' },
