@@ -378,6 +378,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     }
     ctx.globalAlpha = 1;
     for (const d of s.devices || []) {
+      if (!inView(d.x, d.y, 56)) continue;
       if (d.type === 'scp018') F.drawGlow(ctx, d.x, d.y, 18 + Math.min(20, d.bounce * 3), '#ff3a3a', 0.6);
       if (d.type === 'frag' && Math.sin(d.life * 30) > 0) F.drawGlow(ctx, d.x, d.y, 10, '#ff5a3c', 0.9);
     }

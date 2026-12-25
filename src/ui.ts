@@ -38,13 +38,24 @@ interface SpecialElements {
 
 
 export function mountUi(session: RuntimeSession, controls: InputState, renderer: ReturnType<typeof createRenderer>, signal: AbortSignal) {
+  const elCache = new Map<string, HTMLElement>();
   function $<Id extends string>(id: Id): Id extends keyof SpecialElements ? SpecialElements[Id] : HTMLElement {
-    return core.byId(id) as Id extends keyof SpecialElements ? SpecialElements[Id] : HTMLElement;
+    let el = elCache.get(id);
+    if (!el || !el.isConnected) {
+      el = core.byId(id);
+      elCache.set(id, el);
+    }
+    return el as Id extends keyof SpecialElements ? SpecialElements[Id] : HTMLElement;
   }
   const on = (id: string, fn: () => void) => $(id).addEventListener('click', fn, { signal });
   const t = translations.t;
   const screens = Array.from(document.querySelectorAll<HTMLElement>('.screen'));
-  const meter = (el: HTMLElement, value: number) => { el.style.width = core.clamp(value * 100, 0, 100) + '%'; };
+  const hudOrderButtons = Array.from($('hud-orders').querySelectorAll<HTMLButtonElement>('[data-order]'));
+  const hudContainmentLabel = $('hud-containment').querySelector<HTMLElement>('.hud-label');
+  const meter = (el: HTMLElement, value: number) => {
+    const width = core.clamp(value * 100, 0, 100).toFixed(1) + '%';
+    if (el.style.width !== width) el.style.width = width;
+  };
   const text = (id: string, value: string | number) => {
     const el = $(id);
     const content = String(value);
@@ -109,6 +120,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       }
     });
     document.body.classList.toggle('clean-hud', core.settings.cleanHud);
+  document.body.classList.toggle('low-perf', core.settings.lowPerf);
     audio.setVolumes();
   }
 
@@ -679,9 +691,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     $('hud-orders').hidden = !s.collective;
     if (s.collective) {
       text('hud-allies', core.pad(s.allies.filter(a => !a.dead).length));
-      $('hud-orders').querySelectorAll<HTMLButtonElement>('[data-order]').forEach(btn => {
-        btn.setAttribute('aria-pressed', String(btn.dataset.order === s.squadOrder));
-      });
+      for (const btn of hudOrderButtons) {
+        const pressed = String(btn.dataset.order === s.squadOrder);
+        if (btn.getAttribute('aria-pressed') !== pressed) btn.setAttribute('aria-pressed', pressed);
+      }
     }
     text('hud-hostiles', core.pad(s.hostiles));
     text('hud-credits', core.fmt(s.credits));
@@ -715,7 +728,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     }
     const isOutskirtsHud = siteMap.mapId === 'outskirts';
     $('hud-containment').hidden = false;
-    const labelEl = $('hud-containment').querySelector<HTMLElement>('.hud-label');
+    const labelEl = hudContainmentLabel;
     if (labelEl) {
       const desired = t(isOutskirtsHud ? 'hud_points' : 'hud_cells');
       if (labelEl.textContent !== desired) labelEl.textContent = desired;
@@ -1196,6 +1209,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     refresh();
   }, { signal }));
   document.body.classList.toggle('clean-hud', core.settings.cleanHud);
+  document.body.classList.toggle('low-perf', core.settings.lowPerf);
   document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(input => {
     const key = input.dataset.setting;
     if (key === 'dmgNums' || key === 'hints' || key === 'rumble' || key === 'cleanHud' || key === 'lowPerf') {
@@ -1203,7 +1217,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       input.addEventListener('input', () => {
         core.settings[key] = input.checked;
         if (key === 'cleanHud') document.body.classList.toggle('clean-hud', input.checked);
-        if (key === 'lowPerf') window.dispatchEvent(new Event('resize'));
+        if (key === 'lowPerf') { document.body.classList.toggle('low-perf', input.checked); window.dispatchEvent(new Event('resize')); }
         core.saveSettings();
         syncSettingsToCloud();
       }, { signal });

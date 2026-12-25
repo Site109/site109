@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.8.7] - 2026-12-25
+
+### Performance
+- **DOM & Style Churn (`src/ui.ts`)**:
+  - Cached `$()` lookups with a `Map<string, HTMLElement>` (auto-revalidating `isConnected`), cached HUD order buttons and containment label, and dirty-checked `meter()` width writes to eliminate per-frame DOM queries and redundant style invalidation.
+- **Compositor & Glow Culling (`css/main.css`, `src/render.ts`)**:
+  - Disabled expensive live `backdrop-filter` blur under `body.low-perf` and viewport-culled off-screen device glow draws.
+
 ## [0.8.6] - 2026-12-25
 
 ### Added

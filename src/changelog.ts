@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.8.7',
+    date: '2026-12-25',
+    title: { en: 'Global DOM caching and compositor optimizations', zh: '全局 DOM 缓存与合成器性能优化' },
+    items: {
+      en: [
+        'Cached $() element lookups, HUD order buttons, and containment label in src/ui.ts and dirty-checked meter width writes',
+        'Disabled live backdrop-filter blur in low-end performance mode and viewport-culled off-screen device glows',
+      ],
+      zh: [
+        '缓存 src/ui.ts 中的 $() 元素查询、指令按钮与据点标签，并对进度条宽度写入做脏检查',
+        '低性能兼容模式下禁用实时 backdrop-filter 模糊合成，并裁剪视口外设备泛光绘制',
+      ],
+    },
+  },
+  {
     version: '0.8.6',
     date: '2026-12-25',
     title: { en: 'Low-end performance compatibility mode', zh: '新增低性能兼容模式设置' },
