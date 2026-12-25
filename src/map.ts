@@ -4,9 +4,12 @@ import * as data from './data';
 import type { CellDefinition, EntrySide } from './data';
 import { ChunkLayer } from './layer';
 import { FL, hash, PR, TILE } from './map-const';
+import type { MapId } from './map-const';
+import { buildOutskirtsLayout } from './map-outskirts';
 import { createMapPainter } from './map-render';
 
 export { FL, hash, PR, TILE };
+export type { MapId };
 export interface CollisionBody extends Point { r: number }
 export interface MapCell extends Point, CellDefinition {
   index: number; door: [number, number]; doorRow: number; padY: number; rect: [number, number, number, number]; label: string;
@@ -24,6 +27,8 @@ export interface SiteMap {
   /* Coalition patrol ring, and the y below which units count as inside the facility */
   patrol: Point[]; surface: number;
   leds: (Point & { c: number; ph: number })[];
+  mapId: MapId;
+  setMap(id: MapId): void;
   dirty: boolean; miniScale: number;
   floor: ChunkLayer | null; miniCanvas: HTMLCanvasElement | null;
   wallEdges: WallEdge[];
@@ -625,7 +630,71 @@ export const map: SiteMap = (() => {
 
   /* Static floor and wall painter (lazily initialized on first render/artwork load) */
   let painter: ReturnType<typeof createMapPainter> | null = null;
-  const getPainter = () => (painter ??= createMapPainter({ W, H, tiles, ftype, props, cells, tileAt }, LOGO));
+  const site109Snapshot = {
+    tiles: tiles.slice(),
+    ftype: ftype.slice(),
+    props: props.slice(),
+    leds: leds.slice(),
+    cells,
+    entries,
+    start,
+    lockers,
+    patrol,
+    lamps,
+    beacons,
+    surface: 19 * T,
+  };
+  let savedLogoStamp: HTMLCanvasElement | null = null;
+
+  const setMap: SiteMap['setMap'] = function (id) {
+    if (M.mapId === id) return;
+    M.mapId = id;
+    if (id === 'outskirts') {
+      tiles.fill(1);
+      ftype.fill(0);
+      props.length = 0;
+      leds.length = 0;
+      const layout = buildOutskirtsLayout({ carve, wall, prop });
+      M.cells = layout.cells;
+      M.entries = layout.entries;
+      M.start = layout.start;
+      M.lockers = layout.lockers;
+      M.patrol = layout.patrol;
+      M.lamps = layout.lampSpecs.map(l => ({ x: l[0] * T, y: l[1] * T, r: l[2], color: l[3], i: l[4], flicker: !!l[5], poly: null }));
+      M.beacons = layout.beacons;
+      M.surface = layout.surface;
+    } else {
+      tiles.set(site109Snapshot.tiles);
+      ftype.set(site109Snapshot.ftype);
+      props.length = 0;
+      props.push(...site109Snapshot.props);
+      leds.length = 0;
+      leds.push(...site109Snapshot.leds);
+      M.cells = site109Snapshot.cells;
+      M.entries = site109Snapshot.entries;
+      M.start = site109Snapshot.start;
+      M.lockers = site109Snapshot.lockers;
+      M.patrol = site109Snapshot.patrol;
+      M.lamps = site109Snapshot.lamps;
+      M.beacons = site109Snapshot.beacons;
+      M.surface = site109Snapshot.surface;
+    }
+    graphs.clear();
+    routes.clear();
+    painter = null;
+    navEpoch++;
+    M.reset();
+    if (M.floor) {
+      const scale = M.floor.scale;
+      M.floor = new ChunkLayer(M.pw, M.ph, 512, scale, getPainter().paintFloor, 1);
+      if (savedLogoStamp) getPainter().setLogoStamp(savedLogoStamp);
+      buildWallGeometry();
+      M.renderMini();
+      M.bakeLamps();
+    }
+  };
+
+  const getPainter = () => (painter ??= createMapPainter({ mapId: M.mapId, W, H, tiles, ftype, props, cells: M.cells, tileAt }, LOGO));
 
   const loadArtwork: SiteMap['loadArtwork'] = signal => {
     const foundationLogo = new Image();
@@ -637,6 +706,7 @@ export const map: SiteMap = (() => {
       stamp.globalCompositeOperation = 'source-in';
       stamp.fillStyle = '#fff';
       stamp.fillRect(0, 0, 256, 256);
+      savedLogoStamp = logoStamp;
       getPainter().setLogoStamp(logoStamp);
       // The floor can be painted before the image finishes loading
       M.floor?.invalidate(LOGO.x - LOGO.r, LOGO.y - LOGO.r, LOGO.x + LOGO.r, LOGO.y + LOGO.r);
@@ -850,7 +920,7 @@ export const map: SiteMap = (() => {
   M = {
     W, H, T, pw: W * T, ph: H * T, width: W * T, height: H * T, tile: T,
     tiles, ftype, props, cells, doorOpen, entries, start, lockers, lamps, beacons, patrol, surface: 19 * T,
-    dirty: false, leds, miniScale: 3, floor: null, miniCanvas: null, wallEdges: [],
+    mapId: 'site109', setMap, dirty: false, leds, miniScale: 3, floor: null, miniCanvas: null, wallEdges: [],
     setDoor, reset, tileAt, solid, opaque, solidAt, opaqueAt, collide, raycast, los,
     visPoly, large, randomFloorNear, loadArtwork, renderFloor, drawFloor, warmFloor,
     drawWalls, renderMini, bakeLamps, open, trace, move, canWalk, routeCost, waypoint,

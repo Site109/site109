@@ -1,5 +1,6 @@
 import * as core from './core';
 import { FL, hash, PR, TILE } from './map-const';
+import type { MapId } from './map-const';
 import type { MapCell, MapProp } from './map';
 
 interface MapLabel {
@@ -20,6 +21,7 @@ interface Decor {
 }
 
 export interface MapPainterSource {
+  mapId?: MapId;
   W: number;
   H: number;
   tiles: Uint8Array;
@@ -76,7 +78,22 @@ const FACE_COLOR: Record<number, string> = {
   [FL.server]: '#2d3646', [FL.med]: '#4b5f5c', [FL.depot]: '#444b3d', [FL.office]: '#4e4a40', [FL.yard]: '#605f58',
   [FL.utility]: '#4a5049', [FL.decon]: '#4a626b', [FL.helipad]: '#525458', [FL.cryo]: '#455c6c', [FL.reactor]: '#4c463d',
   [FL.quarantine]: '#3c5548', [FL.vault]: '#403d42', [FL.tarmac]: '#484c52',
+  [FL.grass]: '#353f36', [FL.dirt]: '#474137', [FL.asphalt]: '#3b3f44', [FL.trench]: '#423c34',
 };
+
+const OUTSKIRTS_LABELS: MapLabel[] = [
+  { t: 'OUTSKIRTS ROAD', x: 48, y: 5.5, s: 15, color: '#e6e2d255' },
+  { t: 'ROADBLOCK ALPHA', x: 48, y: 17.5, s: 14, color: '#ffb56b70' },
+  { t: 'FLANK TRACK W', x: 10, y: 19, s: 11, rot: -Math.PI / 2, color: '#d8c29860' },
+  { t: 'FLANK TRACK E', x: 86, y: 19, s: 11, rot: Math.PI / 2, color: '#d8c29860' },
+  { t: 'FORWARD LINE', x: 48, y: 29.5, s: 15, color: '#d8dee660' },
+  { t: 'KILL ZONE 01', x: 48, y: 21.6, s: 13, color: '#ff986066' },
+  { t: 'FALLBACK TRENCH', x: 48, y: 45.2, s: 14, color: '#edc39675' },
+  { t: 'OUTPOST A', x: 30, y: 50.4, s: 12 },
+  { t: 'OUTPOST B', x: 48, y: 50.4, s: 12 },
+  { t: 'OUTPOST C', x: 66, y: 50.4, s: 12 },
+  { t: 'MOTOR POOL', x: 48, y: 63.2, s: 14, color: '#d8dee658' },
+];
 
 const rgb = (r: number, g: number, b: number) => `rgb(${r | 0},${g | 0},${b | 0})`;
 
@@ -564,6 +581,39 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       if (x % 4 === 0) g.fillRect(px, py, 1, T);
       if (y % 4 === 0) g.fillRect(px, py, T, 1);
       if (n < 0.25) { g.fillStyle = 'rgba(0,0,0,0.08)'; core.ellipse(g, px + 16, py + 16, 12, 7, n * 6); g.fill(); }
+    } else if (f === FL.grass) {
+      const b = 33 + v * 0.9;
+      g.fillStyle = rgb(b + 1, b + 11, b + 2); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(0,0,0,0.16)';
+      for (let k = 0; k < 4; k++) g.fillRect(px + hash(x, y, 70 + k) * (T - 2), py + hash(x, y, 80 + k) * (T - 2), 2, 3);
+      g.fillStyle = 'rgba(128,154,118,0.12)';
+      for (let k = 0; k < 3; k++) g.fillRect(px + hash(x, y, 90 + k) * (T - 2), py + hash(x, y, 100 + k) * (T - 2), 1.5, 4);
+    } else if (f === FL.dirt) {
+      const b = 52 + v * 0.9;
+      g.fillStyle = rgb(b + 6, b + 1, b - 7); g.fillRect(px, py, T, T);
+      if (n < 0.45) {
+        g.fillStyle = 'rgba(0,0,0,0.12)';
+        g.fillRect(px + hash(x, y, 11) * 24, py + hash(x, y, 12) * 24, 3 + hash(x, y, 13) * 4, 2);
+      }
+      g.fillStyle = 'rgba(180,165,135,0.09)';
+      for (let k = 0; k < 3; k++) g.fillRect(px + hash(x, y, 110 + k) * T, py + hash(x, y, 120 + k) * T, 2, 1.5);
+    } else if (f === FL.asphalt) {
+      const b = 40 + v * 0.65;
+      g.fillStyle = rgb(b, b + 2, b + 5); g.fillRect(px, py, T, T);
+      // Dashed yellow highway centerline on x=47/48
+      if (x === 47 && y % 3 !== 0) { g.fillStyle = 'rgba(218,176,68,0.42)'; g.fillRect(px + T - 2, py + 2, 4, T - 4); }
+      // Faded white shoulder stripes
+      if (x === 38) { g.fillStyle = 'rgba(220,226,232,0.22)'; g.fillRect(px + 2, py, 2, T); }
+      if (x === 57) { g.fillStyle = 'rgba(220,226,232,0.22)'; g.fillRect(px + T - 4, py, 2, T); }
+      if (n < 0.2) { g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(px + 4, py + 6, T - 8, 2); }
+    } else if (f === FL.trench) {
+      const b = 48 + v * 0.7;
+      g.fillStyle = rgb(b + 5, b, b - 6); g.fillRect(px, py, T, T);
+      // Reinforced timber duckboard planks
+      g.fillStyle = 'rgba(30,24,18,0.34)';
+      for (let sy = 4; sy < T; sy += 8) g.fillRect(px + 1, py + sy, T - 2, 1.5);
+      g.fillStyle = 'rgba(155,134,104,0.09)';
+      for (let sy = 1; sy < T; sy += 8) g.fillRect(px + 2, py + sy, T - 4, 2);
     } else {
       const b = 42 + v;
       g.fillStyle = rgb(b, b + 1, b + 3); g.fillRect(px, py, T, T);
@@ -938,6 +988,51 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
         for (let k2 = x + 7; k2 < x + w - 7; k2 += 6) g.fillRect(k2, y + 6, 2, h - 16);
         g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 4, y + 4, w - 8, 1);
         break;
+      case PR.sandbag: {
+        g.fillStyle = 'rgba(0,0,0,0.44)'; core.rr(g, x + 3, y + 6, w - 2, h - 4, 5); g.fill();
+        const cols = Math.max(2, Math.floor((w - 4) / 16));
+        const bw = (w - 6) / cols;
+        for (let r = 0; r < 2; r++) {
+          const offset = r === 1 ? bw * 0.3 : 0;
+          for (let c = 0; c < cols; c++) {
+            const bx = x + 3 + c * bw + offset;
+            if (bx + bw > x + w + 2) continue;
+            const by = y + 3 + r * (h * 0.36);
+            g.fillStyle = r === 0 ? '#5c5240' : '#4a4133';
+            core.rr(g, bx, by, bw - 1.5, h * 0.44, 4); g.fill();
+            g.fillStyle = '#7a6d56';
+            core.rr(g, bx + 1.5, by + 1, bw - 4.5, h * 0.18, 3); g.fill();
+          }
+        }
+        break;
+      }
+      case PR.tree: {
+        const cx = x + w / 2, cy = y + h / 2, rad = Math.min(w, h) * 0.48;
+        g.fillStyle = 'rgba(0,0,0,0.48)'; core.circle(g, cx + 4, cy + 6, rad * 1.02); g.fill();
+        g.fillStyle = '#1e2b20'; core.circle(g, cx, cy, rad); g.fill();
+        g.fillStyle = '#293b2a'; core.circle(g, cx - 2, cy - 2, rad * 0.8); g.fill();
+        g.fillStyle = '#344b34'; core.circle(g, cx - 4, cy - 4, rad * 0.56); g.fill();
+        g.fillStyle = '#446041'; core.circle(g, cx - 5, cy - 5, rad * 0.28); g.fill();
+        break;
+      }
+      case PR.wire: {
+        g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(x + 2, y + 6, w - 4, h - 8);
+        g.strokeStyle = '#8d96a0'; g.lineWidth = 1.6;
+        for (let wx = x + 6; wx < x + w - 4; wx += 10) {
+          g.beginPath(); core.ellipse(g, wx, y + h / 2, 7, h * 0.32, 0.3); g.stroke();
+        }
+        g.fillStyle = '#3b4046';
+        g.fillRect(x + 3, y + 4, 3, h - 8);
+        g.fillRect(x + w - 6, y + 4, 3, h - 8);
+        break;
+      }
+      case PR.rock: {
+        g.fillStyle = 'rgba(0,0,0,0.44)'; core.rr(g, x + 5, y + 6, w - 6, h - 6, 8); g.fill();
+        g.fillStyle = '#3a3e42'; core.rr(g, x + 2, y + 2, w - 6, h - 6, 8); g.fill();
+        g.fillStyle = '#54595e'; core.rr(g, x + 4, y + 3, w - 12, h - 13, 6); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(x + 8, y + 5, Math.max(4, w - 22), 2);
+        break;
+      }
     }
   }
 
@@ -951,14 +1046,17 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       g.fillStyle = '#0c0e11';
       g.fillRect(tx0 * T, ty0 * T, (tx1 - tx0 + 1) * T, (ty1 - ty0 + 1) * T);
       for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (tiles[idx(x, y)] !== 1) paintTile(g, x, y, ftype[idx(x, y)]);
-      for (const d of decor) if (d.x1 >= x0 && d.x0 <= x1 && d.y1 >= y0 && d.y0 <= y1) d.draw(g);
-      if (logoStamp && logo.x + logo.r >= x0 && logo.x - logo.r <= x1 && logo.y + logo.r >= y0 && logo.y - logo.r <= y1) {
-        g.globalAlpha = 0.075;
-        g.drawImage(logoStamp, logo.x - logo.r, logo.y - logo.r, logo.r * 2, logo.r * 2);
-        g.globalAlpha = 1;
+      const isOutskirts = src.mapId === 'outskirts';
+      if (!isOutskirts) {
+        for (const d of decor) if (d.x1 >= x0 && d.x0 <= x1 && d.y1 >= y0 && d.y0 <= y1) d.draw(g);
+        if (logoStamp && logo.x + logo.r >= x0 && logo.x - logo.r <= x1 && logo.y + logo.r >= y0 && logo.y - logo.r <= y1) {
+          g.globalAlpha = 0.075;
+          g.drawImage(logoStamp, logo.x - logo.r, logo.y - logo.r, logo.r * 2, logo.r * 2);
+          g.globalAlpha = 1;
+        }
       }
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (const l of LABELS) {
+      for (const l of (isOutskirts ? OUTSKIRTS_LABELS : LABELS)) {
         const reach = l.t.length * l.s * 0.75;
         if (l.x * T + reach < x0 || l.x * T - reach > x1 || l.y * T + reach < y0 || l.y * T - reach > y1) continue;
         g.save();

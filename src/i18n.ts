@@ -496,6 +496,13 @@ const en = {
     report_share_downloaded: 'Battle card saved',
     report_share_failed: 'Unable to share or copy in this browser',
     report_share_text: 'Site-109 Report · {result} · {mode} · Wave {wave} · Score {score} · {kills} Kills · {acc}% Acc',
+    map_label: 'Sector',
+    map_site109: 'Facility',
+    map_outskirts: 'Outskirts',
+    map_site109_d: 'Defend containment cells inside Site-109',
+    map_outskirts_d: 'Hold blocking positions along the outskirts highway against GOC',
+    brief_outskirts_o1: 'Hold Outposts A B and C along the outskirts road against GOC waves',
+    brief_outskirts_o1e: 'Hold the outskirts blocking line indefinitely under Endless protocol',
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -992,6 +999,13 @@ const zh: Record<keyof typeof en, string> = {
     report_share_downloaded: '已生成并保存战报图',
     report_share_failed: '当前环境无法分享或复制战报',
     report_share_text: 'Site-109 封锁战报 · {result} · {mode} · 第 {wave} 波 · {score} 分 · 击杀 {kills} · 命中率 {acc}%',
+    map_label: '战区',
+    map_site109: '设施内',
+    map_outskirts: '郊外阵地',
+    map_site109_d: '守卫 Site-109 内部收容室',
+    map_outskirts_d: '依托郊外公路阻击阵地 阻击来袭 GOC',
+    brief_outskirts_o1: '依托前沿沙袋与战壕阻击阵地 守住 A B C 三处前哨节点',
+    brief_outskirts_o1e: '在无尽协议下死守郊外阻击阵地 直至防线崩溃',
 };
 
 export const STR: Record<Language, Record<string, string>> = { en, zh };

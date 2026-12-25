@@ -7,6 +7,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-25',
+    title: { en: 'New Outskirts blocking-position map (dev preview)', zh: '新地图 郊外阻击阵地 开发预览' },
+    items: {
+      en: [
+        'Added Outskirts battlefield featuring a two-lane asphalt highway, gravel shoulders, flank dirt tracks, sandbag firing nests, barbed wire coils, conifer cover, fallback trench, and three outpost bunkers',
+        'Added Sector selector in the lobby to switch between Facility (Site-109) and Outskirts',
+        'Added isolated dev Worker deployment targeting dev.site109.click from the dev branch',
+      ],
+      zh: [
+        '新增郊外阻击阵地地图 包含双车道沥青公路 碎石路肩 两侧土路 沙袋掩体 铁丝网 针叶林影 战壕预备线与三座前哨掩体',
+        '大厅新增战区选择器 可在设施内与郊外阵地之间切换',
+        '新增 dev 分支独立 Worker 预览部署 目标域名 dev.site109.click',
+      ],
+    },
+  },
+  {
     version: '0.7.22',
     date: '2026-12-25',
     title: { en: 'Co-op UI and spatial query modularization', zh: '联机界面与空间查询模块化' },

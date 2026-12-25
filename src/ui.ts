@@ -16,6 +16,7 @@ import * as translations from './i18n';
 import type { InputSnapshot, InputState } from './input';
 import { mountLeaderboard } from './leaderboard';
 import { map as siteMap } from './map';
+import type { MapId } from './map';
 import type { createRenderer } from './render';
 import { type RuntimeSession, type Screen } from './session';
 import { buildReportCardFile, buildShareUrl, dispatchShare } from './share';
@@ -29,6 +30,7 @@ interface SpecialElements {
   'set-language': HTMLSelectElement;
   safe: HTMLInputElement; euclid: HTMLInputElement; keter: HTMLInputElement;
   'mode-solo': HTMLInputElement; 'mode-collective': HTMLInputElement;
+  'map-site109': HTMLInputElement; 'map-outskirts': HTMLInputElement;
   'coop-name': HTMLInputElement; 'coop-code': HTMLInputElement;
   'coop-public': HTMLInputElement; 'coop-endless': HTMLInputElement;
   'coop-room-public': HTMLInputElement; 'coop-room-endless': HTMLInputElement;
@@ -56,6 +58,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (el && el.style.getPropertyValue('--fill') !== level) el.style.setProperty('--fill', level);
   };
   let run: Operation | null = null;
+  let selectedMap: MapId = core.store.get('map', 'site109') === 'outskirts' ? 'outskirts' : 'site109';
   let selectedEndless = false, selectedCollective = false, settingsFrom: 'menu' | 'pause' = 'menu', leaderboardFrom: 'menu' | 'report' = 'menu';
   let changelogFrom: 'menu' | 'settings' = 'menu';
   let activeRunId: string | null = null;
@@ -167,6 +170,8 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const difficulty = data.DIFFS[core.settings.difficulty] || data.DIFFS[1];
     $(difficulty.id).checked = true;
     text('difficulty-description', t('diff_' + difficulty.id + '_d'));
+    $(selectedMap === 'outskirts' ? 'map-outskirts' : 'map-site109').checked = true;
+    text('map-description', t(selectedMap === 'outskirts' ? 'map_outskirts_d' : 'map_site109_d'));
     $(selectedCollective ? 'mode-collective' : 'mode-solo').checked = true;
     text('mode-description', t(selectedCollective ? 'mode_collective_d' : 'mode_solo_d'));
     const best = Math.max(
@@ -198,7 +203,10 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
         ? (selectedEndless ? 'brief_p3ce' : 'brief_p3c')
         : (selectedEndless ? 'brief_p3e' : 'brief_p3');
       text('brief-mode', t(briefBodyKey));
-      text('brief-objective', t(selectedEndless ? 'brief_o1e' : 'brief_o1'));
+      const objKey = selectedMap === 'outskirts'
+        ? (selectedEndless ? 'brief_outskirts_o1e' : 'brief_outskirts_o1')
+        : (selectedEndless ? 'brief_o1e' : 'brief_o1');
+      text('brief-objective', t(objKey));
     }
     if (session.state === 'manual') drawManual();
     if (session.state === 'changelog') drawChangelog();
@@ -330,6 +338,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const myNonce = ++runNonce;
     activeRunId = null;
     activeWaveToken = null;
+    siteMap.setMap(selectedMap);
     run = new Operation(selectedEndless, core.settings.difficulty, undefined, undefined, selectedCollective);
     renderer.snap(run.player);
     show('play');
@@ -1134,6 +1143,12 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     }
     $('order-beacon').blur();
   });
+  document.querySelectorAll<HTMLInputElement>('input[name=battle-map]').forEach(input => input.addEventListener('change', () => {
+    selectedMap = input.value === 'outskirts' ? 'outskirts' : 'site109';
+    core.store.set('map', selectedMap);
+    siteMap.setMap(selectedMap);
+    refresh();
+  }, { signal }));
   document.querySelectorAll<HTMLInputElement>('input[name=combat-mode]').forEach(input => input.addEventListener('change', () => {
     selectedCollective = input.value === 'collective';
     refresh();

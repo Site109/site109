@@ -2,6 +2,17 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.8.0] - 2026-12-25
+
+### Added
+- **Outskirts Blocking-Position Map (`src/map-outskirts.ts`, `src/map.ts`, `src/map-const.ts`, `src/map-render.ts`)**:
+  - Added `mapId` switching (`site109` | `outskirts`) while preserving Site-109 layout, collision, navigation, and blast-door contracts.
+  - Added outdoor floor finishes (`grass`, `dirt`, `asphalt`, `trench`) and procedural props (`sandbag`, `tree`, `wire`, `rock`) matching Site-109's desaturated industrial style.
+- **Lobby Sector Selector (`index.html`, `src/ui.ts`, `src/i18n.ts`)**:
+  - Added bilingual Facility / Outskirts selector with adapted mission briefing objectives.
+- **Dev Preview Deployment (`cloudflare.dev.config.ts`, `.github/workflows/cloudflare-dev.yml`)**:
+  - Added isolated `site109-dev` Worker deployment on `dev.site109.click` triggered exclusively from the `dev` branch.
+
 ## [0.7.22] - 2026-12-25
 
 ### Refactored
