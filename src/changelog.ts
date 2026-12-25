@@ -7,6 +7,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.2',
+    date: '2026-12-25',
+    title: { en: 'Fix Proposals modal close and Escape handling', zh: '修复议案看板无法关闭的问题' },
+    items: {
+      en: ['Added proposals to the close button and Escape key overlay handlers in src/ui.ts'],
+      zh: ['在 src/ui.ts 的关闭按钮与 Esc 键返回逻辑中补齐 proposals 弹层'],
+    },
+  },
+  {
     version: '0.9.1',
     date: '2026-12-25',
     title: { en: 'Outskirts blizzard environment', zh: '郊外战区升级为暴风雪环境' },

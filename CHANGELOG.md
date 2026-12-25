@@ -2,6 +2,12 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.2] - 2026-12-25
+
+### Fixed
+- **Proposals Modal Close (`src/ui.ts`)**:
+  - Added `proposals` to both the `[data-close]` click handler and `pauseOrBack` (`Escape`) handler so the Proposals board can be closed cleanly.
+
 ## [0.9.1] - 2026-12-25
 
 ### Changed
