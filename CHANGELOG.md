@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.1] - 2026-12-25
+
+### Changed
+- **Outskirts Blizzard Atmosphere (`src/map-render.ts`, `src/render.ts`, `src/i18n.ts`)**:
+  - Updated Outskirts floor finishes (`grass`, `dirt`, `asphalt`, `trench`), `tree` canopies, and `sandbag` highlights to snow-dusted arctic tones.
+  - Added a zero-allocation wind-driven falling snow overlay with pulsing gusts and cooler ambient lighting on Outskirts (reduced particle count under `lowPerf`).
+
 ## [0.9.0] - 2026-12-25
 
 ### Added

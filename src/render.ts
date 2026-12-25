@@ -43,6 +43,14 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   const DASH_6_5 = [6, 5];
   const DASH_5_4 = [5, 4];
   const DASH_3_5 = [3, 5];
+  // Pre-allocated deterministic snowflake pool (zero per-frame allocations)
+  const SNOW = Array.from({ length: 110 }, (_, i) => ({
+    x: ((i * 73.13) % 1),
+    y: ((i * 41.79) % 1),
+    s: 0.7 + (i % 5) * 0.32,
+    v: 0.22 + (i % 7) * 0.055,
+    a: 0.28 + (i % 4) * 0.16,
+  }));
 
   const auraGrad = lctx.createRadialGradient(0, 0, 0, 0, 0, 245);
   auraGrad.addColorStop(0, 'rgba(255,236,210,0.62)');
@@ -408,7 +416,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     const alarm = s.alarm || 0;
     const pulse = alarm * (0.5 + 0.5 * Math.sin(time * 3.2));
     // Mobile screens need higher ambient floor so corridors and off-cone threats stay legible outdoors.
-    const base = attract ? [54, 58, 70] : mobileMode ? [88, 94, 110] : [62, 66, 78];
+    const base = M.mapId === 'outskirts' ? (mobileMode ? [96, 108, 126] : [76, 88, 108]) : attract ? [54, 58, 70] : mobileMode ? [88, 94, 110] : [62, 66, 78];
     lctx.fillStyle = `rgb(${Math.round(base[0] + pulse * 24)},${Math.round(base[1] - pulse * 8)},${Math.round(base[2] - pulse * 10)})`;
     lctx.fillRect(0, 0, W, H);
     lctx.globalCompositeOperation = 'lighter';
@@ -686,6 +694,23 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     if (!core.settings.lowPerf) {
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, w, h);
+    }
+    if (M.mapId === 'outskirts') {
+      const gust = Math.sin(time * 0.45) * 0.12;
+      const count = core.settings.lowPerf ? 36 : SNOW.length;
+      if (!core.settings.lowPerf) {
+        ctx.fillStyle = 'rgba(186,214,238,0.055)';
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.fillStyle = '#e6f2ff';
+      for (let i = 0; i < count; i++) {
+        const f = SNOW[i];
+        const sx = ((f.x + time * (f.v * 0.55 + gust)) % 1 + 1) % 1 * w;
+        const sy = ((f.y + time * f.v) % 1 + 1) % 1 * h;
+        ctx.globalAlpha = f.a;
+        ctx.fillRect(sx, sy, f.s * 2.1, f.s * 1.4);
+      }
+      ctx.globalAlpha = 1;
     }
     if (!p) return;
     const lim = s.healthLimit || 100;

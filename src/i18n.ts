@@ -527,7 +527,7 @@ const en = {
     map_site109: 'Facility',
     map_outskirts: 'Outskirts',
     map_site109_d: 'Defend containment cells inside Site-109',
-    map_outskirts_d: 'Hold blocking positions along the outskirts highway against GOC',
+    map_outskirts_d: 'Hold blizzard-swept capture points along the outskirts highway against GOC',
     brief_outskirts_o1: 'Repel ten waves of Coalition forces along the outskirts road',
     brief_outskirts_o1e: 'Hold the outskirts blocking line indefinitely under Endless protocol',
     lobby_outskirts_label: 'Objective',
@@ -555,7 +555,7 @@ const en = {
     ,alert_point_attack: 'Point {c} under attack'
     ,alert_point_lost: 'Point {c} captured by Coalition'
     ,alert_point_secured: 'Point {c} secured',
-    out_com_1a: 'Outskirts Watch online. Headlights moving south on the highway. Engage at Roadblock Alpha.',
+    out_com_1a: 'Outskirts Watch online. Visibility dropping in the blizzard. Headlights moving south—engage at Roadblock Alpha.',
     out_com_2a: 'East flank scouted. Coalition recon teams pushing toward Relay Bunker A.',
     out_com_3a: 'Multiple trucks crossing the logging trail. Watch the sandbag line.',
     out_com_4a: 'Heli LZ-02 reports incoming smoke on the perimeter. Keep the pad open.',
@@ -1099,7 +1099,7 @@ const zh: Record<keyof typeof en, string> = {
     map_site109: '设施内',
     map_outskirts: '郊外阵地',
     map_site109_d: '守卫 Site-109 内部收容室',
-    map_outskirts_d: '依托郊外公路阻击阵地 阻击来袭 GOC',
+    map_outskirts_d: '在暴风雪笼罩的郊外战区 扼守三大据点阻击 GOC',
     brief_outskirts_o1: '依托前沿沙袋与战壕阻击阵地 击退十波 GOC 攻势',
     brief_outskirts_o1e: '在无尽协议下死守郊外阻击阵地 直至防线崩溃',
     lobby_outskirts_label: '任务类型',
@@ -1127,7 +1127,7 @@ const zh: Record<keyof typeof en, string> = {
     ,alert_point_attack: '据点 {c} 遭到敌军渗透'
     ,alert_point_lost: '据点 {c} 已被敌军占领'
     ,alert_point_secured: '据点 {c} 已重新控制',
-    out_com_1a: '外围哨卡已接通 公路北段出现车队灯光 在阿尔法路障迎击',
+    out_com_1a: '外围哨卡已接通 暴风雪能见度骤降 公路北段出现车队灯光 在阿尔法路障迎击',
     out_com_2a: '东翼发现敌军侦察分队 正在向 A 点通讯中继站摸进',
     out_com_3a: '多辆联盟卡车正驶入西侧林间土路 守住沙袋火力线',
     out_com_4a: '起降场 B 周边发现烟雾信号 确保停机坪不被接管',

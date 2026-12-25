@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.1',
+    date: '2026-12-25',
+    title: { en: 'Outskirts blizzard environment', zh: '郊外战区升级为暴风雪环境' },
+    items: {
+      en: [
+        'Shifted Outskirts terrain, spruce canopies, and sandbags to frosted arctic blizzard tones',
+        'Added pre-allocated wind-driven falling snow particles and cold atmospheric lighting (scaled down automatically in low-end performance mode)',
+      ],
+      zh: [
+        '郊外地形 松树冠与沙袋掩体全面调整为覆雪冻土与寒霜色调',
+        '新增预分配风雪粒子与冷冽环境光（低性能兼容模式下自动减量并跳过冷雾叠加）',
+      ],
+    },
+  },
+  {
     version: '0.9.0',
     date: '2026-12-25',
     title: { en: 'Public Proposals feedback board', zh: '上线公开议案意见看板系统' },

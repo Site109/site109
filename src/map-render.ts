@@ -78,7 +78,7 @@ const FACE_COLOR: Record<number, string> = {
   [FL.server]: '#2d3646', [FL.med]: '#4b5f5c', [FL.depot]: '#444b3d', [FL.office]: '#4e4a40', [FL.yard]: '#605f58',
   [FL.utility]: '#4a5049', [FL.decon]: '#4a626b', [FL.helipad]: '#525458', [FL.cryo]: '#455c6c', [FL.reactor]: '#4c463d',
   [FL.quarantine]: '#3c5548', [FL.vault]: '#403d42', [FL.tarmac]: '#484c52',
-  [FL.grass]: '#353f36', [FL.dirt]: '#474137', [FL.asphalt]: '#3b3f44', [FL.trench]: '#423c34',
+  [FL.grass]: '#5a6978', [FL.dirt]: '#4b5663', [FL.asphalt]: '#38404a', [FL.trench]: '#454c54',
 };
 
 const OUTSKIRTS_LABELS: MapLabel[] = [
@@ -592,24 +592,28 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       if (y % 4 === 0) g.fillRect(px, py, T, 1);
       if (n < 0.25) { g.fillStyle = 'rgba(0,0,0,0.08)'; core.ellipse(g, px + 16, py + 16, 12, 7, n * 6); g.fill(); }
     } else if (f === FL.grass) {
-      const b = 33 + v * 0.9;
-      g.fillStyle = rgb(b + 1, b + 11, b + 2); g.fillRect(px, py, T, T);
-      g.fillStyle = 'rgba(0,0,0,0.16)';
-      for (let k = 0; k < 4; k++) g.fillRect(px + hash(x, y, 70 + k) * (T - 2), py + hash(x, y, 80 + k) * (T - 2), 2, 3);
-      g.fillStyle = 'rgba(128,154,118,0.12)';
-      for (let k = 0; k < 3; k++) g.fillRect(px + hash(x, y, 90 + k) * (T - 2), py + hash(x, y, 100 + k) * (T - 2), 1.5, 4);
+      // Wind-swept snowdrifts & frosted ground
+      const b = 98 + v * 1.1;
+      g.fillStyle = rgb(b - 4, b + 6, b + 18); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(220,235,248,0.22)';
+      for (let k = 0; k < 3; k++) g.fillRect(px + hash(x, y, 70 + k) * (T - 10), py + hash(x, y, 80 + k) * (T - 3), 8 + hash(x, y, 85 + k) * 6, 2.5);
+      g.fillStyle = 'rgba(48,62,78,0.16)';
+      for (let k = 0; k < 2; k++) g.fillRect(px + hash(x, y, 90 + k) * (T - 4), py + hash(x, y, 100 + k) * (T - 2), 4, 1.8);
     } else if (f === FL.dirt) {
-      const b = 52 + v * 0.9;
-      g.fillStyle = rgb(b + 6, b + 1, b - 7); g.fillRect(px, py, T, T);
-      if (n < 0.45) {
-        g.fillStyle = 'rgba(0,0,0,0.12)';
-        g.fillRect(px + hash(x, y, 11) * 24, py + hash(x, y, 12) * 24, 3 + hash(x, y, 13) * 4, 2);
+      // Packed slushy snow tracks & exposed dark gravel
+      const b = 74 + v * 0.9;
+      g.fillStyle = rgb(b - 2, b + 4, b + 12); g.fillRect(px, py, T, T);
+      if (n < 0.5) {
+        g.fillStyle = 'rgba(42,50,58,0.18)';
+        g.fillRect(px + hash(x, y, 11) * 20, py + hash(x, y, 12) * 24, 6 + hash(x, y, 13) * 6, 2);
       }
-      g.fillStyle = 'rgba(180,165,135,0.09)';
-      for (let k = 0; k < 3; k++) g.fillRect(px + hash(x, y, 110 + k) * T, py + hash(x, y, 120 + k) * T, 2, 1.5);
+      g.fillStyle = 'rgba(210,226,240,0.16)';
+      for (let k = 0; k < 3; k++) g.fillRect(px + hash(x, y, 110 + k) * T, py + hash(x, y, 120 + k) * T, 3, 1.6);
     } else if (f === FL.asphalt) {
-      const b = 40 + v * 0.65;
-      g.fillStyle = rgb(b, b + 2, b + 5); g.fillRect(px, py, T, T);
+      // Frosted dark wet highway asphalt with wind-blown snow streaks
+      const b = 44 + v * 0.65;
+      g.fillStyle = rgb(b - 2, b + 4, b + 12); g.fillRect(px, py, T, T);
+      if (n < 0.35) { g.fillStyle = 'rgba(205,222,238,0.11)'; g.fillRect(px + hash(x, y, 15) * 14, py + hash(x, y, 16) * 26, 12, 2); }
       // Dashed yellow highway centerline on x=47/48
       if (x === 47 && y % 3 !== 0) { g.fillStyle = 'rgba(218,176,68,0.42)'; g.fillRect(px + T - 2, py + 2, 4, T - 4); }
       // Faded white shoulder stripes
@@ -617,8 +621,9 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       if (x === 57) { g.fillStyle = 'rgba(220,226,232,0.22)'; g.fillRect(px + T - 4, py, 2, T); }
       if (n < 0.2) { g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(px + 4, py + 6, T - 8, 2); }
     } else if (f === FL.trench) {
-      const b = 48 + v * 0.7;
-      g.fillStyle = rgb(b + 5, b, b - 6); g.fillRect(px, py, T, T);
+      const b = 60 + v * 0.7;
+      g.fillStyle = rgb(b - 2, b + 3, b + 9); g.fillRect(px, py, T, T);
+      g.fillStyle = 'rgba(214,228,242,0.12)'; g.fillRect(px + 2, py + 2, T - 4, 2);
       // Reinforced timber duckboard planks
       g.fillStyle = 'rgba(30,24,18,0.34)';
       for (let sy = 4; sy < T; sy += 8) g.fillRect(px + 1, py + sy, T - 2, 1.5);
@@ -1010,8 +1015,8 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
             const by = y + 3 + r * (h * 0.36);
             g.fillStyle = r === 0 ? '#5c5240' : '#4a4133';
             core.rr(g, bx, by, bw - 1.5, h * 0.44, 4); g.fill();
-            g.fillStyle = '#7a6d56';
-            core.rr(g, bx + 1.5, by + 1, bw - 4.5, h * 0.18, 3); g.fill();
+            g.fillStyle = '#b6c6d4';
+            core.rr(g, bx + 1.5, by + 1, bw - 4.5, h * 0.2, 3); g.fill();
           }
         }
         break;
@@ -1019,10 +1024,11 @@ export function createMapPainter(src: MapPainterSource, logo: { x: number; y: nu
       case PR.tree: {
         const cx = x + w / 2, cy = y + h / 2, rad = Math.min(w, h) * 0.48;
         g.fillStyle = 'rgba(0,0,0,0.48)'; core.circle(g, cx + 4, cy + 6, rad * 1.02); g.fill();
-        g.fillStyle = '#1e2b20'; core.circle(g, cx, cy, rad); g.fill();
-        g.fillStyle = '#293b2a'; core.circle(g, cx - 2, cy - 2, rad * 0.8); g.fill();
-        g.fillStyle = '#344b34'; core.circle(g, cx - 4, cy - 4, rad * 0.56); g.fill();
-        g.fillStyle = '#446041'; core.circle(g, cx - 5, cy - 5, rad * 0.28); g.fill();
+        // Snow-laden boreal spruce canopy
+        g.fillStyle = '#243238'; core.circle(g, cx, cy, rad); g.fill();
+        g.fillStyle = '#31434a'; core.circle(g, cx - 2, cy - 2, rad * 0.8); g.fill();
+        g.fillStyle = '#9ab0c2'; core.circle(g, cx - 3, cy - 3, rad * 0.56); g.fill();
+        g.fillStyle = '#c9d9e6'; core.circle(g, cx - 5, cy - 5, rad * 0.3); g.fill();
         break;
       }
       case PR.wire: {
