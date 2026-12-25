@@ -139,77 +139,10 @@ function drawSovietStar(g: CanvasRenderingContext2D, cx: number, cy: number, out
   g.restore();
 }
 
-function drawHammerSickle(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, alpha = 0.24) {
-  g.save();
-  g.translate(cx, cy);
-  g.globalAlpha = alpha;
-
-  // Muted weathered crimson circular stencil pad
-  g.fillStyle = '#8f2626';
-  g.beginPath(); g.arc(0, 0, r * 1.12, 0, core.TAU); g.fill();
-  g.strokeStyle = '#d2aa54';
-  g.lineWidth = Math.max(1.4, r * 0.055);
-  g.beginPath(); g.arc(0, 0, r * 1.12, 0, core.TAU); g.stroke();
-  g.lineWidth = Math.max(0.9, r * 0.03);
-  g.beginPath(); g.arc(0, 0, r * 0.98, 0, core.TAU); g.stroke();
-
-  // Unified classic faded-gold silhouette in normalized space [-1, 1]
-  g.scale(r * 0.78, r * 0.78);
-  g.fillStyle = '#e0bc66';
-
-  // Hammer handle + beveled head (angled diagonally from lower-right to upper-left)
-  g.save();
-  g.rotate(-Math.PI / 4);
-  // Handle shaft
-  g.beginPath();
-  g.moveTo(-0.08, -0.52);
-  g.lineTo(0.08, -0.52);
-  g.lineTo(0.11, 0.88);
-  g.lineTo(-0.11, 0.88);
-  g.closePath();
-  g.fill();
-  // Classic tapered beveled hammerhead
-  g.beginPath();
-  g.moveTo(-0.46, -0.78);
-  g.lineTo(0.24, -0.78);
-  g.lineTo(0.42, -0.62);
-  g.lineTo(0.24, -0.44);
-  g.lineTo(-0.46, -0.44);
-  g.closePath();
-  g.fill();
-  g.restore();
-
-  // Sickle blade: true crescent tapering cleanly to a sharp tip above the hammer
-  g.beginPath();
-  g.moveTo(-0.56, 0.36);
-  g.bezierCurveTo(-0.04, 0.72, 0.62, 0.56, 0.72, -0.02);
-  g.bezierCurveTo(0.8, -0.52, 0.44, -0.84, -0.08, -0.88);
-  g.bezierCurveTo(0.28, -0.68, 0.48, -0.36, 0.44, -0.02);
-  g.bezierCurveTo(0.38, 0.36, -0.04, 0.48, -0.44, 0.24);
-  g.closePath();
-  g.fill();
-
-  // Sickle handle (angled slightly down-left from the blade heel)
-  g.save();
-  g.translate(-0.5, 0.34);
-  g.rotate(Math.PI * 0.72);
-  g.beginPath();
-  g.moveTo(-0.09, 0);
-  g.lineTo(0.09, 0);
-  g.lineTo(0.12, 0.42);
-  g.quadraticCurveTo(0, 0.5, -0.12, 0.42);
-  g.closePath();
-  g.fill();
-  g.restore();
-
-  g.restore();
-}
-
 function drawOutskirtsSovietDecor(g: CanvasRenderingContext2D, T: number, x0: number, y0: number, x1: number, y1: number) {
   // Weathered crimson five-pointed stars painted on concrete/tarmac pads
   const stars: [number, number, number, number][] = [
     [48, 12.8, 34, 0.22],
-    [139, 16, 54, 0.2],
     [132, 106, 40, 0.2],
   ];
   for (const [tx, ty, r, a] of stars) {
@@ -222,18 +155,6 @@ function drawOutskirtsSovietDecor(g: CanvasRenderingContext2D, T: number, x0: nu
     g.beginPath(); g.arc(cx, cy, r * 1.16, 0, core.TAU); g.stroke();
     g.restore();
     drawSovietStar(g, cx, cy, r, a);
-  }
-  // Weathered ground hammer & sickle emblems on key crossroads/hangar/fuel aprons
-  const emblems: [number, number, number, number][] = [
-    [48, 54, 48, 0.28],
-    [137, 42, 44, 0.28],
-    [48, 31, 38, 0.24],
-    [88, 24, 36, 0.26],
-  ];
-  for (const [tx, ty, r, a] of emblems) {
-    const cx = tx * T, cy = ty * T;
-    if (cx + r * 1.4 < x0 || cx - r * 1.4 > x1 || cy + r * 1.4 < y0 || cy - r * 1.4 > y1) continue;
-    drawHammerSickle(g, cx, cy, r, a);
   }
   // Faded crimson tactical warning bars along checkpoint & bunker approaches
   const bands: [number, number, number, number][] = [
@@ -274,8 +195,6 @@ function drawSiteSovietDecor(g: CanvasRenderingContext2D, T: number, x0: number,
   const stars: [number, number, number, number, number][] = [
     [14.5, 57, 24, 0.15, 311],
     [83.5, 62, 24, 0.15, 317],
-    [111, 9.5, 48, 0.14, 331],
-    [144, 10.5, 44, 0.14, 347],
     [111, 63, 28, 0.15, 353],
   ];
   for (const [tx, ty, r, a, seed] of stars) {
@@ -288,19 +207,6 @@ function drawSiteSovietDecor(g: CanvasRenderingContext2D, T: number, x0: number,
     g.beginPath(); g.arc(cx, cy, r * 1.15, 0, core.TAU); g.stroke();
     g.restore();
     drawSovietStar(g, cx, cy, r, a);
-    scuffPaint(g, cx, cy, r, seed);
-  }
-  // Faded ground hammer & sickle seals in utility/outer sectors (worn into the slab beneath grime & cracks)
-  const emblems: [number, number, number, number, number][] = [
-    [48, 66, 34, 0.16, 401],
-    [111, 35.5, 30, 0.15, 409],
-    [20.5, 109, 32, 0.16, 419],
-    [144, 34, 28, 0.14, 421],
-  ];
-  for (const [tx, ty, r, a, seed] of emblems) {
-    const cx = tx * T, cy = ty * T;
-    if (cx + r * 1.4 < x0 || cx - r * 1.4 > x1 || cy + r * 1.4 < y0 || cy - r * 1.4 > y1) continue;
-    drawHammerSickle(g, cx, cy, r, a);
     scuffPaint(g, cx, cy, r, seed);
   }
   // Chipped, worn crimson-rust threshold lines along industrial/containment corridors
