@@ -584,7 +584,7 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     }), env);
     expect(cmtRes.status).toBe(201);
 
-    const detailRes = await worker.fetch(new Request(`https://site109.click/api/proposals/${created.proposal.id}'), env);
+    const detailRes = await worker.fetch(new Request(`https://site109.click/api/proposals/${created.proposal.id}`), env);
     expect(detailRes.status).toBe(200);
     const detail = await detailRes.json() as { proposal: { commentCount: number }; comments: Array<{ body: string }> };
     expect(detail.proposal.commentCount).toBe(1);
