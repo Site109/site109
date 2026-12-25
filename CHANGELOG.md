@@ -2,6 +2,15 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.8.2] - 2026-12-25
+
+### Changed
+- **Outskirts Pure Survival Rules (`src/game.ts`, `src/enemy-ai.ts`)**:
+  - Disabled sapper cell targeting, demolition charge countdowns, breach loss, and cell intact bonuses when `mapId === 'outskirts'`. Only player death fails the run.
+- **Sector-Aware UI Copy (`index.html`, `src/ui.ts`, `src/i18n.ts`)**:
+  - Added dedicated Outskirts bilingual copy for lobby metrics, briefing orders, and report outcomes.
+  - Hid the containment cell monitor in HUD, the cells stat row in armory/report, and cell reinforcement shop entries on Outskirts.
+
 ## [0.8.1] - 2026-12-25
 
 ### Fixed

@@ -614,9 +614,11 @@ export class Operation {
     this.marks.length = 0;
     this.rallyBeacon = null;
     for (const a of this.anomalies) a.allyRecontaining = false;
-    const bonus = Math.round((145 + this.wave * 29 + this.intact * 32) * this.diff.reward);
+    const cellBonus = siteMap.mapId === 'outskirts' ? 0 : this.intact * 32;
+    const cellScore = siteMap.mapId === 'outskirts' ? 0 : this.intact * 130;
+    const bonus = Math.round((145 + this.wave * 29 + cellBonus) * this.diff.reward);
     this.credits = this.guard.addCredits(bonus);
-    this.score = this.guard.addScore(Math.round((350 + this.intact * 130) * this.diff.score));
+    this.score = this.guard.addScore(Math.round((350 + cellScore) * this.diff.score));
     if (!this.endless && this.wave === data.FINAL_WAVE) {
       this.finish('win');
       return;
@@ -1409,6 +1411,7 @@ export class Operation {
           }
           continue;
         }
+        if (siteMap.mapId === 'outskirts') { c.charge = null; continue; }
         charge.fuse -= dt;
         if (charge.fuse <= 0) {
           c.charge = null;
@@ -1508,6 +1511,7 @@ export class Operation {
   }
 
   breach(cell: ContainmentCell) {
+    if (siteMap.mapId === 'outskirts') return;
     this.notify('alert_breach', { s: cell.scp }, 'danger');
     this.radio('c_site', 'com_' + cell.scp);
     if (this.intact === 1) this.radio('c_o5', 'com_lost2');

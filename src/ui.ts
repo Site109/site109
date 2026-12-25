@@ -141,7 +141,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       if (from === 'pause' && run) {
         audio.setMusic(run.def.boss ? 3 : 2);
-        audio.siren(run.cells.some(c => c.charge));
+        audio.siren(siteMap.mapId !== 'outskirts' && run.cells.some(c => c.charge));
       }
     } else {
       controls.resetTouch();
@@ -184,7 +184,12 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     $('lobby-account-btn').hidden = !account.online;
     text('lobby-best-scope', `${t(selectedCollective ? 'mode_collective' : 'mode_solo')} · ${t('diff_' + difficulty.id)}`);
     text('lobby-title', `${t(selectedCollective ? 'mode_collective' : 'mode_solo')} · ${t('diff_' + difficulty.id)}`);
-    text('lobby-stage-desc', t(selectedCollective ? 'lobby_mode_collective_note' : 'lobby_mode_solo_note'));
+    const isOutskirtsLobby = selectedMap === 'outskirts';
+    text('lobby-stage-desc', t(isOutskirtsLobby
+      ? (selectedCollective ? 'lobby_outskirts_mode_collective_note' : 'lobby_outskirts_mode_solo_note')
+      : (selectedCollective ? 'lobby_mode_collective_note' : 'lobby_mode_solo_note')));
+    text('lobby-cells-label', t(isOutskirtsLobby ? 'lobby_outskirts_label' : 'hud_cells'));
+    text('lobby-cells-list', t(isOutskirtsLobby ? 'lobby_outskirts_value' : 'lobby_cells_list'));
     text('lobby-stage-waves', t('lobby_waves_10'));
     text('lobby-stage-threat', t(`lobby_${difficulty.id}_mul`));
     const startResume = $('start-resume-badge');
@@ -199,14 +204,21 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     }
     document.title = t('title_site') + ' ' + t('title_main');
     if (session.state === 'brief') {
-      const briefBodyKey = selectedCollective
-        ? (selectedEndless ? 'brief_p3ce' : 'brief_p3c')
-        : (selectedEndless ? 'brief_p3e' : 'brief_p3');
+      const out = selectedMap === 'outskirts';
+      text('brief-title', t(out ? 'brief_outskirts_tag' : 'brief_tag'));
+      text('brief-id', t(out ? 'brief_outskirts_id' : 'brief_id'));
+      text('brief-p1', t(out ? 'brief_outskirts_p1' : 'brief_p1'));
+      text('brief-p2', t(out ? 'brief_outskirts_p2' : 'brief_p2'));
+      const briefBodyKey = out
+        ? (selectedCollective ? (selectedEndless ? 'brief_outskirts_p3ce' : 'brief_outskirts_p3c') : (selectedEndless ? 'brief_outskirts_p3e' : 'brief_outskirts_p3'))
+        : (selectedCollective ? (selectedEndless ? 'brief_p3ce' : 'brief_p3c') : (selectedEndless ? 'brief_p3e' : 'brief_p3'));
       text('brief-mode', t(briefBodyKey));
-      const objKey = selectedMap === 'outskirts'
+      const objKey = out
         ? (selectedEndless ? 'brief_outskirts_o1e' : 'brief_outskirts_o1')
         : (selectedEndless ? 'brief_o1e' : 'brief_o1');
       text('brief-objective', t(objKey));
+      text('brief-o2', t(out ? 'brief_outskirts_o2' : 'brief_o2'));
+      text('brief-o3', t(out ? 'brief_outskirts_o3' : 'brief_o3'));
     }
     if (session.state === 'manual') drawManual();
     if (session.state === 'changelog') drawChangelog();
@@ -518,10 +530,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('arm-cleared', t('arm_cleared', { n: current.wave }));
     text('arm-credits', core.fmt(current.credits));
     const shots = current.shots - current.waveShots;
-    stats('arm-stats', [
+    const isOutskirtsArm = siteMap.mapId === 'outskirts';
+    const armStatRows: [string, number | string][] = [
       ['arm_kills', current.kills - current.waveKills], ['arm_acc', (shots ? Math.round((current.hits - current.waveHits) / shots * 100) : 0) + '%'],
-      ['arm_bonus', '+' + core.fmt(current.bonus)], ['arm_cells', current.intact + ' / 3'],
-    ]);
+      ['arm_bonus', '+' + core.fmt(current.bonus)],
+    ];
+    if (!isOutskirtsArm) armStatRows.push(['arm_cells', current.intact + ' / 3']);
+    stats('arm-stats', armStatRows);
     tabs('arm-tabs', data.SHOP_CATS.map(key => [key, 'cat_' + key] as const), category, key => { category = key; drawArmory(); });
     const loadout = $('arm-loadout');
     const tags = current.player.arms.flatMap((arm, i) => arm.owned ? [node('span', t('wpn_' + data.WEAPONS[i].id), 'loadout-tag')] : []);
@@ -533,7 +548,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const shelf = $('arm-items');
     const active = document.activeElement;
     const focused = active instanceof HTMLElement && shelf.contains(active) ? active.dataset.buy : null;
-    shelf.replaceChildren(...data.SHOP.filter(e => e.cat === category).map(entry => {
+    shelf.replaceChildren(...data.SHOP.filter(e => e.cat === category && !(isOutskirtsArm && e.kind === 'repair')).map(entry => {
       const article = node('article');
       const title = t('sh_' + entry.id);
       const label = entry.kind === 'repair' ? t('sh_r_d', { s: current.cells[entry.cell].scp }) : t('sh_' + entry.id + '_d');
@@ -619,8 +634,11 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function drawReport() {
     const current = run;
     if (!current) return;
-    text('result', t('end_' + current.result));
-    text('result-story', t(current.result === 'win' && current.intact < 3 ? 'end_partial' : 'end_' + current.result + '_d'));
+    const isOutskirtsEnd = siteMap.mapId === 'outskirts';
+    text('result', t(isOutskirtsEnd && current.result === 'win' ? 'end_outskirts_win' : 'end_' + current.result));
+    text('result-story', t(isOutskirtsEnd
+      ? (current.result === 'win' ? 'end_outskirts_win_d' : 'end_outskirts_kia_d')
+      : (current.result === 'win' && current.intact < 3 ? 'end_partial' : 'end_' + current.result + '_d')));
     $('result-endless').hidden = !current.endless;
     text('result-endless', current.endless ? t('end_endless_d', { n: current.wave }) : '');
     $('report-share-msg').hidden = true;
@@ -629,10 +647,13 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     $('continue').hidden = current.result !== 'win' || current.endless || (isCoop && !current.coop?.isHost);
     $('retry').hidden = isCoop && !current.coop?.isHost;
     $('report-leaderboard').hidden = !account.online || current.collective || isCoop;
-    stats('result-stats', [
+    const endRows: [string, number | string][] = [
       ['end_score', core.fmt(current.score)], ['end_wave', current.wave], ['end_kills', current.kills],
-      ['end_acc', current.accuracy + '%'], ['end_cells', current.intact + ' / 3'], ['end_time', core.fmtTime(current.time)],
-    ]);
+      ['end_acc', current.accuracy + '%'],
+    ];
+    if (!isOutskirtsEnd) endRows.push(['end_cells', current.intact + ' / 3']);
+    endRows.push(['end_time', core.fmtTime(current.time)]);
+    stats('result-stats', endRows);
   }
 
   const monitors = siteMap.cells.map(cell => {
@@ -688,7 +709,8 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
         return el;
       }));
     }
-    for (const [i, c] of s.cells.entries()) {
+    $('hud-containment').hidden = siteMap.mapId === 'outskirts';
+    if (siteMap.mapId !== 'outskirts') for (const [i, c] of s.cells.entries()) {
       const { block, readout, fill } = monitors[i];
       const value = c.charge ? c.label + ' ' + c.charge.fuse.toFixed(1) : c.label + '  ' + c.scp;
       if (readout.textContent !== value) readout.textContent = value;

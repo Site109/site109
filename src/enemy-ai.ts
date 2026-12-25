@@ -371,6 +371,7 @@ export class EnemyTactics {
   }
 
   chooseSapperCell(e: EnemyWithMind): void {
+    if (M.mapId === 'outskirts') { e.target = null; e.planting = 0; return; }
     const ai = e.ai;
     if (e.target && e.target.hp > 0 && !e.target.charge &&
       (e.planting > 0 || this.run.time < (ai.chooseAgainAt || 0))) return;

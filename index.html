@@ -212,8 +212,8 @@
         <p class="stage-desc" id="lobby-stage-desc"></p>
         <div class="stage-metrics">
           <div class="stage-metric">
-            <span data-i18n="hud_cells"></span>
-            <strong data-i18n="lobby_cells_list"></strong>
+            <span id="lobby-cells-label" data-i18n="hud_cells"></span>
+            <strong id="lobby-cells-list" data-i18n="lobby_cells_list"></strong>
           </div>
           <div class="stage-metric">
             <span data-i18n="lobby_grid"></span>
@@ -296,7 +296,7 @@
         </div>
       </div>
       <div class="hud-top-center">
-        <div class="containment">
+        <div id="hud-containment" class="containment">
           <span class="hud-label" data-i18n="hud_cells"></span>
           <div id="hud-cells"></div>
         </div>
@@ -371,12 +371,12 @@
     <div class="sheet">
       <header class="sheet-header">
         <div><p class="eyebrow" data-i18n="brief_clear"></p><h2 id="brief-title" data-i18n="brief_tag"></h2></div>
-        <span class="file-number" data-i18n="brief_id"></span>
+        <span id="brief-id" class="file-number" data-i18n="brief_id"></span>
       </header>
       <div class="prose">
-        <p data-i18n="brief_p1"></p><p data-i18n="brief_p2"></p><p id="brief-mode"></p>
+        <p id="brief-p1" data-i18n="brief_p1"></p><p id="brief-p2" data-i18n="brief_p2"></p><p id="brief-mode"></p>
         <h3 data-i18n="brief_obj"></h3>
-        <ul><li id="brief-objective"></li><li data-i18n="brief_o2"></li><li data-i18n="brief_o3"></li></ul>
+        <ul><li id="brief-objective"></li><li id="brief-o2" data-i18n="brief_o2"></li><li id="brief-o3" data-i18n="brief_o3"></li></ul>
       </div>
       <footer class="sheet-footer">
         <button type="button" id="brief-back" class="flat" data-i18n="brief_back"></button>

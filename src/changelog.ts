@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.8.2',
+    date: '2026-12-25',
+    title: { en: 'Outskirts pure survival mode and sector copy', zh: '郊外切换为纯生存玩法并补齐文案' },
+    items: {
+      en: [
+        'Outskirts now ends only when the player falls (no cell breach loss, no sapper planting, no cell repair shop entries)',
+        'Updated lobby, mission briefing, HUD, armory, and report copy to match the Outskirts blocking-position sector',
+      ],
+      zh: [
+        '郊外阵地切换为纯生存玩法 仅在玩家阵亡时失败 移除工兵炸门与收容室失守判定',
+        '同步更新大厅 任务简报 HUD 军械库与结算页文案 贴合郊外阻击战区',
+      ],
+    },
+  },
+  {
     version: '0.8.1',
     date: '2026-12-25',
     title: { en: 'Fix Sector description typography', zh: '修复战区描述文案字体样式' },
