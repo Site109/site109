@@ -77,6 +77,25 @@ describe('Site-109 deterministic facility map', () => {
     map.drawFloor(ctx, 0, 0, map.pw, map.ph);
     expect(map.floor).not.toBeNull();
   });
+
+  it('switches to outskirts blocking-position layout and back to site109 cleanly', () => {
+    try {
+      map.setMap('outskirts');
+      expect(map.mapId).toBe('outskirts');
+      expect(map.cells.length).toBe(3);
+      expect(map.entries.N.length).toBeGreaterThan(0);
+      expect(map.lockers.length).toBeGreaterThan(0);
+      map.renderFloor();
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      map.drawFloor(canvas.getContext('2d')!, 0, 0, map.pw, map.ph);
+      expect(map.floor).not.toBeNull();
+    } finally {
+      map.setMap('site109');
+      expect(map.mapId).toBe('site109');
+    }
+  });
 });
 
 describe('camera tour spline builder', () => {
