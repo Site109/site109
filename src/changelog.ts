@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.12',
+    date: '2026-12-26',
+    title: { en: 'Warn & publicly flag anti-cheat policy', zh: '反作弊改为仅警告并公开标记排行榜' },
+    items: {
+      en: [
+        'Stopped automatic account bans and leaderboard deletions on suspicious activity; anomalies are now logged as warnings only',
+        'Flagged runs still post to the leaderboard with a public FLAGGED badge next to the username',
+      ],
+      zh: [
+        '取消自动封号与删除排行榜记录 检测到疑似异常行为仅写入警告标记',
+        '成绩仍正常上榜 并在排行榜用户名旁公开展示「疑似异常」标记',
+      ],
+    },
+  },
+  {
     version: '0.9.11',
     date: '2026-12-26',
     title: { en: 'Multi-slot save system', zh: '新增多存档槽位机制' },

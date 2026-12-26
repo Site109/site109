@@ -117,6 +117,7 @@ interface LeaderboardRow {
   outcome: RunOutcome;
   achieved_at: number;
   app_version?: string;
+  flag_count?: number | null;
 }
 
 const cookieName = '__Host-site109_session';
@@ -268,11 +269,24 @@ function parseJson(raw: string | null): unknown {
 }
 
 async function moderationStatus(db: D1Database, userId: string): Promise<{ suspended: boolean; flags: number }> {
-  const [ban, countRow] = await Promise.all([
-    db.prepare('SELECT user_id FROM account_bans WHERE user_id = ?1').bind(userId).first<{ user_id: string }>(),
-    db.prepare('SELECT COUNT(*) AS cnt FROM anticheat_flags WHERE user_id = ?1').bind(userId).first<{ cnt: number }>(),
-  ]);
-  return { suspended: !!ban, flags: countRow?.cnt ?? 0 };
+  const countRow = await db.prepare('SELECT COUNT(*) AS cnt FROM anticheat_flags WHERE user_id = ?1')
+    .bind(userId).first<{ cnt: number }>();
+  // Warn & publicly flag policy: never auto-ban accounts
+  return { suspended: false, flags: countRow?.cnt ?? 0 };
+}
+
+async function recordWarning(
+  db: D1Database,
+  userId: string,
+  runId: string | null,
+  reason: string,
+  severity: 1 | 2 | 3,
+  details: Record<string, unknown>,
+): Promise<void> {
+  const now = Date.now();
+  await db.prepare(
+    'INSERT INTO anticheat_flags (user_id, run_id, reason, severity, details_json, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)',
+  ).bind(userId, runId, reason, severity, JSON.stringify(details), now).run();
 }
 
 async function recordViolation(
@@ -283,31 +297,7 @@ async function recordViolation(
   severity: 1 | 2 | 3,
   details: Record<string, unknown>,
 ): Promise<Response> {
-  const now = Date.now();
-  const stmts: D1PreparedStatement[] = [
-    db.prepare(
-      'INSERT INTO anticheat_flags (user_id, run_id, reason, severity, details_json, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)',
-    ).bind(userId, runId, reason, severity, JSON.stringify(details), now),
-  ];
-  if (runId) {
-    stmts.push(
-      db.prepare("UPDATE run_sessions SET status = 'rejected', updated_at = ?1 WHERE id = ?2 AND user_id = ?3").bind(now, runId, userId),
-      db.prepare('UPDATE account_saves SET checkpoint_json = NULL, updated_at = ?1 WHERE user_id = ?2').bind(now, userId),
-    );
-  }
-  await db.batch(stmts);
-
-  const scoreRow = await db.prepare(
-    'SELECT COALESCE(SUM(severity), 0) AS total FROM anticheat_flags WHERE user_id = ?1 AND created_at > ?2',
-  ).bind(userId, now - 30 * 24 * 60 * 60 * 1000).first<{ total: number }>();
-
-  if ((scoreRow?.total ?? 0) >= BAN_SCORE_THRESHOLD) {
-    await db.batch([
-      db.prepare('INSERT OR IGNORE INTO account_bans (user_id, reason, banned_at) VALUES (?1, ?2, ?3)').bind(userId, reason, now),
-      db.prepare('DELETE FROM leaderboard_entries WHERE user_id = ?1').bind(userId),
-    ]);
-    return failure('account_suspended', 403);
-  }
+  await recordWarning(db, userId, runId, reason, severity, details);
   return failure('cheat_detected', 403);
 }
 
@@ -452,6 +442,8 @@ function toLeaderboardEntry(row: LeaderboardRow, rank: number, viewerId?: string
     achievedAt: row.achieved_at,
     version: row.app_version || 'legacy',
     isSelf: viewerId ? row.user_id === viewerId : undefined,
+    flagged: (row.flag_count ?? 0) > 0 || undefined,
+    flagCount: row.flag_count && row.flag_count > 0 ? row.flag_count : undefined,
   };
 }
 
@@ -478,7 +470,8 @@ async function getLeaderboard(request: Request, db: D1Database): Promise<Respons
   const user = await sessionUser(request, db);
   const [rowsResult, totalResult, selfRow] = await Promise.all([
     db.prepare(`
-      SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at, l.app_version
+      SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at, l.app_version,
+        (SELECT COUNT(*) FROM anticheat_flags f WHERE f.user_id = l.user_id) AS flag_count
       FROM leaderboard_entries l
       JOIN account_users u ON u.id = l.user_id
       WHERE l.mode = ?1 AND l.difficulty = ?2
@@ -547,7 +540,8 @@ async function loadUserLeaderboardRow(
   userId: string,
 ): Promise<LeaderboardRow | null> {
   return (await db.prepare(`
-    SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at, l.app_version
+    SELECT l.user_id, u.username, l.score, l.wave, l.kills, l.accuracy, l.intact, l.duration_sec, l.outcome, l.achieved_at, l.app_version,
+      (SELECT COUNT(*) FROM anticheat_flags f WHERE f.user_id = l.user_id) AS flag_count
     FROM leaderboard_entries l
     JOIN account_users u ON u.id = l.user_id
     WHERE l.mode = ?1 AND l.difficulty = ?2 AND l.user_id = ?3
@@ -947,29 +941,37 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
   ) return failure('invalid_request', 400);
 
   const versionDrift = isVersionDrift(session, body.clientVersion);
+  let flaggedWarning = false;
   if (!versionDrift) {
     if (tamperFlags.length > 0) {
-      return recordViolation(db, user.id, session.id, 'client_tamper', 3, { wave, tamperFlags });
+      flaggedWarning = true;
+      await recordWarning(db, user.id, session.id, 'client_tamper', 3, { wave, tamperFlags });
     }
     if (body.mode !== session.mode || body.difficulty !== session.difficulty || wave !== session.wave + 1) {
-      return recordViolation(db, user.id, session.id, 'finish_state_mismatch', 3, { wave, expectedWave: session.wave + 1 });
+      flaggedWarning = true;
+      await recordWarning(db, user.id, session.id, 'finish_state_mismatch', 3, { wave, expectedWave: session.wave + 1 });
     }
     if (body.reinforced && !session.reinforce_armed) {
-      return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish' });
+      flaggedWarning = true;
+      await recordWarning(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish' });
     }
     if (body.airdropped === true && !session.airdrop_armed) {
-      return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish_airdrop' });
+      flaggedWarning = true;
+      await recordWarning(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish_airdrop' });
     }
     if (body.outcome === 'win' && (isEndlessMode(session.mode) || wave !== data.FINAL_WAVE || intact < 1)) {
-      return recordViolation(db, user.id, session.id, 'impossible_win', 3, { mode: session.mode, wave, intact });
+      flaggedWarning = true;
+      await recordWarning(db, user.id, session.id, 'impossible_win', 3, { mode: session.mode, wave, intact });
     }
     if (body.outcome === 'lost' && intact !== 0) {
-      return recordViolation(db, user.id, session.id, 'invalid_lost_intact', 2, { intact });
+      flaggedWarning = true;
+      await recordWarning(db, user.id, session.id, 'invalid_lost_intact', 2, { intact });
     }
 
     const expectedAcc = shots > 0 ? Math.round((hits / shots) * 100) : 0;
     if (Math.abs(accuracy - expectedAcc) > 1) {
-      return recordViolation(db, user.id, session.id, 'accuracy_tamper', 2, { accuracy, expectedAcc });
+      flaggedWarning = true;
+      await recordWarning(db, user.id, session.id, 'accuracy_tamper', 2, { accuracy, expectedAcc });
     }
   }
 
@@ -979,13 +981,22 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
     { wave, score, credits, kills, shots, hits, time, waveTime, cells },
     now, body.outcome === 'win' ? 'impossible_fast_win' : null, versionDrift,
   );
-  if (delta instanceof Response) return delta;
-  const { saveRow, prevCp } = delta;
+  let saveRow: SaveRow | null = null;
+  let prevCp: RunCheckpoint | null = null;
+  if (delta instanceof Response) {
+    flaggedWarning = true;
+    saveRow = await loadAccountSave(db, user.id);
+    prevCp = saveRow?.checkpoint_json ? sanitizeCheckpoint(parseJson(saveRow.checkpoint_json)) : null;
+  } else {
+    saveRow = delta.saveRow;
+    prevCp = delta.prevCp;
+  }
 
   const records: CloudRecords = saveRow ? (sanitizeRecords(parseJson(saveRow.records_json)) ?? {}) : {};
   const recordKey = `${session.mode}_${session.difficulty}`;
   const autoFireUsed = Boolean(body.autoFireUsed) || Boolean(prevCp?.autoFireUsed);
-  const allowRank = !versionDrift && tamperFlags.length === 0 && !autoFireUsed;
+  // Allow flagged runs onto the leaderboard; they are publicly marked instead of banned or dropped
+  const allowRank = !versionDrift && !autoFireUsed;
   const recordUpdated = score > (records[recordKey] ?? 0);
   if (recordUpdated) records[recordKey] = score;
 
@@ -1038,7 +1049,7 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
     await db.batch(stmts);
   }
 
-  return reply<RunFinishResponse>({ ok: true, recordUpdated, records, leaderboard, versionOutdated: versionDrift, autoFireUnranked: autoFireUsed });
+  return reply<RunFinishResponse>({ ok: true, recordUpdated, records, leaderboard, versionOutdated: versionDrift, autoFireUnranked: autoFireUsed, flaggedWarning: flaggedWarning || undefined });
 }
 
 async function runContinue(request: Request, env: Env): Promise<Response> {

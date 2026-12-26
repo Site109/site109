@@ -440,7 +440,11 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
         clientVersion: pkg.version,
       }),
     }), env);
-    expect(cheatFinish.status).toBe(403);
+    expect(cheatFinish.status).toBe(200);
+    const cheatJson = await cheatFinish.json() as { ok: boolean; flaggedWarning?: boolean; leaderboard?: { entry: { flagged?: boolean } } };
+    expect(cheatJson.ok).toBe(true);
+    expect(cheatJson.flaggedWarning).toBe(true);
+    expect(cheatJson.leaderboard?.entry.flagged).toBe(true);
 
     // Additional HTTP validation, method guards, auth checks, coop create, and rate limit
     expect((await worker.fetch(new Request('https://site109.click/api/unknown'), env)).status).toBe(404);

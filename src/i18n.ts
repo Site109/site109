@@ -608,6 +608,8 @@ const en = {
     save_slot_store: 'Save current',
     save_slot_delete: 'Delete',
     save_slot_summary: 'Wave {w} · {mode} · {diff} · Score {score}',
+    lb_flagged: 'FLAGGED',
+    lb_flagged_tip: 'Suspicious anomaly detected — kept on leaderboard with public notice',
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -1216,6 +1218,8 @@ const zh: Record<keyof typeof en, string> = {
     save_slot_store: '存入当前进度',
     save_slot_delete: '删除',
     save_slot_summary: '第 {w} 波 · {mode} · {diff} · 分数 {score}',
+    lb_flagged: '疑似异常',
+    lb_flagged_tip: '检测到疑似异常数据 已保留上榜并公开标记',
 };
 
 export const STR: Record<Language, Record<string, string>> = { en, zh };

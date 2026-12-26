@@ -197,6 +197,8 @@ export interface LeaderboardEntry {
   achievedAt: number;
   version?: string;
   isSelf?: boolean;
+  flagged?: boolean;
+  flagCount?: number;
 }
 
 export type LeaderboardResponse = {
@@ -320,6 +322,7 @@ export interface RunFinishResponse {
   leaderboard: Extract<LeaderboardSubmitResponse, { entry: LeaderboardEntry }> | null;
   versionOutdated?: boolean;
   autoFireUnranked?: boolean;
+  flaggedWarning?: boolean;
 }
 
 export interface RunContinueRequest {

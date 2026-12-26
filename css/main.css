@@ -844,6 +844,17 @@ canvas { display: block; }
 }
 .save-bar-row .resume-banner-btn { flex: 1 1 14rem; }
 .saves-open-btn { min-height: 2.35rem; padding: .42rem .85rem; font-size: .84rem; color: var(--soft); }
+.lb-flag-badge {
+  display: inline-block;
+  margin-left: .2rem;
+  padding: .08rem .35rem;
+  border-radius: 2px;
+  background: #ff6a3d26;
+  color: #ff8f6b;
+  font: 600 .66rem var(--mono);
+  letter-spacing: .04em;
+  vertical-align: middle;
+}
 .saves-list { display: grid; gap: .65rem; }
 .save-slot-card {
   background: #1a2026;

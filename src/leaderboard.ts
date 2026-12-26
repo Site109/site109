@@ -112,9 +112,17 @@ export function mountLeaderboard(
       const tr = document.createElement('tr');
       if (entry.isSelf) tr.dataset.self = 'true';
       if (entry.rank <= 3) tr.dataset.top = String(entry.rank);
+      const nameTd = cell(entry.username, 'lb-name');
+      if (entry.flagged) {
+        const badge = document.createElement('span');
+        badge.className = 'lb-flag-badge';
+        badge.textContent = t('lb_flagged');
+        badge.title = t('lb_flagged_tip');
+        nameTd.append(' ', badge);
+      }
       tr.append(
         cell('#' + entry.rank, 'lb-rank'),
-        cell(entry.username, 'lb-name'),
+        nameTd,
         cell(fmtVersion(entry.version), 'lb-ver'),
         cell(core.fmt(entry.score), 'lb-num'),
         cell(String(entry.wave), 'lb-num'),

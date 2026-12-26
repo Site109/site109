@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.12] - 2026-12-26
+
+### Changed
+- **Anti-Cheat Policy (`src/worker/accounts.ts`, `src/account-contract.ts`, `src/leaderboard.ts`, `src/i18n.ts`, `css/main.css`)**:
+  - Removed automatic account bans and leaderboard removals; suspicious runs now record warnings only.
+  - Flagged scores remain on the leaderboard with a public `FLAGGED` / `疑似异常` badge beside the player name.
+
 ## [0.9.11] - 2026-12-26
 
 ### Added
