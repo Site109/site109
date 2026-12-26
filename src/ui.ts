@@ -446,7 +446,8 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     activeRunId = null;
     activeWaveToken = null;
     siteMap.setMap(selectedMap);
-    run = new Operation(selectedEndless, core.settings.difficulty, undefined, undefined, selectedCollective);
+    const waitServerArm = account.username !== null;
+    run = new Operation(selectedEndless, core.settings.difficulty, undefined, waitServerArm ? false : undefined, selectedCollective, waitServerArm ? false : undefined);
     renderer.snap(run.player);
     show('play');
     if (account.username !== null && !account.suspended) {
@@ -565,6 +566,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       }
       return;
     }
+    if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
     const preWaveCp = run.toCheckpoint();
     run.nextWave();
     show('play');

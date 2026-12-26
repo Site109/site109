@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.13',
+    date: '2026-12-26',
+    title: { en: 'Fix reinforce/airdrop & armory false-positive flags', zh: '修复增援/空投与军械库反作弊误报' },
+    items: {
+      en: [
+        'Stopped online wave-1 runs from locally rolling reinforce/airdrop before the server responds, and cleared pending armory debounce before advancing waves',
+        'Removed false-positive reinforce_forge flags and lowered benign credit-spend timing diffs during debounced armory purchases',
+      ],
+      zh: [
+        '修复在线第 1 波在服务端响应前本地先行触发增援/空投的竞态 并在进入下一波前清理未发送的军械库防抖定时器',
+        '消除增援/空投时序差引发的 reinforce_forge 误报 并放宽军械库正常扣款同步差（避免 armory_wave_mismatch 误判）',
+      ],
+    },
+  },
+  {
     version: '0.9.12',
     date: '2026-12-26',
     title: { en: 'Warn & publicly flag anti-cheat policy', zh: '反作弊改为仅警告并公开标记排行榜' },

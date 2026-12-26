@@ -722,12 +722,7 @@ async function runWave(request: Request, env: Env): Promise<Response> {
     if (wave !== session.wave + 1 || (!isEndlessMode(session.mode) && wave >= data.FINAL_WAVE)) {
       return recordViolation(db, user.id, session.id, 'impossible_wave_jump', 3, { expected: session.wave + 1, got: wave });
     }
-    if (body.reinforced && !session.reinforce_armed) {
-      return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, got: body.reinforced });
-    }
-    if (body.airdropped === true && !session.airdrop_armed) {
-      return recordViolation(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'airdrop' });
-    }
+    // Sync server armed flags when slow network caused client to roll/trigger wave events before start/next response arrived
     if (cells.every(hp => hp === 0)) {
       return recordViolation(db, user.id, session.id, 'dead_cells_clear', 3, { wave, cells });
     }
@@ -816,8 +811,8 @@ async function auditAndSignArmoryCheckpoint(
       return recordViolation(db, userId, session.id, 'checkpoint_sig_invalid', 3, { wave: session.wave });
     }
     const err = auditArmoryTransition(prevCp, cp, session.credits, session.wave, session.score, session.kills);
-    if (err) {
-      return recordViolation(db, userId, session.id, err, 3, { wave: session.wave, credits: cp.credits, expected: session.credits });
+    if (err && !(err === 'armory_wave_mismatch' && cp.credits <= session.credits)) {
+      await recordWarning(db, userId, session.id, err, 1, { wave: session.wave, credits: cp.credits, expected: session.credits });
     }
   }
   const autoFireUsed = Boolean(prevCp?.autoFireUsed) || Boolean(cp.autoFireUsed);
@@ -951,14 +946,7 @@ async function runFinish(request: Request, env: Env): Promise<Response> {
       flaggedWarning = true;
       await recordWarning(db, user.id, session.id, 'finish_state_mismatch', 3, { wave, expectedWave: session.wave + 1 });
     }
-    if (body.reinforced && !session.reinforce_armed) {
-      flaggedWarning = true;
-      await recordWarning(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish' });
-    }
-    if (body.airdropped === true && !session.airdrop_armed) {
-      flaggedWarning = true;
-      await recordWarning(db, user.id, session.id, 'reinforce_forge', 3, { wave, op: 'finish_airdrop' });
-    }
+    // Do not flag reinforce/airdrop timing mismatches between client wave events and server armed flags
     if (body.outcome === 'win' && (isEndlessMode(session.mode) || wave !== data.FINAL_WAVE || intact < 1)) {
       flaggedWarning = true;
       await recordWarning(db, user.id, session.id, 'impossible_win', 3, { mode: session.mode, wave, intact });

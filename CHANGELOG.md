@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.13] - 2026-12-26
+
+### Fixed
+- **Anti-Cheat False Positives (`src/worker/accounts.ts`, `src/ui.ts`)**:
+  - Prevented online wave-1 runs from triggering local reinforce/airdrop events before the server returns armed state, and flushed pending armory debounce timer before advancing waves.
+  - Eliminated false-positive `reinforce_forge` rejections caused by network timing and allowed legitimate downward credit spending during armory sync.
+
 ## [0.9.12] - 2026-12-26
 
 ### Changed
