@@ -149,17 +149,21 @@ export class CombatSystem {
     if (def && e.type !== 'pylon') {
       if (!byAlly) {
         this.run.combo++;
-        this.run.comboT = 3.2;
+        this.run.comboT = 4.0;
         this.run.best = Math.max(this.run.best, this.run.combo);
         const reward = Math.round(def.reward * this.run.diff.reward * (e.elite ? 1.4 : 1));
         const pts = Math.round(def.score * this.run.diff.score * (e.elite ? 1.4 : 1) * this.run.mult);
         this.run.addKillGain(pts, reward, ownerId);
         this.run.fx(e.x, e.y - e.r - 20, { type: 'text', vy: -26, vx: 0, text: '+' + pts, color: this.run.mult > 1 ? '#ffb547' : '#c9d1d8', duration: 0.9 });
         if (!ownerId) {
-          this.run.killMarker = this.run.time + 0.2;
-          this.run.hitMarker = this.run.time + 0.2;
+          this.run.killMarker = this.run.time + 0.22;
+          this.run.hitMarker = this.run.time + 0.22;
           this.run.hitMarkerKind = 'kill';
           audio.play('hitmarker', { ui: true, p: 3 });
+          if (this.run.combo > 0 && this.run.combo % 5 === 0) {
+            this.run.fx(this.run.player.x, this.run.player.y, { type: 'ring', radius: 64, color: '#ffb547', duration: 0.3, bright: true });
+            haptics.pulse(0.32, 0.28, 65);
+          }
         }
       }
       if (!e.boss && core.chance(byAlly ? 0.14 : 0.26)) this.run.drops.push({ x: e.x, y: e.y, kind: core.pick(['ammo', 'ammo', 'plate', 'med']), life: 20 });
@@ -179,12 +183,16 @@ export class CombatSystem {
       this.run.fx(e.x, e.y, { type: 'ring', radius: e.r * 2.4, color: '#ff8a6a', duration: 0.24, bright: true });
     }
     if (e.elite) {
-      this.run.hitstop = Math.max(this.run.hitstop, 0.042);
-      haptics.pulse(0.45, 0.25, 70);
-    } else if (!e.boss && this.run.hitstopCd <= 0) {
-      this.run.hitstop = Math.max(this.run.hitstop, heavy ? 0.024 : 0.014);
-      this.run.hitstopCd = 0.16;
-      if (!byAlly && !ownerId) haptics.pulse(heavy ? 0.35 : 0.18, 0.12, 35);
+      this.run.hitstop = Math.max(this.run.hitstop, 0.048);
+      this.run.shake = Math.max(this.run.shake, 0.42);
+      haptics.pulse(0.48, 0.3, 85);
+    } else if (!e.boss) {
+      if (!byAlly && !ownerId) this.run.shake = Math.max(this.run.shake, heavy ? 0.32 : 0.16);
+      if (this.run.hitstopCd <= 0) {
+        this.run.hitstop = Math.max(this.run.hitstop, heavy ? 0.032 : 0.018);
+        this.run.hitstopCd = 0.14;
+        if (!byAlly && !ownerId) haptics.pulse(heavy ? 0.38 : 0.22, 0.16, heavy ? 55 : 38);
+      }
     }
     if (e.boss) {
       this.run.hitstop = 0.22;
@@ -213,16 +221,17 @@ export class CombatSystem {
     for (const e of this.targets()) {
       if (!('kind' in e) && e.warded) continue;
       const d = core.dist(p.x, p.y, e.x, e.y);
-      if (d < 1 || d > 640) continue;
+      if (d < 1 || d > 700) continue;
       const diff = core.angDiff(angle, Math.atan2(e.y - p.y, e.x - p.x));
-      const cone = Math.min(0.26, 0.08 + Math.atan((e.r + 8) / d));
+      const cone = Math.min(0.31, 0.09 + Math.atan((e.r + 10) / d));
       if (Math.abs(diff) > cone || siteMap.trace(p.x, p.y, e.x, e.y) < 1) continue;
-      const score = Math.abs(diff) * (0.65 + 0.35 * (d / 640));
+      const closeBias = d < 140 ? 0.72 : 1;
+      const score = Math.abs(diff) * (0.6 + 0.4 * (d / 700)) * closeBias;
       if (score >= bestScore) continue;
       bestScore = score;
       turn = diff;
-      const coreCone = Math.atan((e.r + 4) / d);
-      pull = Math.abs(diff) <= coreCone ? 1 : 0.86;
+      const coreCone = Math.atan((e.r + 6) / d);
+      pull = Math.abs(diff) <= coreCone ? 1 : d < 160 ? 0.92 : 0.86;
     }
     return angle + turn * pull;
   }

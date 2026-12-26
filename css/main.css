@@ -1191,7 +1191,8 @@ kbd {
 @keyframes usePulse { 50% { box-shadow: 0 0 24px #e9a23ba8; } }
 #touch [data-empty], #touch [data-idle] { opacity: .26; }
 #touch [data-empty] b { color: var(--muted); }
-#touch button.down { opacity: 1; background: var(--accent); color: #17130b; text-shadow: none; transform: scale(.93); }
+#touch button { transition: transform .07s ease, background-color .08s ease, opacity .12s ease; -webkit-tap-highlight-color: transparent; }
+#touch button.down { opacity: 1; background: var(--accent); color: #17130b; text-shadow: none; transform: scale(.91); }
 #touch button.down span, #touch button.down b { color: inherit; }
 
 .rotate-pill {

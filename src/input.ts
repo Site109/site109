@@ -44,10 +44,10 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
   const wheel = { total: 0, at: 0, stepAt: 0 };
   const buttonTouch = new WeakMap<Element, number>();
   let interactionTouchId: number | null = null;
-  let fragHold: { id: number; ox: number; oy: number; x: number; y: number; el: HTMLElement } | null = null;
+  let fragHold: { id: number; ox: number; oy: number; x: number; y: number; el: HTMLElement; cancelled?: boolean } | null = null;
   let pendingGrenade: { angle?: number; range: number } | null = null;
-  const AIM_FIRE_START = 30;
-  const AIM_FIRE_HOLD = 21;
+  const AIM_FIRE_START = 24;
+  const AIM_FIRE_HOLD = 16;
 
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'Digit0', 'Numpad0'].includes(e.code)) {
@@ -147,6 +147,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
           touch.buttons[b.dataset.tb] = 2;
           b.classList.add('down');
           buttonTouch.set(b, tc.identifier);
+          haptics.pulse(0, 0.2, 22);
           continue;
         }
         const right = tc.clientX > window.innerWidth * 0.48;
@@ -162,7 +163,10 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
         if (fragHold && tc.identifier === fragHold.id) {
           fragHold.x = tc.clientX;
           fragHold.y = tc.clientY;
-          fragHold.el.classList.toggle('cancel', Math.hypot(fragHold.x - fragHold.ox, fragHold.y - fragHold.oy) > 120);
+          const isCancel = Math.hypot(fragHold.x - fragHold.ox, fragHold.y - fragHold.oy) > 120;
+          if (isCancel && !fragHold.cancelled) haptics.pulse(0.28, 0.2, 35);
+          fragHold.cancelled = isCancel;
+          fragHold.el.classList.toggle('cancel', isCancel);
           continue;
         }
         for (const k of ['move', 'aim'] as const) {
@@ -344,7 +348,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       if (touch.move) {
         const dx = touch.move.x - touch.move.ox, dy = touch.move.y - touch.move.oy;
         const m = Math.hypot(dx, dy);
-        if (m > 6) { const f = Math.min(1, (m - 6) / 30); s.mx = (dx / m) * f; s.my = (dy / m) * f; }
+        if (m > 6) { const f = Math.min(1, (m - 6) / 26); s.mx = (dx / m) * f; s.my = (dy / m) * f; }
       }
       if (touch.aim) {
         const dx = touch.aim.x - touch.aim.ox, dy = touch.aim.y - touch.aim.oy;
@@ -391,6 +395,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       s.interactPressed = s.interactPressed || edgeB('use');
       s.pause = s.pause || edgeB('pause');
     }
+    haptics.setTouch(I.touch && !I.usingPad);
     haptics.use(I.usingPad && gp ? gp : null);
     I.state = s;
     return s;

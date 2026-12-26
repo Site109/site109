@@ -7,6 +7,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.8',
+    date: '2026-12-26',
+    title: { en: 'Crisper combat feedback & mobile touch feel', zh: '优化操作手感 打击反馈与移动端触控体验' },
+    items: {
+      en: [
+        'Added mobile navigator.vibrate haptic fallback with priority throttling for shooting, kills, explosions, dashes, button presses, and grenade cancel warnings',
+        'Tightened touch stick responsiveness (earlier aim-to-fire hysteresis and snappier left-stick ramp), widened close-range aim assist, and added crisp touch button press transitions',
+        'Enhanced kill punch with subtle recoil shake, slightly sharper hitstop, dash camera impulse, a 4.0s combo window, and every-5-kill milestone ring pulses',
+      ],
+      zh: [
+        '新增移动端震动反馈回退（带优先级与节流） 覆盖开火 击杀 爆炸 冲刺 触控按键与手雷取消提醒',
+        '优化双摇杆跟手度（轻推即射滞回更灵敏 左摇杆满速更干脆） 强化近身辅助瞄准吸附 并为触控按键增加顺滑按下回弹',
+        '增强击杀与冲刺爽感（击杀微震与干脆顿帧 冲刺镜头冲量 连杀窗口放宽至 4.0s 每 5 连杀触发环效与短震）',
+      ],
+    },
+  },
+  {
     version: '0.9.7',
     date: '2026-12-25',
     title: { en: 'Add About page with AGPL source disclosure', zh: '设置内新增关于页并公开 AGPL 源码信息' },

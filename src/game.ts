@@ -378,7 +378,7 @@ export class Operation {
       if (kill > 0) {
         this.kills = this.guard.addKill();
         this.combo++;
-        this.comboT = 3.2;
+        this.comboT = 4.0;
         this.best = Math.max(this.best, this.combo);
         this.killMarker = this.time + 0.2;
         this.hitMarker = this.time + 0.2;
@@ -1279,7 +1279,10 @@ export class Operation {
       p.dashTime = 0.17;
       p.invulnerable = Math.max(p.invulnerable, 0.23);
       p.dashAngle = move > 0.05 ? Math.atan2(input.my, input.mx) : p.angle;
-      effects.dust(p.x, p.y, 5);
+      this.shake = Math.max(this.shake, 0.14);
+      this.kickX += Math.cos(p.dashAngle) * 5;
+      this.kickY += Math.sin(p.dashAngle) * 5;
+      effects.dust(p.x, p.y, 7);
       audio.play('dash');
     }
     const speed = 232 * (w.moveMul || 1) * (p.cola ? 1.38 : 1);

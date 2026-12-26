@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.8] - 2026-12-26
+
+### Improved
+- **Combat Feel & Mobile Touch Controls (`src/haptics.ts`, `src/input.ts`, `src/combat.ts`, `src/game.ts`, `css/main.css`)**:
+  - Added throttled `navigator.vibrate` haptic fallback for touch devices with button press and grenade-cancel feedback.
+  - Tuned touch stick hysteresis (`AIM_FIRE_START` 30→24, `AIM_FIRE_HOLD` 21→16, move ramp 30→26), widened close-range aim assist, and added spring press transitions on `#touch button`.
+  - Punchier kill feedback (subtle kill shake, crisper hitstop, 4.0s combo timer, every-5-kill ring pulse) and directional dash camera impulse.
+
 ## [0.9.7] - 2026-12-25
 
 ### Added
