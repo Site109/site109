@@ -7,7 +7,7 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
-    version: '0.11.0',
+    version: '0.9.11',
     date: '2026-12-26',
     title: { en: 'Multi-slot save system', zh: '新增多存档槽位机制' },
     items: {
@@ -22,7 +22,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     },
   },
   {
-    version: '0.10.0',
+    version: '0.9.10',
     date: '2026-12-26',
     title: { en: 'Dual mobile firing modes & interactive onboarding', zh: '移动端双射击模式与首次试射引导' },
     items: {
