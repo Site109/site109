@@ -597,6 +597,17 @@ const en = {
     tf_desc_button: 'Aim stick only turns your view; tap or hold FIRE to shoot',
     tf_mode_stick: 'Aim stick fires',
     tf_desc_stick: 'Push the right stick past threshold to shoot with no extra button',
+    saves_btn: 'Save slots',
+    saves_eyebrow: 'Local checkpoints',
+    saves_title: 'Save slots',
+    saves_note: 'Store up to 3 separate runs locally. Your active slot updates automatically after each wave and armory purchase.',
+    save_slot_n: 'Slot {n}',
+    save_slot_active: 'Active',
+    save_slot_empty: 'Empty slot',
+    save_slot_load: 'Load',
+    save_slot_store: 'Save current',
+    save_slot_delete: 'Delete',
+    save_slot_summary: 'Wave {w} · {mode} · {diff} · Score {score}',
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -1194,6 +1205,17 @@ const zh: Record<keyof typeof en, string> = {
     tf_desc_button: '右摇杆只负责转向瞄准 按住独立开火键射击',
     tf_mode_stick: '仅摇杆即射',
     tf_desc_stick: '拉动右摇杆越过阈值即自动开火 隐藏独立按钮',
+    saves_btn: '存档槽位',
+    saves_eyebrow: '本地进度管理',
+    saves_title: '多存档槽位',
+    saves_note: '最多可同时保存 3 个独立对局进度 当前激活槽位会在每波结束与军械库购买后自动更新',
+    save_slot_n: '存档槽 {n}',
+    save_slot_active: '当前',
+    save_slot_empty: '空槽位',
+    save_slot_load: '读取继续',
+    save_slot_store: '存入当前进度',
+    save_slot_delete: '删除',
+    save_slot_summary: '第 {w} 波 · {mode} · {diff} · 分数 {score}',
 };
 
 export const STR: Record<Language, Record<string, string>> = { en, zh };

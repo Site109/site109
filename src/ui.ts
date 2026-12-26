@@ -16,6 +16,7 @@ import { Operation } from './game';
 import * as translations from './i18n';
 import type { InputSnapshot, InputState } from './input';
 import { mountLandscape } from './landscape';
+import { clearSaveSlot, getActiveSlotIndex, loadSaveSlots, setActiveSlotIndex, writeSaveSlot } from './saves';
 import { mountLeaderboard } from './leaderboard';
 import { map as siteMap } from './map';
 import type { MapId } from './map';
@@ -106,10 +107,83 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   const selectRecord = (endless: boolean, collective: boolean, difficulty: DifficultyId) =>
     `${toGameMode(endless, collective)}_${difficulty}`;
 
-  function saveCheckpointLocal(cp: RunCheckpoint | null) {
+  function saveCheckpointLocal(cp: RunCheckpoint | null, syncSlot = true) {
     checkpoint = cp;
-    if (cp) core.store.set('checkpoint', cp);
-    else core.store.remove('checkpoint');
+    if (cp) {
+      core.store.set('checkpoint', cp);
+      if (syncSlot) writeSaveSlot(getActiveSlotIndex(), cp);
+    } else {
+      core.store.remove('checkpoint');
+      if (syncSlot) clearSaveSlot(getActiveSlotIndex());
+    }
+  }
+
+  function renderSavesPanel() {
+    const list = document.getElementById('saves-list');
+    if (!list) return;
+    const slots = loadSaveSlots();
+    const activeIdx = getActiveSlotIndex();
+    list.replaceChildren(...slots.map((slot) => {
+      const card = core.createEl('div', undefined, 'save-slot-card');
+      card.dataset.active = String(slot.index === activeIdx);
+      const head = core.createEl('div', undefined, 'save-slot-head');
+      head.append(core.createEl('span', t('save_slot_n', { n: slot.index + 1 }), 'save-slot-title'));
+      if (slot.index === activeIdx) {
+        const pill = core.createEl('span', t('save_slot_active'), 'status-pill');
+        pill.dataset.state = 'ready';
+        head.append(pill);
+      }
+      card.append(head);
+      const cp = slot.checkpoint;
+      if (cp) {
+        const modeLabel = t('lb_' + toGameMode(cp.endless, Boolean(cp.collective)));
+        const diffLabel = t('diff_' + cp.difficulty);
+        const mapLabel = cp.mapId === 'outskirts' ? t('map_outskirts') : t('map_site109');
+        const info = core.createEl('p', t('save_slot_summary', {
+          w: cp.wave + 1, mode: modeLabel, diff: diffLabel, score: core.fmt(cp.score),
+        }) + ' · ' + mapLabel, 'save-slot-meta');
+        card.append(info);
+      } else {
+        card.append(core.createEl('p', t('save_slot_empty'), 'save-slot-empty'));
+      }
+      const actions = core.createEl('div', undefined, 'save-slot-actions');
+      if (cp) {
+        const loadBtn = core.createEl('button', t('save_slot_load'), 'secondary');
+        loadBtn.type = 'button';
+        loadBtn.addEventListener('click', () => {
+          setActiveSlotIndex(slot.index);
+          saveCheckpointLocal(cp, false);
+          refresh();
+          resumeSavedRun();
+        });
+        actions.append(loadBtn);
+      }
+      if (checkpoint) {
+        const storeBtn = core.createEl('button', t('save_slot_store'), 'flat');
+        storeBtn.type = 'button';
+        storeBtn.addEventListener('click', () => {
+          writeSaveSlot(slot.index, checkpoint);
+          setActiveSlotIndex(slot.index);
+          renderSavesPanel();
+        });
+        actions.append(storeBtn);
+      }
+      if (cp) {
+        const delBtn = core.createEl('button', t('save_slot_delete'), 'flat');
+        delBtn.type = 'button';
+        delBtn.addEventListener('click', () => {
+          clearSaveSlot(slot.index);
+          if (slot.index === getActiveSlotIndex()) {
+            saveCheckpointLocal(null, false);
+            refresh();
+          }
+          renderSavesPanel();
+        });
+        actions.append(delBtn);
+      }
+      card.append(actions);
+      return card;
+    }));
   }
 
   function syncSettingInputs() {
@@ -137,7 +211,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const from = session.state;
     session.state = state;
     document.body.classList.toggle('playing', state === 'play');
-    const menuBackground = ['brief', 'coop', 'manual', 'settings', 'about', 'touchFire', 'credits', 'account', 'leaderboard', 'changelog', 'announcements'].includes(state)
+    const menuBackground = ['brief', 'coop', 'manual', 'settings', 'about', 'touchFire', 'saves', 'credits', 'account', 'leaderboard', 'changelog', 'announcements'].includes(state)
       && !(state === 'settings' && settingsFrom === 'pause')
       && !(state === 'about' && settingsFrom === 'pause')
       && !(state === 'leaderboard' && leaderboardFrom === 'report')
@@ -283,7 +357,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function launchCoopRun(room: CoopRoomState) {
     audio.init();
     if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
-    saveCheckpointLocal(null);
+    saveCheckpointLocal(null, false);
     runNonce++;
     activeRunId = null;
     activeWaveToken = null;
@@ -367,7 +441,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   function deploy() {
     audio.init();
     if (armoryTimer !== undefined) { window.clearTimeout(armoryTimer); armoryTimer = undefined; }
-    saveCheckpointLocal(null);
+    saveCheckpointLocal(null, false);
     const myNonce = ++runNonce;
     activeRunId = null;
     activeWaveToken = null;
@@ -415,8 +489,8 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       void account.resumeRun(targetRunId).then(res => {
         if (signal.aborted) return;
         if (!res || 'error' in res) {
-          saveCheckpointLocal(null);
-          refresh();
+          const { sig: _sig, runId: _runId, ...offlineCp } = checkpoint!;
+          openRestoredArmory(offlineCp);
           return;
         }
         runNonce++;
@@ -426,11 +500,6 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
         saveCheckpointLocal(res.checkpoint);
         openRestoredArmory(res.checkpoint);
       });
-      return;
-    }
-    if (checkpoint.sig) {
-      saveCheckpointLocal(null);
-      refresh();
       return;
     }
     openRestoredArmory(checkpoint);
@@ -1079,6 +1148,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   });
   on('proposals-refresh', () => { void proposals.load(); });
   on('proposals-new', () => { proposals.toggleComposer(); });
+  on('saves-open', () => { renderSavesPanel(); show('saves'); });
   on('credits-open', () => show('credits'));
   on('pause-open', () => show('pause', 'resume'));
   on('resume', () => show('play'));
@@ -1315,6 +1385,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (id === 'settings' && settingsFrom === 'pause') show('pause', 'pause-settings');
     else if (id === 'leaderboard' && leaderboardFrom === 'report') show('report', 'report-leaderboard');
     else if (id === 'about') show('settings', 'settings-about');
+    else if (id === 'saves') show('menu', 'saves-open');
     else if (id === 'touchFire') {
       core.store.set('touchFireOnboarded', true);
       show(touchFireFrom === 'settings' ? 'settings' : 'menu', touchFireFrom === 'settings' ? 'settings-touch-fire-test' : 'begin');
@@ -1324,7 +1395,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
   }
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.close;
-    if (id === 'settings' || id === 'about' || id === 'touchFire' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog' || id === 'announcements' || id === 'proposals' || id === 'coop') closeOverlay(id);
+    if (id === 'settings' || id === 'about' || id === 'touchFire' || id === 'saves' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog' || id === 'announcements' || id === 'proposals' || id === 'coop') closeOverlay(id);
   }, { signal }));
   document.querySelectorAll<HTMLButtonElement>('#hud-orders [data-order]').forEach(btn => btn.addEventListener('click', () => {
     const order = btn.dataset.order;
@@ -1395,7 +1466,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const state = session.state;
     if (state === 'play') show('pause', 'resume');
     else if (state === 'pause') show('play');
-    else if (state === 'brief' || state === 'settings' || state === 'about' || state === 'touchFire' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog' || state === 'announcements' || state === 'proposals' || state === 'coop') closeOverlay(state);
+    else if (state === 'brief' || state === 'settings' || state === 'about' || state === 'touchFire' || state === 'saves' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog' || state === 'announcements' || state === 'proposals' || state === 'coop') closeOverlay(state);
   }
 
   // Inputs handle their own arrow keys and still allow Escape to close the current screen.

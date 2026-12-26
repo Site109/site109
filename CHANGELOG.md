@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.11.0] - 2026-12-26
+
+### Added
+- **Multi-Slot Save System (`src/saves.ts`, `src/session.ts`, `src/ui.ts`, `src/i18n.ts`, `index.html`, `css/main.css`)**:
+  - Added 3 local save slots accessible from the lobby (`#saves-open`) to store, load, switch, and delete independent runs without losing progress on new deployments (`PROP-007`).
+  - Automatically migrates legacy single checkpoints into Slot 1; non-active or offline slots safely resume without triggering server anti-cheat mismatches.
+
 ## [0.10.0] - 2026-12-26
 
 ### Added

@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.11.0',
+    date: '2026-12-26',
+    title: { en: 'Multi-slot save system', zh: '新增多存档槽位机制' },
+    items: {
+      en: [
+        'Added 3 local save slots accessible from the lobby so you can keep, switch, store, and delete multiple runs independently (PROP-007)',
+        'Automatically migrates any legacy single checkpoint into Slot 1 and preserves other slots when starting a new run',
+      ],
+      zh: [
+        '大厅新增 3 个独立本地存档槽位 支持同时保留 切换 存入与删除多局进度（回应 PROP-007）',
+        '旧版单存档自动迁移至存档槽 1 开新局不会覆盖或清空其他槽位',
+      ],
+    },
+  },
+  {
     version: '0.10.0',
     date: '2026-12-26',
     title: { en: 'Dual mobile firing modes & interactive onboarding', zh: '移动端双射击模式与首次试射引导' },

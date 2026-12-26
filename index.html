@@ -262,7 +262,10 @@
             </fieldset>
           </div>
 
-          <button type="button" class="secondary resume-banner-btn" id="resume-run" hidden></button>
+          <div class="save-bar-row">
+            <button type="button" class="secondary resume-banner-btn" id="resume-run" hidden></button>
+            <button type="button" class="flat saves-open-btn" id="saves-open" data-i18n="saves_btn"></button>
+          </div>
 
           <div class="launch-actions">
             <button type="button" class="primary" id="begin" data-i18n="menu_start"></button>
@@ -662,6 +665,20 @@
           <span data-i18n="tf_desc_stick"></span>
         </button>
       </div>
+    </div>
+  </section>
+
+  <section id="saves" class="screen overlay ui-layer" aria-labelledby="saves-title" hidden>
+    <div class="sheet">
+      <header class="sheet-header">
+        <div>
+          <p class="eyebrow" data-i18n="saves_eyebrow"></p>
+          <h2 id="saves-title" data-i18n="saves_title"></h2>
+        </div>
+        <button type="button" class="flat" data-close="saves" data-i18n="close"></button>
+      </header>
+      <p class="tf-sub" data-i18n="saves_note"></p>
+      <div id="saves-list" class="saves-list"></div>
     </div>
   </section>
 

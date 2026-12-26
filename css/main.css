@@ -836,6 +836,30 @@ canvas { display: block; }
 }
 .about-link-btn.secondary { color: var(--paper); }
 .about-link-btn.flat { color: var(--safe); }
+.save-bar-row {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  flex-wrap: wrap;
+}
+.save-bar-row .resume-banner-btn { flex: 1 1 14rem; }
+.saves-open-btn { min-height: 2.35rem; padding: .42rem .85rem; font-size: .84rem; color: var(--soft); }
+.saves-list { display: grid; gap: .65rem; }
+.save-slot-card {
+  background: #1a2026;
+  border-radius: 3px;
+  padding: .85rem .95rem;
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+}
+.save-slot-card[data-active="true"] { box-shadow: inset 0 0 0 1px #e9a23b66; }
+.save-slot-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.save-slot-title { color: var(--paper); font: 600 .94rem var(--ui); }
+.save-slot-meta { color: var(--soft); font: 500 .8rem var(--mono); line-height: 1.45; }
+.save-slot-empty { color: var(--muted); font-size: .84rem; }
+.save-slot-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .15rem; }
+.save-slot-actions button { min-height: 2.15rem; padding: .3rem .75rem; font-size: .82rem; }
 .pwa-settings { margin-top: 1.25rem; }
 .pwa-card {
   background: #1a2026;
