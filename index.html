@@ -29,6 +29,7 @@
       <button type="button" data-tb="cola" data-item="scp207"><span data-i18n="it_scp207"></span><b></b></button>
       <button type="button" data-tb="sentry" data-item="sentry"><span data-i18n="it_sentry"></span><b></b></button>
     </div>
+    <button type="button" id="touch-fire" class="touch-fire-btn" data-tb="fire" aria-label="Fire"><span data-i18n="touch_fire"></span></button>
     <div class="touch-combat">
       <button type="button" data-tb="use"><span data-i18n="touch_use"></span></button>
       <button type="button" data-tb="swap"><span data-i18n="touch_swap"></span></button>
@@ -501,6 +502,12 @@
         <label for="lowPerf" data-i18n="set_low_perf"></label><input id="lowPerf" data-setting="lowPerf" type="checkbox">
         <label for="set-language" data-i18n="set_lang"></label>
         <select id="set-language"><option value="en">English</option><option value="zh">简体中文</option></select>
+        <label for="set-touch-fire" data-i18n="set_touch_fire"></label>
+        <select id="set-touch-fire">
+          <option value="both" data-i18n="tf_mode_both"></option>
+          <option value="button" data-i18n="tf_mode_button"></option>
+          <option value="stick" data-i18n="tf_mode_stick"></option>
+        </select>
       </div>
       <div class="pwa-settings" hidden>
         <div class="pwa-card">
@@ -537,6 +544,7 @@
       <div class="settings-about-row">
         <span class="settings-about-meta" data-i18n="about_lic_badge"></span>
         <div class="settings-row-actions">
+          <button type="button" class="flat" id="settings-touch-fire-test" data-i18n="tf_try_btn"></button>
           <button type="button" class="secondary" id="settings-landscape" data-i18n="rotate_enter"></button>
           <button type="button" class="flat" id="settings-about" data-i18n="about_title"></button>
         </div>
@@ -616,6 +624,44 @@
       <div id="proposals-compose" class="prop-compose" hidden></div>
       <p class="account-status" id="proposals-status" role="status" hidden></p>
       <div id="proposals-list" class="prop-list"></div>
+    </div>
+  </section>
+
+  <section id="touchFire" class="screen overlay ui-layer" aria-labelledby="tf-title" hidden>
+    <div class="sheet tf-sheet">
+      <header class="sheet-header">
+        <div>
+          <p class="eyebrow" data-i18n="tf_eyebrow"></p>
+          <h2 id="tf-title" data-i18n="tf_title"></h2>
+        </div>
+        <button type="button" class="flat" data-close="touchFire" data-i18n="close"></button>
+      </header>
+      <p class="tf-sub" data-i18n="tf_sub"></p>
+      <div class="tf-range" id="tf-range">
+        <div class="tf-target" id="tf-target" aria-hidden="true"><span></span></div>
+        <div class="tf-range-stats"><span data-i18n="tf_hits"></span> <strong id="tf-hit-count">0</strong></div>
+        <div class="tf-demo-controls">
+          <div class="tf-demo-stick" id="tf-demo-stick" aria-label="Test stick">
+            <div class="tf-demo-knob" id="tf-demo-knob"></div>
+            <span data-i18n="tf_stick_hint"></span>
+          </div>
+          <button type="button" class="tf-demo-fire" id="tf-demo-fire" data-i18n="touch_fire"></button>
+        </div>
+      </div>
+      <div class="tf-choices">
+        <button type="button" class="tf-choice" data-tf-pick="both">
+          <strong data-i18n="tf_mode_both"></strong>
+          <span data-i18n="tf_desc_both"></span>
+        </button>
+        <button type="button" class="tf-choice" data-tf-pick="button">
+          <strong data-i18n="tf_mode_button"></strong>
+          <span data-i18n="tf_desc_button"></span>
+        </button>
+        <button type="button" class="tf-choice" data-tf-pick="stick">
+          <strong data-i18n="tf_mode_stick"></strong>
+          <span data-i18n="tf_desc_stick"></span>
+        </button>
+      </div>
     </div>
   </section>
 

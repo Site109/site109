@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.10.0] - 2026-12-26
+
+### Added
+- **Mobile Dual Firing Modes & Interactive Onboarding (`src/core.ts`, `src/account-contract.ts`, `src/input.ts`, `src/session.ts`, `src/ui.ts`, `src/i18n.ts`, `index.html`, `css/main.css`)**:
+  - Added independent `#touch-fire` button and `touchFireMode` setting (`both` / `button` / `stick`), solving unintended firing while turning (`PROP-008`).
+  - Added first-launch interactive `#touchFire` test-fire guide with live target feedback so touch players can test and pick their preferred firing mode; switchable anytime in Settings.
+
 ## [0.9.9] - 2026-12-26
 
 ### Fixed

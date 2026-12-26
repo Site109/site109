@@ -160,11 +160,14 @@ export interface Settings {
   rumble: boolean;
   cleanHud: boolean;
   lowPerf: boolean;
+  touchFireMode: TouchFireMode;
 }
+
+export type TouchFireMode = 'stick' | 'button' | 'both';
 
 const defaults: Settings = {
   master: 0.8, music: 0.55, sfx: 0.85, shake: 1, dmgNums: true, lang: 'en', difficulty: 1,
-  hints: true, rumble: true, cleanHud: false, lowPerf: false,
+  hints: true, rumble: true, cleanHud: false, lowPerf: false, touchFireMode: 'both',
 };
 
 function sanitizeSettingsObject(raw: unknown, fallback: Settings): Settings {
@@ -180,6 +183,9 @@ function sanitizeSettingsObject(raw: unknown, fallback: Settings): Settings {
     if (typeof value === 'boolean') result[key] = value;
   }
   if (saved.lang === 'en' || saved.lang === 'zh') result.lang = saved.lang;
+  if (saved.touchFireMode === 'stick' || saved.touchFireMode === 'button' || saved.touchFireMode === 'both') {
+    result.touchFireMode = saved.touchFireMode;
+  }
   return result;
 }
 

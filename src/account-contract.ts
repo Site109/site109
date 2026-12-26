@@ -107,6 +107,7 @@ export interface CloudSettings {
   rumble: boolean;
   cleanHud: boolean;
   lowPerf?: boolean;
+  touchFireMode?: 'stick' | 'button' | 'both';
 }
 
 export interface SavedArm {
@@ -395,6 +396,9 @@ export function sanitizeSettings(raw: unknown): Partial<CloudSettings> | null {
     if (typeof input[key] === 'boolean') clean[key] = input[key];
   }
   if (input.lang === 'en' || input.lang === 'zh') clean.lang = input.lang;
+  if (input.touchFireMode === 'stick' || input.touchFireMode === 'button' || input.touchFireMode === 'both') {
+    clean.touchFireMode = input.touchFireMode;
+  }
   return clean;
 }
 

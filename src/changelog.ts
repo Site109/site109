@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.10.0',
+    date: '2026-12-26',
+    title: { en: 'Dual mobile firing modes & interactive onboarding', zh: '移动端双射击模式与首次试射引导' },
+    items: {
+      en: [
+        'Added an independent FIRE button on touch controls and three selectable modes: Both enabled, Fire button only, and Aim stick fires (PROP-008)',
+        'Added a first-launch interactive test-fire guide for touch players so you can try the stick and fire button before picking your preferred mode; switch anytime in Settings',
+      ],
+      zh: [
+        '新增移动端独立开火按钮 并支持三种模式切换（双模式同时开启 / 仅独立射击键 / 仅摇杆即射）（回应 PROP-008）',
+        '触控玩家首次打开进入大厅时弹出可交互试射引导页 可亲手试射摇杆与按键后再自主选定模式 之后随时可在设置内切换或重试',
+      ],
+    },
+  },
+  {
     version: '0.9.9',
     date: '2026-12-26',
     title: { en: 'Universal landscape mode for mobile browsers', zh: '兼容各类魔改浏览器的强制横屏模式' },

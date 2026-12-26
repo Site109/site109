@@ -137,7 +137,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const from = session.state;
     session.state = state;
     document.body.classList.toggle('playing', state === 'play');
-    const menuBackground = ['brief', 'coop', 'manual', 'settings', 'about', 'credits', 'account', 'leaderboard', 'changelog', 'announcements'].includes(state)
+    const menuBackground = ['brief', 'coop', 'manual', 'settings', 'about', 'touchFire', 'credits', 'account', 'leaderboard', 'changelog', 'announcements'].includes(state)
       && !(state === 'settings' && settingsFrom === 'pause')
       && !(state === 'about' && settingsFrom === 'pause')
       && !(state === 'leaderboard' && leaderboardFrom === 'report')
@@ -182,6 +182,12 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     text('start-version', appVersion);
     text('lobby-version', appVersion);
     $('set-language').value = core.settings.lang;
+    const tfSel = document.getElementById('set-touch-fire') as HTMLSelectElement | null;
+    if (tfSel) tfSel.value = core.settings.touchFireMode;
+    document.body.dataset.touchFire = core.settings.touchFireMode;
+    document.querySelectorAll<HTMLButtonElement>('[data-tf-pick]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.tfPick === core.settings.touchFireMode));
+    });
     const difficulty = data.DIFFS[core.settings.difficulty] || data.DIFFS[1];
     $(difficulty.id).checked = true;
     text('difficulty-description', t('diff_' + difficulty.id + '_d'));
@@ -906,8 +912,120 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     account.syncSettings(core.cloudSettingsSnapshot());
   }
 
+  let touchFireFrom: 'menu' | 'settings' = 'menu';
+  let tfHits = 0;
+  let tfTargetTimer = 0;
+  const openTouchFireGuide = (from: 'menu' | 'settings') => {
+    touchFireFrom = from;
+    tfHits = 0;
+    const countEl = document.getElementById('tf-hit-count');
+    if (countEl) countEl.textContent = '0';
+    document.querySelectorAll<HTMLButtonElement>('[data-tf-pick]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.tfPick === core.settings.touchFireMode));
+    });
+    show('touchFire');
+  };
+  const registerTestShot = () => {
+    audio.init();
+    audio.play('hitmarker', { ui: true, p: 1 });
+    tfHits++;
+    const countEl = document.getElementById('tf-hit-count');
+    if (countEl) countEl.textContent = String(tfHits);
+    const target = document.getElementById('tf-target');
+    if (target) {
+      target.classList.add('hit');
+      window.clearTimeout(tfTargetTimer);
+      tfTargetTimer = window.setTimeout(() => target.classList.remove('hit'), 110);
+    }
+  };
+  const tfDemoFire = document.getElementById('tf-demo-fire');
+  if (tfDemoFire) {
+    let demoFireIv = 0;
+    const startFire = (e: Event) => {
+      e.preventDefault();
+      tfDemoFire.classList.add('down');
+      registerTestShot();
+      window.clearInterval(demoFireIv);
+      demoFireIv = window.setInterval(registerTestShot, 175);
+    };
+    const stopFire = () => {
+      tfDemoFire.classList.remove('down');
+      window.clearInterval(demoFireIv);
+      demoFireIv = 0;
+    };
+    tfDemoFire.addEventListener('pointerdown', startFire, { signal });
+    window.addEventListener('pointerup', stopFire, { signal });
+    window.addEventListener('pointercancel', stopFire, { signal });
+  }
+  const tfDemoStick = document.getElementById('tf-demo-stick');
+  const tfDemoKnob = document.getElementById('tf-demo-knob');
+  if (tfDemoStick && tfDemoKnob) {
+    let stickOrigin: { x: number; y: number; id: number } | null = null;
+    let stickFireIv = 0;
+    const stopStick = () => {
+      stickOrigin = null;
+      tfDemoStick.classList.remove('firing');
+      tfDemoKnob.style.transform = '';
+      window.clearInterval(stickFireIv);
+      stickFireIv = 0;
+    };
+    tfDemoStick.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      tfDemoStick.setPointerCapture?.(e.pointerId);
+      const rect = tfDemoStick.getBoundingClientRect();
+      stickOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, id: e.pointerId };
+    }, { signal });
+    tfDemoStick.addEventListener('pointermove', (e) => {
+      if (!stickOrigin || stickOrigin.id !== e.pointerId) return;
+      let dx = e.clientX - stickOrigin.x, dy = e.clientY - stickOrigin.y;
+      const m = Math.hypot(dx, dy);
+      if (m > 24) { dx *= 24 / m; dy *= 24 / m; }
+      tfDemoKnob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      const active = m > 16;
+      tfDemoStick.classList.toggle('firing', active);
+      if (active && !stickFireIv) {
+        registerTestShot();
+        stickFireIv = window.setInterval(registerTestShot, 175);
+      } else if (!active && stickFireIv) {
+        window.clearInterval(stickFireIv);
+        stickFireIv = 0;
+      }
+    }, { signal });
+    tfDemoStick.addEventListener('pointerup', stopStick, { signal });
+    tfDemoStick.addEventListener('pointercancel', stopStick, { signal });
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-tf-pick]').forEach(btn => btn.addEventListener('click', () => {
+    const mode = btn.dataset.tfPick;
+    if (mode !== 'stick' && mode !== 'button' && mode !== 'both') return;
+    core.settings.touchFireMode = mode;
+    core.saveSettings();
+    core.store.set('touchFireOnboarded', true);
+    document.body.dataset.touchFire = mode;
+    syncSettingsToCloud();
+    refresh();
+    show(touchFireFrom === 'settings' ? 'settings' : 'menu', touchFireFrom === 'settings' ? 'settings-touch-fire-test' : 'begin');
+  }, { signal }));
+  const setTouchFireSel = document.getElementById('set-touch-fire') as HTMLSelectElement | null;
+  if (setTouchFireSel) {
+    setTouchFireSel.addEventListener('change', () => {
+      const mode = setTouchFireSel.value;
+      if (mode !== 'stick' && mode !== 'button' && mode !== 'both') return;
+      core.settings.touchFireMode = mode;
+      core.saveSettings();
+      core.store.set('touchFireOnboarded', true);
+      document.body.dataset.touchFire = mode;
+      syncSettingsToCloud();
+    }, { signal });
+  }
+  on('settings-touch-fire-test', () => openTouchFireGuide('settings'));
+
   on('enter-lobby', () => {
     audio.init();
+    const isTouchEnv = controls.touch || window.matchMedia('(pointer: coarse)').matches;
+    if (isTouchEnv && !core.store.get<boolean>('touchFireOnboarded', false)) {
+      openTouchFireGuide('menu');
+      return;
+    }
     show('menu', 'begin');
     void announcements.load().then(() => {
       if (session.state === 'menu' && announcements.shouldAutoOpen()) {
@@ -1197,12 +1315,16 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     if (id === 'settings' && settingsFrom === 'pause') show('pause', 'pause-settings');
     else if (id === 'leaderboard' && leaderboardFrom === 'report') show('report', 'report-leaderboard');
     else if (id === 'about') show('settings', 'settings-about');
+    else if (id === 'touchFire') {
+      core.store.set('touchFireOnboarded', true);
+      show(touchFireFrom === 'settings' ? 'settings' : 'menu', touchFireFrom === 'settings' ? 'settings-touch-fire-test' : 'begin');
+    }
     else if (id === 'changelog' && changelogFrom === 'settings') show('settings', 'settings-changelog');
     else show('menu', id === 'brief' ? 'begin' : id + '-open');
   }
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.close;
-    if (id === 'settings' || id === 'about' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog' || id === 'announcements' || id === 'proposals' || id === 'coop') closeOverlay(id);
+    if (id === 'settings' || id === 'about' || id === 'touchFire' || id === 'credits' || id === 'manual' || id === 'brief' || id === 'account' || id === 'leaderboard' || id === 'changelog' || id === 'announcements' || id === 'proposals' || id === 'coop') closeOverlay(id);
   }, { signal }));
   document.querySelectorAll<HTMLButtonElement>('#hud-orders [data-order]').forEach(btn => btn.addEventListener('click', () => {
     const order = btn.dataset.order;
@@ -1273,7 +1395,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     const state = session.state;
     if (state === 'play') show('pause', 'resume');
     else if (state === 'pause') show('play');
-    else if (state === 'brief' || state === 'settings' || state === 'about' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog' || state === 'announcements' || state === 'proposals' || state === 'coop') closeOverlay(state);
+    else if (state === 'brief' || state === 'settings' || state === 'about' || state === 'touchFire' || state === 'credits' || state === 'manual' || state === 'account' || state === 'leaderboard' || state === 'changelog' || state === 'announcements' || state === 'proposals' || state === 'coop') closeOverlay(state);
   }
 
   // Inputs handle their own arrow keys and still allow Escape to close the current screen.

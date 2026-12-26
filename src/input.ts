@@ -1,3 +1,4 @@
+import * as core from './core';
 import type { Point } from './core';
 import { haptics } from './haptics';
 import { mapClientPoint, viewSize } from './landscape';
@@ -197,8 +198,9 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
             if (clampedM > mx) { dx *= mx / clampedM; dy *= mx / clampedM; }
             control.style.transform = `translate(${dx}px,${dy}px)`;
             if (k === 'aim') {
+              const allowStickFire = core.settings.touchFireMode !== 'button';
               const fireThreshold = stickR.classList.contains('firing') ? AIM_FIRE_HOLD : AIM_FIRE_START;
-              stickR.classList.toggle('firing', m > fireThreshold);
+              stickR.classList.toggle('firing', allowStickFire && m > fireThreshold);
             }
           }
         }
@@ -356,13 +358,21 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
         const m = Math.hypot(dx, dy);
         if (m > 6) { const f = Math.min(1, (m - 6) / 26); s.mx = (dx / m) * f; s.my = (dy / m) * f; }
       }
+      const fireMode = core.settings.touchFireMode;
+      const allowStickFire = fireMode === 'stick' || fireMode === 'both';
+      const allowBtnFire = fireMode === 'button' || fireMode === 'both';
+      let stickFiring = false;
       if (touch.aim) {
         const dx = touch.aim.x - touch.aim.ox, dy = touch.aim.y - touch.aim.oy;
         const m = Math.hypot(dx, dy);
         if (m > 5) { pad.aimX = dx; pad.aimY = dy; s.aiming = true; }
-        const fireThreshold = touch.firing ? AIM_FIRE_HOLD : AIM_FIRE_START;
-        s.fire = m > fireThreshold;
+        if (allowStickFire) {
+          const fireThreshold = touch.firing ? AIM_FIRE_HOLD : AIM_FIRE_START;
+          stickFiring = m > fireThreshold;
+        }
       }
+      const btnFiring = allowBtnFire && !!touch.buttons.fire;
+      s.fire = stickFiring || btnFiring;
       s.firePressed = s.firePressed || (s.fire && !touch.firing);
       touch.firing = s.fire;
       if (fragHold) {

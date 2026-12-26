@@ -583,6 +583,20 @@ const en = {
     about_third_party: 'Worldbuilding, official iconography, and bundled fonts remain under their respective licenses:',
     about_src_code: 'Application & server source',
     about_src_scp: 'SCP Foundation lore & emblem',
+    touch_fire: 'FIRE',
+    set_touch_fire: 'Touch fire mode',
+    tf_eyebrow: 'Mobile controls',
+    tf_title: 'Choose firing mode',
+    tf_sub: 'Try the stick or fire button below, then pick how you want to shoot. You can change this anytime in Settings.',
+    tf_hits: 'TEST HITS',
+    tf_stick_hint: 'Drag to fire',
+    tf_try_btn: 'Test fire',
+    tf_mode_both: 'Both enabled',
+    tf_desc_both: 'Aim stick can fire on drag, plus an independent fire button is available',
+    tf_mode_button: 'Fire button only',
+    tf_desc_button: 'Aim stick only turns your view; tap or hold FIRE to shoot',
+    tf_mode_stick: 'Aim stick fires',
+    tf_desc_stick: 'Push the right stick past threshold to shoot with no extra button',
 } as const;
 
 const zh: Record<keyof typeof en, string> = {
@@ -1166,6 +1180,20 @@ const zh: Record<keyof typeof en, string> = {
     about_third_party: '世界观设定、官方徽标及内置字体分别遵循其原许可协议：',
     about_src_code: '客户端与服务端源码',
     about_src_scp: 'SCP 基金会设定与徽标',
+    touch_fire: '开火',
+    set_touch_fire: '触控射击模式',
+    tf_eyebrow: '移动端操作',
+    tf_title: '选择你的射击模式',
+    tf_sub: '可在下方靶区亲手试射摇杆与独立按键，选定后随时可在设置里重新切换',
+    tf_hits: '试射命中',
+    tf_stick_hint: '拖动试射',
+    tf_try_btn: '试射引导',
+    tf_mode_both: '双模式同时开启',
+    tf_desc_both: '右摇杆拖动可开火 同时保留独立射击按钮',
+    tf_mode_button: '仅独立射击键',
+    tf_desc_button: '右摇杆只负责转向瞄准 按住独立开火键射击',
+    tf_mode_stick: '仅摇杆即射',
+    tf_desc_stick: '拉动右摇杆越过阈值即自动开火 隐藏独立按钮',
 };
 
 export const STR: Record<Language, Record<string, string>> = { en, zh };
