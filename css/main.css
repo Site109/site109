@@ -1208,6 +1208,38 @@ kbd {
   font: 600 .74rem/1.2 var(--ui);
 }
 .rotate-pill .guide-icon { width: 1rem; height: 1rem; }
+.rotate-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: .38rem;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+}
+.settings-row-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.settings-row-actions button { min-height: 2.2rem; padding: .35rem .8rem; font-size: .84rem; }
+
+/* Universal virtual landscape fallback for modified mobile browsers / portrait lock */
+html.force-landscape,
+body.force-landscape {
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+body.force-landscape #arena,
+body.force-landscape #touch,
+body.force-landscape .screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  transform: translateX(100vw) rotate(90deg);
+  transform-origin: top left;
+}
+body.force-landscape .landscape-hint { display: none !important; }
+body.force-landscape.playing .rotate-pill { display: inline-flex !important; }
 
 .stick {
   display: none;

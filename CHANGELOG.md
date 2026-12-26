@@ -2,6 +2,13 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.9] - 2026-12-26
+
+### Fixed
+- **Universal Mobile Landscape Mode (`src/landscape.ts`, `src/render.ts`, `src/input.ts`, `src/ui.ts`, `src/i18n.ts`, `index.html`, `css/main.css`)**:
+  - Replaced static-only rotation hints with real toggle buttons in the lobby, HUD, and Settings (`PROP-002`, `PROP-005`).
+  - Tries fullscreen + `screen.orientation.lock` (plus legacy prefixed APIs) and falls back to `body.force-landscape` CSS 90° virtual landscape with exact touch-point inverse mapping and logical `viewSize()` canvas swap.
+
 ## [0.9.8] - 2026-12-26
 
 ### Improved

@@ -15,6 +15,7 @@ import { fx as effects } from './fx';
 import { Operation } from './game';
 import * as translations from './i18n';
 import type { InputSnapshot, InputState } from './input';
+import { mountLandscape } from './landscape';
 import { mountLeaderboard } from './leaderboard';
 import { map as siteMap } from './map';
 import type { MapId } from './map';
@@ -1178,6 +1179,17 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
     show('leaderboard');
     leaderboard.load();
   });
+  const syncLandscapeLabels = (enabled: boolean) => {
+    const key = enabled ? 'rotate_exit' : 'rotate_enter';
+    for (const id of ['landscape-toggle', 'hud-rotate-label', 'settings-landscape']) {
+      const node = document.getElementById(id);
+      if (node) translations.setI18nText(node, key);
+    }
+  };
+  const landscape = mountLandscape(signal, syncLandscapeLabels);
+  on('landscape-toggle', () => { void landscape.toggle(); });
+  on('hud-rotate-toggle', () => { void landscape.toggle(); });
+  on('settings-landscape', () => { void landscape.toggle(); });
   on('landscape-dismiss', () => { $('landscape-guide').hidden = true; });
   on('hud-rotate-dismiss', () => { $('hud-rotate').hidden = true; });
   function closeOverlay(id: Screen) {

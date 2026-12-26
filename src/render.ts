@@ -6,6 +6,7 @@ import * as data from './data';
 import { fx as effects } from './fx';
 import type { Operation } from './game';
 import type { InputSnapshot, InputState } from './input';
+import { viewSize } from './landscape';
 import { map as siteMap } from './map';
 import type { RuntimeSession } from './session';
 import { COOP_COLORS } from './coop-protocol';
@@ -78,8 +79,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   function resize() {
     mobileMode = isMobileEnv();
     lightScale = mobileMode ? 0.36 : 0.5;
-    view.w = window.innerWidth;
-    view.h = window.innerHeight;
+    const vs = viewSize();
+    view.w = vs.w;
+    view.h = vs.h;
     view.dpr = core.settings.lowPerf ? 1 : Math.min(window.devicePixelRatio || 1, mobileMode ? 1.25 : 2);
     canvas.width = Math.round(view.w * view.dpr);
     canvas.height = Math.round(view.h * view.dpr);

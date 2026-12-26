@@ -1,5 +1,6 @@
 import type { Point } from './core';
 import { haptics } from './haptics';
+import { mapClientPoint, viewSize } from './landscape';
 import type { RuntimeSession } from './session';
 
 /* Keyboard, mouse, gamepad and touch unified into one per-frame snapshot */
@@ -63,10 +64,11 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
   window.addEventListener('keyup', (e) => { I.keys[e.code] = false; }, { signal });
   window.addEventListener('blur', () => { I.keys = {}; I.mouse.down = false; I.mouse.rdown = false; resetTouch(); }, { signal });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { I.keys = {}; I.mouse.down = false; I.mouse.rdown = false; resetTouch(); } }, { signal });
-  window.addEventListener('mousemove', (e) => { I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.ready = true; I.usingPad = false; }, { signal });
+  window.addEventListener('mousemove', (e) => { const pt = mapClientPoint(e.clientX, e.clientY); I.mouse.x = pt.x; I.mouse.y = pt.y; I.mouse.ready = true; I.usingPad = false; }, { signal });
   window.addEventListener('mousedown', (e) => {
     if (e.target instanceof Element && e.target.closest('.ui-layer button, .ui-layer input, .panel')) return;
-    I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.ready = true;
+    const pt = mapClientPoint(e.clientX, e.clientY);
+    I.mouse.x = pt.x; I.mouse.y = pt.y; I.mouse.ready = true;
     if (e.button === 0) { I.mouse.down = true; I.mouse.lpressed = true; }
     if (e.button === 2) { I.mouse.rdown = true; I.mouse.rpressed = true; }
   }, { signal });
@@ -136,10 +138,11 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       markTouch();
       for (const tc of e.changedTouches) {
         const b = tc.target instanceof Element && tc.target.closest<HTMLElement>('[data-tb]');
+        const pt = mapClientPoint(tc.clientX, tc.clientY);
         if (b && b.dataset.tb) {
           if (b.dataset.tb === 'frag') {
             if (!b.hasAttribute('data-empty') && !fragHold) {
-              fragHold = { id: tc.identifier, ox: tc.clientX, oy: tc.clientY, x: tc.clientX, y: tc.clientY, el: b };
+              fragHold = { id: tc.identifier, ox: pt.x, oy: pt.y, x: pt.x, y: pt.y, el: b };
               b.classList.add('down');
             }
             continue;
@@ -150,8 +153,8 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
           haptics.pulse(0, 0.2, 22);
           continue;
         }
-        const right = tc.clientX > window.innerWidth * 0.48;
-        const t = { id: tc.identifier, ox: tc.clientX, oy: tc.clientY, x: tc.clientX, y: tc.clientY };
+        const right = pt.x > viewSize().w * 0.48;
+        const t = { id: tc.identifier, ox: pt.x, oy: pt.y, x: pt.x, y: pt.y };
         if (right && !touch.aim) { touch.aim = t; place(stickR, t); }
         else if (!right && !touch.move) { touch.move = t; place(stickL, t); }
       }
@@ -159,10 +162,12 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
     }, { passive: false, signal });
 
     layer.addEventListener('touchmove', (e) => {
+      const vs = viewSize();
       for (const tc of e.changedTouches) {
+        const pt = mapClientPoint(tc.clientX, tc.clientY);
         if (fragHold && tc.identifier === fragHold.id) {
-          fragHold.x = tc.clientX;
-          fragHold.y = tc.clientY;
+          fragHold.x = pt.x;
+          fragHold.y = pt.y;
           const isCancel = Math.hypot(fragHold.x - fragHold.ox, fragHold.y - fragHold.oy) > 120;
           if (isCancel && !fragHold.cancelled) haptics.pulse(0.28, 0.2, 35);
           fragHold.cancelled = isCancel;
@@ -172,7 +177,7 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
         for (const k of ['move', 'aim'] as const) {
           const t = touch[k];
           if (t && t.id === tc.identifier) {
-            t.x = tc.clientX; t.y = tc.clientY;
+            t.x = pt.x; t.y = pt.y;
             const control = k === 'move' ? leftKnob : rightKnob;
             let dx = t.x - t.ox, dy = t.y - t.oy;
             const m = Math.hypot(dx, dy);
@@ -181,10 +186,10 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
             // Smooth dynamic origin follow keeps both sticks centered under thumb during rapid reversals.
             if (m > followLimit) {
               const pull = (m - followLimit) / m;
-              const minX = k === 'aim' ? window.innerWidth * 0.46 : 16;
-              const maxX = k === 'aim' ? window.innerWidth - 16 : window.innerWidth * 0.54;
+              const minX = k === 'aim' ? vs.w * 0.46 : 16;
+              const maxX = k === 'aim' ? vs.w - 16 : vs.w * 0.54;
               t.ox = Math.max(minX, Math.min(maxX, t.ox + dx * pull));
-              t.oy = Math.max(16, Math.min(window.innerHeight - 16, t.oy + dy * pull));
+              t.oy = Math.max(16, Math.min(vs.h - 16, t.oy + dy * pull));
               place(k === 'move' ? stickL : stickR, t);
               dx = t.x - t.ox; dy = t.y - t.oy;
             }
@@ -212,7 +217,8 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
       for (const tc of e.changedTouches) {
         clearInteraction(tc.identifier);
         if (fragHold && tc.identifier === fragHold.id) {
-          const dx = tc.clientX - fragHold.ox, dy = tc.clientY - fragHold.oy;
+          const pt = mapClientPoint(tc.clientX, tc.clientY);
+          const dx = pt.x - fragHold.ox, dy = pt.y - fragHold.oy;
           const d = Math.hypot(dx, dy);
           fragHold.el.classList.remove('down', 'cancel');
           if (!cancelled && d <= 120) {

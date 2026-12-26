@@ -173,6 +173,7 @@
               <strong data-i18n="rotate_title"></strong>
               <span data-i18n="rotate_sub"></span>
             </div>
+            <button type="button" class="guide-action" id="landscape-toggle" data-i18n="rotate_enter"></button>
             <button type="button" class="guide-dismiss" id="landscape-dismiss" aria-label="Dismiss">
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
             </button>
@@ -306,11 +307,13 @@
           <div class="meter"><i id="boss-meter"></i></div>
         </div>
         <div id="hud-rotate" class="rotate-pill">
-          <svg class="guide-icon rotate-svg" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="7" y="3" width="10" height="18" rx="2"/>
-            <line x1="10.5" y1="18" x2="13.5" y2="18"/>
-          </svg>
-          <span data-i18n="rotate_hud"></span>
+          <button type="button" class="rotate-trigger" id="hud-rotate-toggle">
+            <svg class="guide-icon rotate-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="7" y="3" width="10" height="18" rx="2"/>
+              <line x1="10.5" y1="18" x2="13.5" y2="18"/>
+            </svg>
+            <span id="hud-rotate-label" data-i18n="rotate_enter"></span>
+          </button>
           <button type="button" class="guide-dismiss" id="hud-rotate-dismiss" aria-label="Dismiss">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
           </button>
@@ -533,7 +536,10 @@
       </div>
       <div class="settings-about-row">
         <span class="settings-about-meta" data-i18n="about_lic_badge"></span>
-        <button type="button" class="flat" id="settings-about" data-i18n="about_title"></button>
+        <div class="settings-row-actions">
+          <button type="button" class="secondary" id="settings-landscape" data-i18n="rotate_enter"></button>
+          <button type="button" class="flat" id="settings-about" data-i18n="about_title"></button>
+        </div>
       </div>
     </div>
   </section>

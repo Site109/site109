@@ -7,6 +7,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.9',
+    date: '2026-12-26',
+    title: { en: 'Universal landscape mode for mobile browsers', zh: '兼容各类魔改浏览器的强制横屏模式' },
+    items: {
+      en: [
+        'Added real Landscape toggle buttons in the lobby hint, in-game HUD pill, and Settings (PROP-002 / PROP-005)',
+        'Tries native fullscreen and orientation lock (including legacy prefixed APIs) and automatically falls back to a CSS 90-degree virtual landscape with exact touch coordinate remapping and canvas viewport swap',
+      ],
+      zh: [
+        '在大厅提示卡片 战斗内胶囊与设置底部新增真实的切换/退出横屏按钮（回应 PROP-002 / PROP-005）',
+        '优先尝试全屏与系统方向锁定（含旧版前缀 API） 对小米/UC/夸克/微信等拒绝锁屏的浏览器自动启用 90 度强制虚拟横屏 并精确映射触控坐标与画布尺寸',
+      ],
+    },
+  },
+  {
     version: '0.9.8',
     date: '2026-12-26',
     title: { en: 'Crisper combat feedback & mobile touch feel', zh: '优化操作手感 打击反馈与移动端触控体验' },
