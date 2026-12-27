@@ -304,12 +304,13 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   }
 
   function additive(s: Scene, time: number) {
-    ctx.globalCompositeOperation = 'lighter';
+    const low = core.settings.lowPerf;
+    ctx.globalCompositeOperation = low ? 'source-over' : 'lighter';
     ctx.lineCap = 'round';
     for (const b of s.projectiles) {
       if (!inView(b.x, b.y, 80)) continue;
       if (b.homing) {
-        F.drawGlow(ctx, b.x, b.y, b.blast ? 22 : 26, b.color, 0.85);
+        if (!low) F.drawGlow(ctx, b.x, b.y, b.blast ? 22 : 26, b.color, 0.85);
         dot(ctx, b.x, b.y, b.blast ? 2.6 : 3.6, '#ffffff');
         if (b.blast) line(ctx, b.x, b.y, b.x - Math.cos(b.angle) * 14, b.y - Math.sin(b.angle) * 14, b.color, 3);
       } else {
@@ -319,21 +320,25 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         const glowW = b.team === 'hostile' ? 6.8 : b.team === 'ally' ? 4.2 : b.kind === 'lmg' ? 4.4 : b.kind === 'b12' ? 4.0 : 3.4;
         line(ctx, b.x - Math.cos(b.angle) * back, b.y - Math.sin(b.angle) * back, b.x, b.y, b.color, glowW);
         ctx.globalAlpha = 1;
-        if (b.team === 'hostile') F.drawGlow(ctx, b.x, b.y, 16, '#ff5a3c', 0.72);
-        else if (b.team === 'ally') F.drawGlow(ctx, b.x, b.y, 10, b.color, 0.48);
-        else if (b.kind === 'lmg' || b.kind === 'b12') F.drawGlow(ctx, b.x, b.y, 8, b.color, 0.35);
+        if (!low) {
+          if (b.team === 'hostile') F.drawGlow(ctx, b.x, b.y, 16, '#ff5a3c', 0.72);
+          else if (b.team === 'ally') F.drawGlow(ctx, b.x, b.y, 10, b.color, 0.48);
+          else if (b.kind === 'lmg' || b.kind === 'b12') F.drawGlow(ctx, b.x, b.y, 8, b.color, 0.35);
+        }
       }
     }
     for (const a of s.allies || []) {
       if (!inView(a.x, a.y, 90) && a.lock <= 0) continue;
       if (a.lock > 0) drawAimLaser(a.x, a.y, a.lockAngle, 920, '#ffd27a', a.lock <= 0.1, 0.55, 14, 9);
-      if (a.type === 'medic') F.drawGlow(ctx, a.x, a.y, 26, '#5effa8', 0.35);
-      else if (a.type === 'vanguard') F.drawGlow(ctx, a.x + Math.cos(a.angle) * 14, a.y + Math.sin(a.angle) * 14, 24, '#7ee8ff', 0.3);
+      if (!low) {
+        if (a.type === 'medic') F.drawGlow(ctx, a.x, a.y, 26, '#5effa8', 0.35);
+        else if (a.type === 'vanguard') F.drawGlow(ctx, a.x + Math.cos(a.angle) * 14, a.y + Math.sin(a.angle) * 14, 24, '#7ee8ff', 0.3);
+      }
     }
     for (const e of s.enemies) {
       if (!inView(e.x, e.y, 90) && e.lock <= 0 && e.type !== 'pylon') continue;
       if (e.lock > 0) drawAimLaser(e.x, e.y, e.lockAngle, 1000, '#ff3d5a', e.lock <= 0.23, 0.55, 14, 8);
-      if (e.type === 'adept' || e.type === 'archon' || e.type === 'pylon') F.drawGlow(ctx, e.x, e.y, e.type === 'archon' ? 70 : 34, '#5ab8ff', 0.35);
+      if (!low && (e.type === 'adept' || e.type === 'archon' || e.type === 'pylon')) F.drawGlow(ctx, e.x, e.y, e.type === 'archon' ? 70 : 34, '#5ab8ff', 0.35);
       if (e.type === 'pylon') {
         const archon = s.enemies.find(o => o.type === 'archon');
         if (archon) {
@@ -352,9 +357,9 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
         ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 9, 0, core.TAU); ctx.stroke();
       }
-      if (e.type === 'exo') F.drawGlow(ctx, e.x - Math.cos(e.angle) * 30, e.y - Math.sin(e.angle) * 30, 34, '#ff8a3a', 0.55);
+      if (!low && e.type === 'exo') F.drawGlow(ctx, e.x - Math.cos(e.angle) * 30, e.y - Math.sin(e.angle) * 30, 34, '#ff8a3a', 0.55);
     }
-    if (!mobileMode) {
+    if (!mobileMode && !low) {
       for (const l of M.leds) {
         if (l.x < view.bx0 || l.x > view.bx1 || l.y < view.by0 || l.y > view.by1) continue;
         if (Math.sin(time * (2 + l.ph) + l.ph * 7) > -0.4) F.drawGlow(ctx, l.x, l.y, 6, l.c ? '#ffb547' : '#7ee0a0', 0.9);
@@ -677,7 +682,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.globalAlpha = Math.min(1, (1 - t) * 2.2);
       const base = f.type === 'text' ? 13 : f.big ? 17 : 13;
       const size = Math.round(base * pop);
-      if (mobileMode) {
+      if (mobileMode || core.settings.lowPerf) {
         text(ctx, f.text, f.x + 1, f.y + 1, 'rgba(6,8,10,0.85)', size, 'center', 700);
       } else {
         ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(8,10,12,0.85)';
@@ -873,7 +878,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
   }
 
   function minimap(s: Operation, time: number) {
-    if (Math.abs(time - lastRadarTime) < (core.settings.lowPerf ? 0.1 : 0.045)) return;
+    if (Math.abs(time - lastRadarTime) < (core.settings.lowPerf ? 0.25 : 0.045)) return;
     lastRadarTime = time;
     const w = radar.width, h = radar.height;
     mini.setTransform(1, 0, 0, 1, 0, 0);
@@ -972,8 +977,8 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     view.sx = shake * (Math.sin(t * 97) * 0.6 + Math.sin(t * 61 + 1.3) * 0.4) + (s.kickX || 0);
     view.sy = shake * (Math.sin(t * 89 + 2.1) * 0.6 + Math.sin(t * 53 + 0.4) * 0.4) + (s.kickY || 0);
     render(s, time, input, false);
-    M.warmFloor(3);
-    if (time - radarAt > 0.1 || radarAt > time) { minimap(s, time); radarAt = time; }
+    if (!core.settings.lowPerf) M.warmFloor(3);
+    if (time - radarAt > (core.settings.lowPerf ? 0.25 : 0.1) || radarAt > time) { minimap(s, time); radarAt = time; }
   }
 
   function render(s: Scene, time: number, input: InputSnapshot | null, attract: boolean) {
@@ -1036,7 +1041,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     view.sx = view.sy = 0;
     render(idle, t, null, true);
     view.zoom = z;
-    M.warmFloor(4);
+    if (!core.settings.lowPerf) M.warmFloor(4);
   }
 
   resize();

@@ -716,9 +716,9 @@ export const map: SiteMap = (() => {
   };
 
   const renderFloor: SiteMap['renderFloor'] = function () {
-    if (M.floor) { M.floor.invalidate(); return; }
-    // Phones get a lighter floor cache. They never zoom in as far as desktop screens.
-    const scale = core.settings.lowPerf ? 0.75 : window.matchMedia('(pointer: coarse)').matches ? 1 : 1.25;
+    // Low-perf mode uses a lighter floor cache to cut fill rate and chunk bake spikes.
+    const scale = core.settings.lowPerf ? 0.55 : window.matchMedia('(pointer: coarse)').matches ? 1 : 1.25;
+    if (M.floor && M.floor.scale === scale) { M.floor.invalidate(); return; }
     M.floor = new ChunkLayer(M.pw, M.ph, 512, scale, getPainter().paintFloor, 1);
     buildWallGeometry();
     M.renderMini();

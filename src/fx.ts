@@ -45,6 +45,7 @@ export const fx: Effects = (() => {
   const parts: Particle[] = [], lights: DynamicLight[] = [];
   let F: Effects;
   const MAX = 960;
+  const LOW_MAX = 180;
   const decals = new ChunkLayer(siteMap.pw, siteMap.ph, 512, 1);
 
   /* Cached radial glow sprites per colour, used for additive glows and lights */
@@ -84,9 +85,11 @@ export const fx: Effects = (() => {
   };
 
   const add: Effects['add'] = function (p) {
-    if (parts.length >= MAX) {
-      parts.copyWithin(0, 64);
-      parts.length -= 64;
+    const cap = core.settings.lowPerf ? LOW_MAX : MAX;
+    if (parts.length >= cap) {
+      const drop = core.settings.lowPerf ? 32 : 64;
+      parts.copyWithin(0, drop);
+      parts.length = Math.max(0, parts.length - drop);
     }
     const particle = { vx: 0, vy: 0, rot: 0, a: 1, ...p, max: p.life };
     parts.push(particle);
@@ -114,6 +117,7 @@ export const fx: Effects = (() => {
   };
   const muzzle: Effects['muzzle'] = function (x, y, angle, color, scale = 1) {
     F.add({ t: 'flash', x, y, rot: angle, life: 0.055, size: 17 * scale, color });
+    if (core.settings.lowPerf) return;
     F.light(x, y, 160 * scale, color, 0.075, 0.95);
     F.sparks(x, y, color, Math.round(2 * scale), 260 * scale, angle, 0.28);
     if (parts.length > 700) return;
@@ -123,29 +127,42 @@ export const fx: Effects = (() => {
     }
   };
   const casing: Effects['casing'] = function (x, y, angle, big) {
-    if (parts.length > 720) return;
+    if (core.settings.lowPerf || parts.length > 720) return;
     const a = angle + Math.PI / 2 + core.rand(-0.35, 0.35), v = core.rand(90, 150);
     F.add({ t: 'casing', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.35, 0.55), rot: Math.random() * 6, vr: core.rand(-20, 20), drag: 6, size: big ? 1.3 : 0.85, bake: Math.random() < 0.6, color: big ? '#8a3a34' : '#a8833f' });
   };
   const blood: Effects['blood'] = function (x, y, angle, n = 8, color = '#8e1f1c', speed = 180) {
-    for (let i = 0; i < n; i++) {
+    const low = core.settings.lowPerf;
+    const count = low ? Math.min(n, 2) : n;
+    for (let i = 0; i < count; i++) {
       const a = angle + core.rand(-0.7, 0.7), v = core.rand(speed * 0.25, speed);
-      F.add({ t: 'drop', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.15, 0.35), size: core.rand(1.2, 2.8), drag: 6, bake: true, color });
+      F.add({ t: 'drop', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.15, 0.35), size: core.rand(1.2, 2.8), drag: 6, bake: !low, color });
     }
   };
   const dust: Effects['dust'] = function (x, y, n = 4, color = '#8d939a') {
+    if (core.settings.lowPerf) return;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * core.TAU, v = core.rand(10, 60);
       F.add({ t: 'smoke', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.4, 0.9), size: core.rand(3, 6), grow: 14, drag: 2.5, a: 0.18, color });
     }
   };
   const debris: Effects['debris'] = function (x, y, n = 8, color = '#5a5f66', speed = 260) {
+    if (core.settings.lowPerf) return;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * core.TAU, v = core.rand(speed * 0.3, speed);
       F.add({ t: 'chunk', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.3, 0.7), rot: Math.random() * 6, vr: core.rand(-14, 14), size: core.rand(1.5, 3.5), drag: 4, bake: true, color });
     }
   };
   const explosion: Effects['explosion'] = function (x, y, r) {
+    if (core.settings.lowPerf) {
+      F.add({ t: 'flare', x, y, life: 0.18, size: r * 1.2, color: '#fff1d0' });
+      for (let i = 0; i < 4; i++) {
+        const a = Math.random() * core.TAU, v = core.rand(r * 0.6, r * 2.2);
+        F.add({ t: 'fire', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: core.rand(0.2, 0.38), size: core.rand(r * 0.16, r * 0.3), drag: 5, color: core.pick(['#ffcf7a', '#ff9a4a', '#ff7038']) });
+      }
+      F.sparks(x, y, '#ffc27a', 6, r * 4.5);
+      return;
+    }
     F.light(x, y, r * 3.2, '#ffb070', 0.5, 1.4);
     F.add({ t: 'flare', x, y, life: 0.22, size: r * 1.4, color: '#fff1d0' });
     const n = Math.round(10 + r / 6);
@@ -189,7 +206,7 @@ export const fx: Effects = (() => {
   };
 
   function bakePart(p: Particle) {
-    if (siteMap.solidAt(p.x, p.y)) return;
+    if (core.settings.lowPerf || siteMap.solidAt(p.x, p.y)) return;
     const r = p.size * 2.5;
     decals.paint(p.x - r, p.y - r, p.x + r, p.y + r, dctx => bakeShape(dctx, p));
   }
@@ -237,6 +254,7 @@ export const fx: Effects = (() => {
   };
 
   const drawAdd: Effects['drawAdd'] = function (ctx, x0, y0, x1, y1) {
+    const low = core.settings.lowPerf;
     for (const p of parts) {
       if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue;
       const t = p.life / p.max;
@@ -250,10 +268,10 @@ export const fx: Effects = (() => {
       } else if (p.t === 'flare') {
         F.drawGlow(ctx, p.x, p.y, p.size * (1.3 - t * 0.3), p.color, t);
       } else if (p.t === 'ember') {
-        F.drawGlow(ctx, p.x, p.y, p.size * 3, p.color, t);
+        if (!low) F.drawGlow(ctx, p.x, p.y, p.size * 3, p.color, t);
       } else if (p.t === 'impact') {
         const s = p.size * (0.45 + (1 - t) * 0.75);
-        F.drawGlow(ctx, p.x, p.y, s * 1.9, p.color, t * 0.85);
+        if (!low) F.drawGlow(ctx, p.x, p.y, s * 1.9, p.color, t * 0.85);
         ctx.globalAlpha = t;
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.6 * t + 0.5;
@@ -274,7 +292,7 @@ export const fx: Effects = (() => {
         ctx.fillStyle = '#fffbe8';
         ctx.beginPath(); ctx.arc(s * 0.2, 0, s * 0.28, 0, core.TAU); ctx.fill();
         ctx.restore();
-        F.drawGlow(ctx, p.x, p.y, p.size * 2.4, p.color, 0.7);
+        if (!low) F.drawGlow(ctx, p.x, p.y, p.size * 2.4, p.color, 0.7);
       }
     }
     ctx.globalAlpha = 1;
@@ -290,6 +308,7 @@ export const fx: Effects = (() => {
   /* decals */
   /* Random shapes are rolled before painting so a decal that spans two chunks matches across the seam */
   const scorch: Effects['scorch'] = function (x, y, r) {
+    if (core.settings.lowPerf) return;
     decals.paint(x - r, y - r, x + r, y + r, dctx => {
       const g = dctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, 'rgba(8,8,8,0.75)'); g.addColorStop(0.6, 'rgba(14,12,10,0.45)'); g.addColorStop(1, 'rgba(14,12,10,0)');
@@ -298,6 +317,7 @@ export const fx: Effects = (() => {
     });
   };
   const pool: Effects['pool'] = function (x, y, r, color = 'rgba(92,16,16,0.55)') {
+    if (core.settings.lowPerf) return;
     const blobs = Array.from({ length: 5 }, () => {
       const a = Math.random() * core.TAU, d = Math.random() * r * 0.5;
       return [x + Math.cos(a) * d, y + Math.sin(a) * d, r * core.rand(0.4, 0.75), r * core.rand(0.3, 0.6), Math.random() * 3];
@@ -310,6 +330,7 @@ export const fx: Effects = (() => {
     });
   };
   const hole: Effects['hole'] = function (x, y) {
+    if (core.settings.lowPerf) return;
     decals.paint(x - 4, y - 4, x + 4, y + 4, dctx => {
       dctx.fillStyle = 'rgba(0,0,0,0.5)';
       dctx.beginPath(); dctx.arc(x, y, 1.6, 0, core.TAU); dctx.fill();
@@ -318,6 +339,7 @@ export const fx: Effects = (() => {
     });
   };
   const corrosion: Effects['corrosion'] = function (x, y, r) {
+    if (core.settings.lowPerf) return;
     decals.paint(x - r, y - r, x + r, y + r, dctx => {
       const g = dctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, 'rgba(10,6,4,0.5)'); g.addColorStop(1, 'rgba(24,14,8,0)');
