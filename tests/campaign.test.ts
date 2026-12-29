@@ -169,7 +169,7 @@ describe('campaign helpers and dossier storage', () => {
     expect(session.state).toBe('play');
 
     const op = new Operation(false, 1, undefined, false, false, false, true);
-    renderer.render(op, controls.poll(400, 300, (x, y) => ({ x, y })), 0.016);
+    renderer.frame(op, controls.poll(400, 300, (x, y) => ({ x, y })), 0.016);
     ac.abort();
   });
 });
