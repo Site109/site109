@@ -126,12 +126,12 @@ export function drawHazardStripes(
 
 /* Persistence, always guarded */
 export const store = {
-  get(k: string, def: unknown): unknown {
+  get<T = unknown>(k: string, def: unknown): T {
     try {
       const v = localStorage.getItem('s109_' + k);
-      return v == null ? def : JSON.parse(v);
+      return (v == null ? def : JSON.parse(v)) as T;
     } catch (e) {
-      return def;
+      return def as T;
     }
   },
   set(k: string, v: unknown) {

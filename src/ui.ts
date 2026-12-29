@@ -140,7 +140,7 @@ export function mountUi(session: RuntimeSession, controls: InputState, renderer:
       if (cp) {
         const modeLabel = t('lb_' + toGameMode(cp.endless, Boolean(cp.collective)));
         const diffLabel = t('diff_' + cp.difficulty);
-        const mapLabel = cp.mapId === 'outskirts' ? t('map_outskirts') : t('map_site109');
+        const mapLabel = (cp as RunCheckpoint & { mapId?: string }).mapId === 'outskirts' ? t('map_outskirts') : t('map_site109');
         const info = core.createEl('p', t('save_slot_summary', {
           w: cp.wave + 1, mode: modeLabel, diff: diffLabel, score: core.fmt(cp.score),
         }) + ' · ' + mapLabel, 'save-slot-meta');

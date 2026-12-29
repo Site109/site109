@@ -237,11 +237,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.beginPath(); ctx.arc(z.x, z.y, Math.max(8, z.radius * (1 - t)), 0, core.TAU); ctx.stroke();
     }
     // outskirts capture zones
-    if (s.campaign) {
-      for (const node of s.campaignNodes || []) {
-        if (!node.done) marks.push({ x: node.x, y: node.y, color: node.id === 'anchor' ? '#8ae6ff' : '#5effc8', label: node.label });
-      }
-    } else if (M.mapId === 'outskirts') {
+    if (M.mapId === 'outskirts') {
       for (const c of s.cells) {
         if (!inView(c.x, c.padY, 170)) continue;
         const pct = core.clamp(c.hp / 100, 0, 1);
@@ -738,11 +734,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, w, h);
     }
-    if (s.campaign) {
-      for (const node of s.campaignNodes || []) {
-        if (!node.done) marks.push({ x: node.x, y: node.y, color: node.id === 'anchor' ? '#8ae6ff' : '#5effc8', label: node.label });
-      }
-    } else if (M.mapId === 'outskirts') {
+    if (M.mapId === 'outskirts') {
       const gust = Math.sin(time * 0.45) * 0.12;
       const count = core.settings.lowPerf ? 36 : SNOW.length;
       if (!core.settings.lowPerf) {
@@ -938,11 +930,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     mini.fillRect(view.x - vw / 2, view.y - vh / 2, vw, vh);
     mini.strokeRect(view.x - vw / 2, view.y - vh / 2, vw, vh);
     for (const c of s.cells) {
-      if (s.campaign) {
-      for (const node of s.campaignNodes || []) {
-        if (!node.done) marks.push({ x: node.x, y: node.y, color: node.id === 'anchor' ? '#8ae6ff' : '#5effc8', label: node.label });
-      }
-    } else if (M.mapId === 'outskirts') {
+      if (M.mapId === 'outskirts') {
         const lost = c.hp <= 0;
         const contested = c.hp > 0 && c.hp < 100;
         const col = lost ? '#ff5a3c' : contested ? (Math.sin(time * 9) > 0 ? '#f5b841' : '#7a5a18') : '#5fd9a6';
