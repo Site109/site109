@@ -372,9 +372,9 @@ export function createInput(session: RuntimeSession, signal: AbortSignal): Input
         }
       }
       const btnFiring = allowBtnFire && !!touch.buttons.fire;
-      s.fire = stickFiring || btnFiring;
-      s.firePressed = s.firePressed || (s.fire && !touch.firing);
-      touch.firing = s.fire;
+      s.fire = s.fire || stickFiring || btnFiring;
+      s.firePressed = s.firePressed || ((stickFiring || btnFiring) && !touch.firing);
+      touch.firing = stickFiring || btnFiring;
       if (fragHold) {
         const dx = fragHold.x - fragHold.ox, dy = fragHold.y - fragHold.oy;
         const d = Math.hypot(dx, dy);
