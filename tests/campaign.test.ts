@@ -9,8 +9,13 @@ import {
   unlockFragment,
 } from '../src/campaign';
 import { Operation } from '../src/game';
+import { createInput } from '../src/input';
 import type { InputSnapshot } from '../src/input';
 import { map } from '../src/map';
+import { createRenderer } from '../src/render';
+import type { RuntimeSession } from '../src/session';
+import { mountUi } from '../src/ui';
+import { mountHtmlFixture } from './helpers/dom-fixture';
 
 function makeInput(overrides: Partial<InputSnapshot> = {}): InputSnapshot {
   return {
@@ -132,5 +137,39 @@ describe('campaign helpers and dossier storage', () => {
     run.finish('win');
     expect(run.campaignEnding).toBe('grey_protocol');
     expect(loadDossier().endings).toContain('grey_protocol');
+  });
+
+  it('exercises campaign UI mode selection, dossier drawer, briefing, HUD, and render', () => {
+    mountHtmlFixture();
+    unlockFragment('box_ru_fall');
+    unlockEnding('total_containment');
+    const ac = new AbortController();
+    const session: RuntimeSession = { state: 'start' };
+    const canvas = document.getElementById('game') as HTMLCanvasElement;
+    const radar = document.getElementById('radar') as HTMLCanvasElement;
+    const controls = createInput(canvas, ac.signal);
+    const renderer = createRenderer(canvas, radar, session, controls, ac.signal);
+    mountUi(session, controls, renderer, ac.signal);
+
+    // Navigate to lobby and open Dossier drawer
+    (document.getElementById('enter-lobby') as HTMLButtonElement).click();
+    (document.getElementById('dossier-open') as HTMLButtonElement).click();
+    expect(session.state).toBe('dossier');
+    expect(document.getElementById('dossier-fragments')?.children.length).toBe(4);
+    expect(document.getElementById('dossier-endings')?.children.length).toBe(4);
+    (document.querySelector('[data-close="dossier"]') as HTMLButtonElement).click();
+
+    // Select Campaign mode -> brief -> deploy -> render campaign frame
+    const modeRadio = document.getElementById('mode-campaign') as HTMLInputElement;
+    modeRadio.checked = true;
+    modeRadio.dispatchEvent(new Event('change'));
+    (document.getElementById('begin') as HTMLButtonElement).click();
+    expect(session.state).toBe('brief');
+    (document.getElementById('deploy') as HTMLButtonElement).click();
+    expect(session.state).toBe('play');
+
+    const op = new Operation(false, 1, undefined, false, false, false, true);
+    renderer.render(op, controls.poll(400, 300, (x, y) => ({ x, y })), 0.016);
+    ac.abort();
   });
 });
