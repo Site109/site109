@@ -169,7 +169,29 @@ describe('campaign helpers and dossier storage', () => {
     expect(session.state).toBe('play');
 
     const op = new Operation(false, 1, undefined, false, false, false, true);
+    op.campaignNodes[0].progress = 0.8;
     renderer.frame(op, controls.poll(400, 300, (x, y) => ({ x, y })), 0.016);
+    // Cover campaign update transition & Act II anchor rendering
+    op.campaignTransition = 0.05;
+    op.update(0.1, makeInput());
+    expect(op.campaignAct).toBe(2);
+    renderer.frame(op, controls.poll(400, 300, (x, y) => ({ x, y })), 0.016);
+    // Cover Act II -> Act III update transition and Archon victory check
+    op.onCampaignBossKilled('exo');
+    op.campaignTransition = 0.05;
+    op.update(0.1, makeInput());
+    expect(op.campaignAct).toBe(3);
+    op.queue.length = 0;
+    op.enemies.length = 0;
+    op.onCampaignBossKilled('archon');
+    op.update(0.1, makeInput());
+    expect(op.result).toBe('win');
+    // Cover Chinese localization refresh & saves drawer branches
+    (document.getElementById('language') as HTMLButtonElement).click();
+    (document.getElementById('saves-open') as HTMLButtonElement).click();
+    expect(session.state).toBe('saves');
+    (document.querySelector('[data-close="saves"]') as HTMLButtonElement).click();
+    (document.getElementById('language') as HTMLButtonElement).click();
     ac.abort();
   });
 });
