@@ -145,7 +145,7 @@ describe('campaign helpers and dossier storage', () => {
     unlockEnding('total_containment');
     const ac = new AbortController();
     const session: RuntimeSession = { state: 'start' };
-    const canvas = document.getElementById('game') as HTMLCanvasElement;
+    const canvas = document.getElementById('arena') as HTMLCanvasElement;
     const radar = document.getElementById('radar') as HTMLCanvasElement;
     const controls = createInput(canvas, ac.signal);
     const renderer = createRenderer(canvas, radar, session, controls, ac.signal);
