@@ -30,7 +30,7 @@ export function loadSaveSlots(): SaveSlot[] {
     return sanitizeCheckpoint(raw[i]);
   });
   // Seamless migration from legacy single checkpoint into slot 0
-  if (parsed.every(item => item === null)) {
+  if (!parsed.some(Boolean)) {
     const legacy = sanitizeCheckpoint(core.store.get<unknown>('checkpoint', null));
     if (legacy) {
       parsed[0] = legacy;
