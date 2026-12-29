@@ -2,6 +2,17 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.10.0] - 2026-12-29
+
+### Added
+- **Site-109-SU Three-Act Campaign (`src/campaign.ts`, `src/game.ts`, `src/combat.ts`, `src/threats.ts`, `src/render.ts`, `src/ui.ts`, `src/i18n.ts`, `index.html`)**:
+  - Act I (Snowstorm Blackout): quiet outskirts opening with `A RELAY`, `B LZ-02` (localized counter-push), and `C AA-01` objective nodes transitioning seamlessly into `site109`.
+  - Act II (Isolated Containment Wing): reality anchor reboot (`E`), breach defense, and mid-act boss `exo`.
+  - Act III (Type-Blue Reckoning): O5 directive, high-pressure lockdown assault, and final boss `archon`.
+  - Four debrief endings (`total_containment`, `scorched_compensation`, `grey_protocol`, `site_lost`) resolved via `storyFlags` and anomaly kill tracking.
+  - Field black boxes unlocking dossier fragments and ending stamps in the new lobby Dossier archive (`s109_dossier`).
+  - Added bilingual dynamic radio lines and insertion-anchor lore unification notes for Collective mode briefings.
+
 ## [0.9.13] - 2026-12-26
 
 ### Fixed

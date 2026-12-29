@@ -245,6 +245,7 @@
             <fieldset class="difficulty op-mode">
               <legend data-i18n="mode_label"></legend>
               <div class="threat-select">
+                <input id="mode-campaign" type="radio" name="combat-mode" value="campaign"><label for="mode-campaign" data-i18n="mode_campaign"></label>
                 <input id="mode-solo" type="radio" name="combat-mode" value="solo" checked><label for="mode-solo" data-i18n="mode_solo"></label>
                 <input id="mode-collective" type="radio" name="combat-mode" value="collective"><label for="mode-collective" data-i18n="mode_collective"></label>
               </div>
@@ -264,6 +265,7 @@
 
           <div class="save-bar-row">
             <button type="button" class="secondary resume-banner-btn" id="resume-run" hidden></button>
+            <button type="button" class="flat saves-open-btn" id="dossier-open" data-i18n="dossier_btn"></button>
             <button type="button" class="flat saves-open-btn" id="saves-open" data-i18n="saves_btn"></button>
           </div>
 
@@ -679,6 +681,21 @@
       </header>
       <p class="tf-sub" data-i18n="saves_note"></p>
       <div id="saves-list" class="saves-list"></div>
+    </div>
+  </section>
+
+  <section id="dossier" class="screen overlay ui-layer" aria-labelledby="dossier-title" hidden>
+    <div class="sheet">
+      <header class="sheet-header">
+        <div>
+          <p class="eyebrow" data-i18n="dossier_eyebrow"></p>
+          <h2 id="dossier-title" data-i18n="dossier_title"></h2>
+        </div>
+        <button type="button" class="flat" data-close="dossier" data-i18n="close"></button>
+      </header>
+      <p class="tf-sub" id="dossier-summary"></p>
+      <div id="dossier-fragments" class="saves-list"></div>
+      <div id="dossier-endings" class="saves-list"></div>
     </div>
   </section>
 

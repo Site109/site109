@@ -437,6 +437,7 @@ export class ThreatSystem {
       for (const e of this.run.enemies) {
         if (e.dead || e.type === 'zombie' || e.type === 'pylon' || core.dist2(a.x, a.y, e.x, e.y) > 220 ** 2) continue;
         this.run.combat.strike(e, e.boss ? 110 : 65, a.x, a.y, true);
+        if (e.dead && this.run.campaign && !e.boss) this.run.anomalyGocKills++;
         if (e.dead && !e.boss) raiseZombie(e.x, e.y);
       }
       for (const u of this.run.allies) {
@@ -540,6 +541,7 @@ export class ThreatSystem {
           this.run.combat.strike(prey, a.kind === 'scp173' ? 280 : 240, a.x, a.y, true);
         } else {
           this.run.combat.kill(prey, hitAngle);
+          if (this.run.campaign && prey.dead) this.run.anomalyGocKills++;
           if (a.kind === 'scp049') raiseZombie(prey.x, prey.y);
         }
       }

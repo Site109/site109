@@ -7,6 +7,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.10.0',
+    date: '2026-12-29',
+    title: { en: 'Three-act Site-109-SU Campaign & Dossier Archive', zh: '新增 Site-109-SU 三幕战役模式与绝密档案库' },
+    items: {
+      en: [
+        'Added Campaign mode following the Site-109-SU dossier: Act I (snowstorm perimeter A RELAY, B LZ-02, C AA-01), Act II (reality anchor reboot & Exo), and Act III (Type-Blue reckoning & Archon)',
+        'Added 4 campaign endings (Total Containment, Scorched Compensation, Grey Protocol, Site Lost) driven by run storyFlags and anomaly kills',
+        'Added optional glowing black-box collectibles, contextual dynamic radio lines, and a main-menu Dossier archive persisted under s109_dossier',
+      ],
+      zh: [
+        '新增 Site-109-SU 三幕战役模式 第一幕雪原外围（中继站 A 起降场 B 防空高地 C） 第二幕重启现实锚与重甲 Exo 第三幕蓝型清算与 Archon',
+        '新增四种战役结局（完全收容 焦土代偿 灰域协议 站点失守） 按对局剧情标记与异常击杀结算',
+        '新增可收集黑匣子 动态无线电对白与大厅绝密档案库（本地持久化于 s109_dossier） 并补充协同/联机多锚点投送设定',
+      ],
+    },
+  },
+  {
     version: '0.9.13',
     date: '2026-12-26',
     title: { en: 'Fix reinforce/airdrop & armory false-positive flags', zh: '修复增援/空投与军械库反作弊误报' },
