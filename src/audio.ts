@@ -356,39 +356,154 @@ export const audio = (() => {
     }
   }
 
-  /* Generative score: 100 bpm sixteenth grid, intensity layers 0 to 3 */
-  const M = { level: 0, step: 0, next: 0, bar: -1, pad: [] as OscillatorNode[] };
-  const STEP = 60 / 100 / 4;
-  const PROG = [0, 0, -4, -5]; // Am Am F E
-  const CHORD = [[0, 3, 7], [0, 3, 7], [0, 4, 7], [0, 4, 7]];
+  /* Generative score: 118 bpm sixteenth grid, intensity layers 0 to 3 */
+  const M = { level: 0, lastLv: 0, step: 0, next: 0, bar: -1, pad: [] as OscillatorNode[], drone: null as OscillatorNode | null };
+  const BPM = 118;
+  const STEP = 60 / BPM / 4;
+  // 8-bar A Phrygian / harmonic minor progression: Am - Bb - F - E | Am - Gm - F - E
+  const PROG = [0, 1, -4, -5, 0, -2, -4, -5];
+  const CHORD = [
+    [0, 3, 7], [0, 4, 7], [0, 4, 7], [0, 4, 7],
+    [0, 3, 7], [0, 3, 7], [0, 4, 7], [0, 4, 7],
+  ];
+  const BASS_PAT_LV2 = [1, 0, 1, 0, 1, 0, 2, 0, 1, 0, 1, 1, 0, 1, 2, 0];
+  const BASS_PAT_LV3 = [1, 0, 1, 1, 1, 1, 2, 0, 1, 1, 2, 1, 1, 1, 2, 1];
+  const ARP_LV2 = [0, 7, 12, 8, 7, 3, 1, 3];
+  const ARP_LV3 = [0, 12, 7, 1, 12, 6, 3, 1];
   const mf = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
-  let padFilter: BiquadFilterNode, mDelay: DelayNode, musicTimer: number | undefined;
+  let padFilter: BiquadFilterNode, padGain: GainNode, droneGain: GainNode;
+  let musicDuck: GainNode, mDelay: DelayNode, mVerbSend: GainNode;
+  let musicTimer: number | undefined;
 
   function startMusic(ctx: AudioContext) {
     M.pad = [];
     M.bar = -1;
-    padFilter = ctx.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.frequency.value = 420; padFilter.Q.value = 0.6;
-    const padGain = ctx.createGain(); padGain.gain.value = 0.0001;
-    padFilter.connect(padGain); padGain.connect(music);
+    M.lastLv = M.level;
+
+    // Dedicated music ducking bus so kicks punch through bass, pad, and stabs
+    musicDuck = ctx.createGain();
+    musicDuck.gain.value = 1;
+    musicDuck.connect(music);
+
+    // Compact dark facility reverb dedicated to the music bus
+    const mVerb = ctx.createConvolver();
+    const mvLen = Math.floor(ctx.sampleRate * 1.4);
+    const mvIr = ctx.createBuffer(2, mvLen, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const ch = mvIr.getChannelData(c);
+      for (let i = 0; i < mvLen; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / mvLen, 3.8);
+    }
+    mVerb.buffer = mvIr;
+    mVerbSend = ctx.createGain();
+    mVerbSend.gain.value = 0.24;
+    mVerbSend.connect(mVerb);
+    mVerb.connect(musicDuck);
+
+    // Beat-synced dotted-eighth delay with band-limited feedback
+    mDelay = ctx.createDelay(1);
+    mDelay.delayTime.value = STEP * 3;
+    const fb = ctx.createGain(); fb.gain.value = 0.36;
+    const dl = ctx.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 2100;
+    const dh = ctx.createBiquadFilter(); dh.type = 'highpass'; dh.frequency.value = 240;
+    mDelay.connect(dh); dh.connect(dl); dl.connect(fb); fb.connect(mDelay); dl.connect(musicDuck);
+
+    // Brooding sub-drone
+    const drone = ctx.createOscillator();
+    drone.type = 'triangle';
+    drone.frequency.value = mf(33);
+    const droneFilter = ctx.createBiquadFilter();
+    droneFilter.type = 'lowpass'; droneFilter.frequency.value = 135; droneFilter.Q.value = 1.2;
+    droneGain = ctx.createGain();
+    droneGain.gain.value = 0.0001;
+    drone.connect(droneFilter); droneFilter.connect(droneGain); droneGain.connect(musicDuck);
+    drone.start();
+    M.drone = drone;
+
+    // Detuned Phrygian brassy pad
+    padFilter = ctx.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.frequency.value = 340; padFilter.Q.value = 1.35;
+    padGain = ctx.createGain(); padGain.gain.value = 0.0001;
+    padFilter.connect(padGain); padGain.connect(musicDuck);
     for (let i = 0; i < 6; i++) {
       const o = ctx.createOscillator();
       o.type = 'sawtooth';
-      o.detune.value = (i % 2 ? 1 : -1) * 9;
+      o.detune.value = (i % 2 ? 1 : -1) * (8 + i * 1.1);
       o.frequency.value = mf(45);
-      const g = ctx.createGain(); g.gain.value = 0.05;
+      const g = ctx.createGain(); g.gain.value = 0.048;
       o.connect(g); g.connect(padFilter); o.start();
       M.pad.push(o);
     }
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
-    const lg = ctx.createGain(); lg.gain.value = 160;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.09;
+    const lg = ctx.createGain(); lg.gain.value = 190;
     lfo.connect(lg); lg.connect(padFilter.frequency); lfo.start();
-    padGain.gain.setTargetAtTime(0.5, ctx.currentTime, 2);
-    mDelay = ctx.createDelay(1); mDelay.delayTime.value = 0.45;
-    const fb = ctx.createGain(); fb.gain.value = 0.35;
-    const dl = ctx.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 2400;
-    mDelay.connect(dl); dl.connect(fb); fb.connect(mDelay); dl.connect(music);
+    padGain.gain.setTargetAtTime(0.46, ctx.currentTime, 1.8);
+    droneGain.gain.setTargetAtTime(0.18, ctx.currentTime, 1.6);
+
     M.next = ctx.currentTime + 0.1;
     if (musicTimer === undefined) musicTimer = window.setInterval(schedule, 25);
+  }
+
+  function duck(t: number, depth: number, release = 0.18) {
+    musicDuck.gain.cancelScheduledValues(t);
+    musicDuck.gain.setValueAtTime(1, t);
+    musicDuck.gain.linearRampToValueAtTime(depth, t + 0.008);
+    musicDuck.gain.exponentialRampToValueAtTime(1, t + release);
+  }
+
+  function kick(t: number, vol: number, heavy: boolean) {
+    tone(t, 'sine', heavy ? 172 : 148, 36, heavy ? 0.24 : 0.19, vol, music);
+    tone(t, 'triangle', heavy ? 320 : 250, 68, 0.055, vol * 0.42, music);
+    if (heavy) noise(t, 0.018, 'highpass', 2800, 1400, 0.7, vol * 0.14, music, 0.001);
+    duck(t, heavy ? 0.42 : 0.58, heavy ? 0.2 : 0.16);
+  }
+
+  function snare(t: number, vol: number, ghost = false) {
+    const dur = ghost ? 0.075 : 0.165;
+    noise(t, dur, 'bandpass', ghost ? 2200 : 1950, 760, ghost ? 1.2 : 0.75, vol, music);
+    tone(t, 'triangle', ghost ? 250 : 225, 92, ghost ? 0.05 : 0.095, vol * 0.55, music);
+    if (!ghost) {
+      noise(t, 0.11, 'highpass', 3600, 2200, 0.5, vol * 0.34, mVerbSend);
+    }
+  }
+
+  function hat(t: number, open: boolean, vol: number) {
+    noise(t, open ? 0.12 : 0.032, 'highpass', open ? 6500 : 8200, open ? 5400 : 7600, 0.5, vol, music, 0.001);
+  }
+
+  function clang(t: number, baseFreq: number, vol: number) {
+    tone(t, 'square', baseFreq, baseFreq * 0.96, 0.24, vol * 0.32, mVerbSend);
+    tone(t, 'triangle', baseFreq * 1.414, baseFreq * 1.38, 0.2, vol * 0.28, mDelay);
+    noise(t, 0.12, 'bandpass', baseFreq * 2.2, baseFreq * 1.5, 2.8, vol * 0.36, music);
+  }
+
+  function bassHit(ctx: AudioContext, t: number, midi: number, dur: number, cutoff: number, q: number, vol: number) {
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(cutoff, t);
+    f.frequency.exponentialRampToValueAtTime(115, t + dur);
+    f.connect(musicDuck);
+    const freq = mf(midi);
+    tone(t, 'sawtooth', freq, freq, dur, vol, f);
+    tone(t, 'triangle', freq * 0.5, freq * 0.5, dur * 0.92, vol * 0.7, musicDuck);
+  }
+
+  function stab(ctx: AudioContext, t: number, rootMidi: number, chord: readonly number[], dur: number, cutoff: number, vol: number) {
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.Q.value = 1.8;
+    f.frequency.setValueAtTime(cutoff, t);
+    f.frequency.exponentialRampToValueAtTime(220, t + dur);
+    f.connect(musicDuck);
+    f.connect(mDelay);
+    f.connect(mVerbSend);
+    for (let i = 0; i < chord.length; i++) {
+      const freq = mf(rootMidi + chord[i]);
+      tone(t, 'sawtooth', freq, freq * 0.996, dur, vol * 0.55, f, 0.008);
+      tone(t, 'sawtooth', freq * 1.006, freq, dur, vol * 0.45, f, 0.008);
+    }
+  }
+
+  function impact(t: number, heavy: boolean) {
+    tone(t, 'sine', heavy ? 98 : 82, 28, heavy ? 0.72 : 0.48, heavy ? 0.48 : 0.32, music);
+    noise(t, heavy ? 0.65 : 0.4, 'lowpass', heavy ? 2200 : 1200, 140, 0.7, heavy ? 0.22 : 0.14, mVerbSend, 0.006);
   }
 
   function setMusic(level: 0 | 1 | 2 | 3) { M.level = level; }
@@ -411,47 +526,130 @@ export const audio = (() => {
   function playStep(ctx: AudioContext, step: number, t: number) {
     const lv = M.level;
     const bar = Math.floor(step / 16);
+    const barIdx = bar % PROG.length;
     const s = step % 16;
-    const root = 45 + PROG[bar % PROG.length];
-    const ch = CHORD[bar % CHORD.length];
+    const root = 45 + PROG[barIdx];
+    const ch = CHORD[barIdx];
+
+    // Escalation impact when entering combat or boss phase
+    if (lv > M.lastLv && lv >= 2) {
+      impact(t, lv >= 3);
+      if (lv >= 3) clang(t, 220, 0.24);
+    }
+    M.lastLv = lv;
+
     if (bar !== M.bar) {
       M.bar = bar;
       M.pad.forEach((o, i) => {
         const n = root + ch[i % 3] + (i >= 3 ? 12 : 0) - 12;
-        o.frequency.setTargetAtTime(mf(n), t, 0.3);
+        o.frequency.setTargetAtTime(mf(n), t, 0.22);
       });
-      padFilter.frequency.setTargetAtTime(lv >= 3 ? 900 : lv >= 2 ? 650 : 420, t, 1);
+      M.drone?.frequency.setTargetAtTime(mf(root - 12), t, 0.28);
+      padFilter.frequency.setTargetAtTime(
+        lv >= 3 ? 1180 : lv >= 2 ? 760 : lv === 1 ? 480 : 340,
+        t,
+        0.55,
+      );
+      padGain.gain.setTargetAtTime(lv >= 3 ? 0.56 : lv >= 2 ? 0.44 : lv === 1 ? 0.42 : 0.46, t, 0.5);
+      droneGain.gain.setTargetAtTime(lv >= 3 ? 0.26 : lv >= 2 ? 0.2 : 0.17, t, 0.5);
     }
+
+    // Level 0: menu / cold containment ambience with sparse radar pings
     if (lv === 0) {
-      if (s % 8 === 0 && Math.random() < 0.55) {
-        const sc = [0, 3, 5, 7, 10, 12, 15];
+      if (s === 0 && Math.random() < 0.65) {
+        const sc = [0, 1, 3, 7, 8, 12, 13];
         const n = root + 24 + core.pick(sc);
-        tone(t, 'sine', mf(n), mf(n), 1.6, 0.05, mDelay, 0.01);
-        tone(t, 'sine', mf(n), mf(n), 1.6, 0.06, music, 0.01);
+        tone(t, 'sine', mf(n), mf(n), 1.4, 0.042, mDelay, 0.015);
+        tone(t, 'sine', mf(n), mf(n), 1.4, 0.048, musicDuck, 0.015);
+      }
+      if (s === 10 && barIdx % 2 === 1 && Math.random() < 0.5) {
+        clang(t, 165, 0.08);
       }
       return;
     }
-    // bass
-    if (s % 2 === 0) {
-      const n = root - 12 + (s % 8 === 6 ? 12 : 0);
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 6;
-      f.frequency.setValueAtTime(lv >= 3 ? 1600 : 900, t);
-      f.frequency.exponentialRampToValueAtTime(140, t + 0.14);
-      f.connect(music);
-      tone(t, 'sawtooth', mf(n), mf(n), 0.16, 0.16, f);
-    }
-    // hats
-    if ((lv >= 2 && s % 2 === 1) || (lv === 1 && s % 4 === 2)) noise(t, 0.04, 'highpass', 7000, 7000, 0.5, s % 4 === 2 ? 0.07 : 0.035, music);
-    if (lv >= 3 && s % 2 === 0) noise(t, 0.025, 'highpass', 9000, 9000, 0.5, 0.025, music);
-    if (lv >= 2) {
-      if (s % 4 === 0 || (lv >= 3 && s === 14)) tone(t, 'sine', 140, 40, 0.18, 0.5, music);
-      if (s === 4 || s === 12) { noise(t, 0.16, 'bandpass', 1800, 900, 0.8, 0.14, music); tone(t, 'triangle', 220, 140, 0.08, 0.08, music); }
+
+    // Level 1: tense prep / heartbeat pulse and muted clockwork ostinato
+    if (lv === 1) {
+      if (s === 0 || s === 8) kick(t, s === 0 ? 0.34 : 0.26, false);
+      if (s === 2 && barIdx % 2 === 1) kick(t, 0.2, false);
       if (s % 2 === 0) {
-        const arp = [0, 7, 12, 15, 12, 7, 3, 7];
-        const n = root + 12 + arp[(s / 2) % 8] + (ch[1] === 4 && arp[(s / 2) % 8] === 3 ? 1 : 0);
-        tone(t, 'square', mf(n), mf(n), 0.12, 0.022, mDelay);
-        tone(t, 'square', mf(n), mf(n), 0.1, 0.025, music);
+        const n = root - 12 + (s === 14 ? 1 : 0);
+        bassHit(ctx, t, n, 0.16, s % 4 === 0 ? 520 : 340, 3.2, s % 4 === 0 ? 0.15 : 0.11);
       }
+      if (s % 4 === 2) hat(t, false, 0.04);
+      if (s === 12 && barIdx % 4 === 3) clang(t, 185, 0.1);
+      return;
+    }
+
+    // Level 2 (Combat) & Level 3 (Boss): full driving industrial lockdown groove
+    const boss = lv >= 3;
+    const isTurn = barIdx === 3 || barIdx === 7;
+    const oddBar = barIdx % 2 === 1;
+
+    // Kick: pounding 4-on-the-floor + syncopated drive
+    const doKick =
+      s % 4 === 0 ||
+      (oddBar && s === 14) ||
+      (boss && isTurn && s === 15);
+    if (doKick) {
+      const accent = s === 0 || s === 8;
+      kick(t, boss ? (accent ? 0.62 : 0.54) : (accent ? 0.56 : 0.48), boss || accent);
+    }
+
+    // Snare & turnaround fills
+    if (s === 4 || s === 12) snare(t, boss ? 0.2 : 0.16);
+    if (!boss && oddBar && (s === 7 || s === 15)) snare(t, 0.075, true);
+    if (boss && isTurn && s >= 12) snare(t, 0.11 + (s - 12) * 0.032, s < 14);
+
+    // Hi-hats: accented offbeat open hats + 16th-note pulse
+    if (s % 2 === 1) {
+      hat(t, false, s % 4 === 3 ? (boss ? 0.068 : 0.048) : (boss ? 0.046 : 0.034));
+    } else if (s === 2 || s === 10 || (boss && s === 14)) {
+      hat(t, true, boss ? 0.06 : 0.042);
+    } else if (boss) {
+      hat(t, false, 0.028);
+    }
+
+    // Bass: EBM / industrial 16th-note ostinato
+    const pat = boss ? BASS_PAT_LV3 : BASS_PAT_LV2;
+    const bv = pat[s];
+    if (bv > 0) {
+      const octaveUp = bv === 2;
+      const tensionStep = isTurn && s >= 12 ? 1 : 0; // Phrygian b2 pull into Am
+      const n = root - 12 + (octaveUp ? 12 : 0) + tensionStep;
+      const cutoff = boss
+        ? (octaveUp ? 2250 : s % 4 === 0 ? 1850 : 1250)
+        : (octaveUp ? 1550 : s % 4 === 0 ? 1200 : 820);
+      bassHit(ctx, t, n, STEP * (boss ? 1.15 : 1.3), cutoff, boss ? 6.8 : 5.2, boss ? 0.18 : 0.16);
+    }
+
+    // Industrial metallic clangs for mechanical dread
+    if ((s === 0 && barIdx % 2 === 0) || (boss && s === 6 && oddBar)) {
+      clang(t, boss ? (s === 0 ? 210 : 280) : 175, boss ? 0.18 : 0.12);
+    }
+
+    // Brassy dissonant power stabs (bar downbeats and boss offbeats)
+    if (s === 0 && (boss || barIdx % 2 === 0)) {
+      stab(ctx, t, root - 12, boss && isTurn ? [0, 7, 13] : [0, 7, 12], boss ? 0.6 : 0.45, boss ? 1850 : 1250, boss ? 0.075 : 0.048);
+    } else if (boss && s === 10 && isTurn) {
+      stab(ctx, t, root - 12, [0, 6, 12], 0.34, 1550, 0.062);
+    }
+
+    // Driving Phrygian synth ostinato arp synced into dotted-8th delay
+    if (s % 2 === 0) {
+      const seq = boss ? ARP_LV3 : ARP_LV2;
+      const idx = (s / 2) % seq.length;
+      let offset = seq[idx];
+      if (ch[1] === 4 && offset === 3) offset = 4;
+      const n = root + 12 + offset;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.Q.value = boss ? 3.5 : 2.2;
+      f.frequency.setValueAtTime(boss ? 2600 : 1750, t);
+      f.frequency.exponentialRampToValueAtTime(480, t + 0.11);
+      f.connect(musicDuck);
+      f.connect(mDelay);
+      tone(t, boss ? 'sawtooth' : 'square', mf(n), mf(n), 0.11, boss ? 0.032 : 0.024, f);
     }
   }
 

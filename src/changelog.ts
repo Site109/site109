@@ -7,6 +7,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.15',
+    date: '2026-12-31',
+    title: { en: 'Industrial BGM overhaul', zh: 'BGM 工业风重制 强化节奏与压迫感' },
+    items: {
+      en: [
+        'Rebuilt the procedural BGM engine at 118 BPM with an 8-bar A Phrygian / harmonic minor progression, brooding sub-drone, and dedicated music reverb',
+        'Added kick-driven sidechain ducking, beat-synced dotted-eighth delay, layered kicks/snares, industrial metallic clangs, dissonant brassy stabs, and rolling 16th-note EBM basslines',
+        'Added distinct intensity escalation impacts when entering combat waves and Boss phases (Exo / Archon)',
+      ],
+      zh: [
+        '重构程序化 BGM 引擎 提速至 118 BPM 并改用 8 小节 A 弗里吉亚/和声小调进行 新增低频持续 drone 与独立音乐混响',
+        '加入底鼓侧链闪避 节拍同步附点八分延迟 分层底鼓/军鼓 工业金属撞击 不协和铜管 stab 与 16 分 EBM 贝斯线',
+        '新增进入战斗波次与 Boss 战（Exo / Archon）的升档冲击音效 增强压迫感与层次推进',
+      ],
+    },
+  },
+  {
     version: '0.9.13',
     date: '2026-12-26',
     title: { en: 'Fix reinforce/airdrop & armory false-positive flags', zh: '修复增援/空投与军械库反作弊误报' },

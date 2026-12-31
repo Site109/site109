@@ -2,6 +2,14 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.15] - 2026-12-31
+
+### Changed
+- **Procedural BGM Overhaul (`src/audio.ts`)**:
+  - Raised tempo from 100 BPM to 118 BPM with an 8-bar A Phrygian / harmonic minor progression (`Am - Bb - F - E | Am - Gm - F - E`), brooding sub-drone, and dedicated dark music reverb.
+  - Added a kick-sidechained ducking bus (`musicDuck`) and beat-synced dotted-eighth delay (`STEP * 3`) with band-limited feedback.
+  - Replaced basic single-oscillator loops with layered punchy kicks, snappy snares with ghost notes and turnaround fills, accented 16th/open hats, industrial metallic clangs, dissonant brassy stabs, rolling 16th-note EBM basslines, and escalation drop impacts on wave/boss transitions.
+
 ## [0.9.13] - 2026-12-26
 
 ### Fixed
