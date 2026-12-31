@@ -206,6 +206,7 @@ export const art = (() => {
   const enemy = function (c: CanvasRenderingContext2D, e: Enemy, time: number) {
     switch (e.type) {
       case 'drone': return A.drone(c, e, time);
+      case 'apc': return A.apc(c, e, time);
       case 'exo': return A.exo(c, e, time);
       case 'archon': return A.archon(c, e, time);
       case 'pylon': return A.pylon(c, e, time);
@@ -238,6 +239,66 @@ export const art = (() => {
     core.rr(c, -4, -3, 7, 6, 2); c.fill();
     const armed = e.armed > 0;
     dot(c, 5, 0, 1.8, armed ? (Math.sin(time * 30) > 0 ? '#ff3b2a' : '#5a1510') : '#5cc6ff');
+    c.restore();
+  };
+
+  const apc = function (c: CanvasRenderingContext2D, e: Enemy, time: number) {
+    const hit = (e.hit ?? 0) > 0.05;
+    const hull = hit ? '#ffffff' : '#52606e';
+    const deck = hit ? '#f2f6fa' : '#6c7b8a';
+    const trim = hit ? '#ffd6c8' : '#232a32';
+    const recoil = (e.kick || 0) * 4.5;
+    c.save();
+    c.translate(e.x + (e.flinchX || 0) * 0.3, e.y + (e.flinchY || 0) * 0.3);
+    shadow(c, 5, 8, 38, 24, 0.42);
+    c.rotate(e.angle);
+
+    // 6 heavy armored wheels
+    c.fillStyle = '#181c20';
+    for (const wx of [-19, 0, 19]) {
+      core.rr(c, wx - 6, -21, 12, 6, 2); c.fill();
+      core.rr(c, wx - 6, 15, 12, 6, 2); c.fill();
+    }
+
+    // Sloped armored hull
+    c.fillStyle = trim;
+    core.rr(c, -28, -17, 56, 34, 6); c.fill();
+    c.fillStyle = hull;
+    core.rr(c, -25, -14.5, 50, 29, 5); c.fill();
+    c.fillStyle = deck;
+    core.rr(c, -21, -11, 36, 22, 4); c.fill();
+
+    // Front glacis armor plate & GOC amber hazard stripe
+    c.fillStyle = hit ? '#fff' : '#8a98a6';
+    core.rr(c, 16, -12, 8, 24, 2); c.fill();
+    c.fillStyle = '#e9a23b';
+    core.rr(c, 13, -10.5, 2.5, 21, 1); c.fill();
+
+    // Headlights (front) & engine exhaust vents (rear)
+    dot(c, 25, -8.5, 2.2, '#fff2c2');
+    dot(c, 25, 8.5, 2.2, '#fff2c2');
+    c.fillStyle = '#1c2026';
+    core.rr(c, -24, -8.5, 5, 6, 1); c.fill();
+    core.rr(c, -24, 2.5, 5, 6, 1); c.fill();
+    dot(c, -25, -5.5, 1.4, '#ff6a42');
+    dot(c, -25, 5.5, 1.4, '#ff6a42');
+
+    // Roof turret & twin autocannon
+    c.fillStyle = trim;
+    core.rr(c, -11, -10, 20, 20, 5); c.fill();
+    c.fillStyle = hit ? '#fff' : '#657483';
+    core.rr(c, -9, -8, 16, 16, 4); c.fill();
+    c.fillStyle = '#1c2228';
+    core.rr(c, 6 - recoil, -4.5, 21, 3.2, 1); c.fill();
+    core.rr(c, 6 - recoil, 1.3, 21, 3.2, 1); c.fill();
+    c.fillStyle = '#ffb36b';
+    core.rr(c, 24 - recoil, -4.3, 3, 2.8, 1); c.fill();
+    core.rr(c, 24 - recoil, 1.5, 3, 2.8, 1); c.fill();
+
+    // Commander hatch & amber strobe beacon
+    c.fillStyle = '#3b4652';
+    core.circle(c, -2, 0, 5); c.fill();
+    dot(c, -7, -6, 2, Math.sin(time * 9) > 0 ? '#ffb347' : '#5e3c14');
     c.restore();
   };
 
@@ -470,6 +531,6 @@ export const art = (() => {
     A.human(c, a, kind, time, { gun: ALLY_GUNS[a.type], ally: true });
   };
 
-  const A = { PAL, human, player, remotePlayer, ally, sentry, corpse, enemy, drone, exo, archon, pylon, scp173, scp049, scp106, anomaly };
+  const A = { PAL, human, player, remotePlayer, ally, sentry, corpse, enemy, drone, apc, exo, archon, pylon, scp173, scp049, scp106, anomaly };
   return A;
 })();

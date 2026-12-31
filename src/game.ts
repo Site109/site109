@@ -504,6 +504,12 @@ export class Operation {
       [this.queue[i], this.queue[n]] = [this.queue[n], this.queue[i]];
     }
     if (this.def.boss) this.queue.splice(2, 0, this.def.boss);
+    if (siteMap.mapId === 'outskirts') {
+      const apcs = data.outskirtsApcCount(this.wave);
+      for (let i = 0; i < apcs; i++) {
+        this.queue.splice(Math.min(this.queue.length, 3 + i * 5), 0, 'apc');
+      }
+    }
     if (this.collective && this.wave > 1) this.alliesSystem.pulseArrivalGlow();
     this.reinforceQueue = [];
     this.reinforceIn = 0;

@@ -339,8 +339,8 @@ export class EnemyTactics {
     const pressured = (ai.pressureUntil || 0) > now;
     const defenders = this.run.allies.length ? nearbyDefenders(this.run, e, 640) : [];
     const crossfire = defenders.filter(u => clear(e, u)).length;
-    const outnumbered = crossfire >= 2 && !e.boss && e.type !== 'shield';
-    const wounded = !e.boss && e.type !== 'shield' && (e.hp < e.max * (outnumbered ? 0.6 : 0.4));
+    const outnumbered = crossfire >= 2 && !e.boss && e.type !== 'shield' && e.type !== 'apc';
+    const wounded = !e.boss && e.type !== 'shield' && e.type !== 'apc' && (e.hp < e.max * (outnumbered ? 0.6 : 0.4));
     if (wounded && visible) ai.coverUntil = Math.max(ai.coverUntil || 0, now + (outnumbered ? 1.55 : 1.3));
     if (e.type === 'trooper' && !ai.flank && !anchor && visible && !pressured && !wounded && !outnumbered &&
       now >= (ai.coverUntil || 0) && distance >= range * 0.55 && distance <= range * 1.15 &&

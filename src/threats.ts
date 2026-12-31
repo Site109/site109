@@ -9,7 +9,7 @@ import { map as siteMap } from './map';
 import type { Ally, Anomaly, Enemy, Player, ProjectileOptions, RemotePlayer } from './simulation';
 import { isRemoteTarget, steerBody, strikeFriendly } from './tactics-shared';
 
-const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 480, breacher: 290, sapper: 410, marksman: 880, gunner: 540, grenadier: 620, shield: 380, adept: 600, exo: 660, archon: 580 };
+const enemyRanges: Partial<Record<EnemyType, number>> = { trooper: 480, breacher: 290, sapper: 410, marksman: 880, gunner: 540, grenadier: 620, shield: 380, adept: 600, apc: 620, exo: 660, archon: 580 };
 
 export class ThreatSystem {
   constructor(private readonly run: Operation) {}
@@ -288,6 +288,24 @@ export class ThreatSystem {
           this.volley(e, direct, e.warded ? 3 : 5, e.warded ? 0.7 : 1.1, 275, 24, 'orb',
             { life: 3.6, homing: 0.82, color: '#8ae6ff' });
           e.cd = e.warded ? 1.44 : 1.03;
+        }
+        break;
+      case 'apc':
+        e.burst = (e.burst || 0) + 1;
+        if (e.burst >= 5) {
+          e.casts = (e.casts || 0) + 1;
+          if (e.casts % 2 === 0) {
+            this.volley(e, this.run.tactics.enemyAim(e, p, 440, distance), 1, 0.06, 440, 34, 'missile', {
+              life: 1.9, blast: 72, color: '#ff9052', len: 20,
+            });
+            e.cd = 1.95 * this.run.diff.fireRecovery;
+          } else {
+            e.cd = 1.65 * this.run.diff.fireRecovery;
+          }
+          e.burst = 0;
+        } else {
+          this.volley(e, this.run.tactics.enemyAim(e, p, 820, distance), 1, 0.09, 820, 14, 'minigun', { color: '#ffb36b', len: 24 });
+          e.cd = 0.18;
         }
         break;
       case 'exo':

@@ -7,6 +7,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: '0.9.16',
+    date: '2026-12-31',
+    title: { en: 'Outskirts armored vehicle enemy', zh: '郊外战区新增敌军「装甲车」' },
+    items: {
+      en: [
+        'Added the heavy Armored Vehicle (`apc`) to Outskirts waves starting from wave 3 (1 to 3 per wave)',
+        'Features sloped frontal armor reduction, twin autocannon bursts, alternating explosive shells, headlight/exhaust glow, and wreck explosion drops',
+        'Updated anti-cheat wave bounds for Outskirts to account for APC spawns',
+      ],
+      zh: [
+        '郊外战区第 3 波起新增重型敌军「装甲车」（每波 1 至 3 辆）',
+        '具备正面装甲减伤 双联机炮点射 间隔高爆炮弹 前大灯/尾气光效与击毁爆炸掉落',
+        '同步更新郊外战区反作弊波次上限 避免击杀装甲车误报',
+      ],
+    },
+  },
+  {
     version: '0.9.15',
     date: '2026-12-31',
     title: { en: 'Industrial BGM overhaul', zh: 'BGM 工业风重制 强化节奏与压迫感' },

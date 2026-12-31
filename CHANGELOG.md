@@ -2,6 +2,15 @@
 
 All notable changes to Site-109 Lockdown are documented in this file.
 
+## [0.9.16] - 2026-12-31
+
+### Added
+- **Outskirts Armored Vehicle (`src/data.ts`, `src/game.ts`, `src/threats.ts`, `src/combat.ts`, `src/art.ts`, `src/render.ts`, `src/enemy-ai.ts`, `src/anticheat.ts`, `src/i18n.ts`)**:
+  - Added the `apc` heavy armored vehicle exclusively to `outskirts` waves starting from wave 3 (`outskirtsApcCount`: 1 on waves 3–4, 2 on waves 5–6, 3 on waves 7+).
+  - Procedural 6-wheel top-down sprite with sloped frontal armor (`frontGuard`: 45% frontal damage reduction), rotating twin autocannon turret, headlights, rear exhaust glow, and dramatic explosion + `plate`/`ammo` drops on destruction.
+  - Attacks with 4-round autocannon bursts and alternating explosive shells while pushing lanes without diving into cover.
+  - Added APC score/reward headroom in `computeWaveBounds` to avoid anti-cheat false positives.
+
 ## [0.9.15] - 2026-12-31
 
 ### Changed

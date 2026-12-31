@@ -511,6 +511,10 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       if (!inView(e.x, e.y, 170)) continue;
       if (e.type === 'drone') F.drawGlow(lctx, e.x, e.y, 46, e.armed > 0 ? '#ff3b2a' : '#5cc6ff', 0.5);
       else if (e.type === 'adept' || e.type === 'archon' || e.type === 'pylon') F.drawGlow(lctx, e.x, e.y, e.type === 'archon' ? 170 : 90, '#5ab8ff', 0.7);
+      else if (e.type === 'apc') {
+        F.drawGlow(lctx, e.x + Math.cos(e.angle) * 28, e.y + Math.sin(e.angle) * 28, 95, '#fff0c2', 0.55);
+        F.drawGlow(lctx, e.x - Math.cos(e.angle) * 22, e.y - Math.sin(e.angle) * 22, 48, '#ff6a42', 0.35);
+      }
       else if (e.type === 'exo') F.drawGlow(lctx, e.x, e.y, 120, '#ffa060', 0.4);
       else if (e.type !== 'zombie') F.drawGlow(lctx, e.x + Math.cos(e.angle) * 16, e.y + Math.sin(e.angle) * 16, 52, '#7ccfff', 0.42);
     }

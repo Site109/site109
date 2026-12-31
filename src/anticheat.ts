@@ -83,6 +83,13 @@ export function computeWaveBounds(
     sapperCount = Math.ceil((budget + 2) / ENDLESS_COSTS.sapper);
   }
 
+  const apcBonusCount = data.outskirtsApcCount(wave);
+  if (apcBonusCount > 0) {
+    baseUnitCount += apcBonusCount;
+    baseScore += apcBonusCount * data.ENEMY.apc.score;
+    baseReward += apcBonusCount * data.ENEMY.apc.reward;
+  }
+
   let reinforceCount = 0;
   let reinforceScore = 0;
   let reinforceReward = 0;

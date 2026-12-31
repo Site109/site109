@@ -117,6 +117,8 @@ const ENEMY_TABLE = {
     frontGuard: { halfAngle: Math.PI / 4, damageTaken: 0.5, turnRate: 3.2 } },
   adept: { hp: 96, speed: 86, r: 13, reward: 40, score: 320 },
   drone: { hp: 28, speed: 200, r: 10, reward: 8, score: 80 },
+  apc: { hp: 780, speed: 62, r: 28, reward: 120, score: 1200,
+    frontGuard: { halfAngle: Math.PI / 3.2, damageTaken: 0.55, turnRate: 1.35 } },
   exo: { hp: 3400, speed: 50, r: 34, reward: 450, score: 6000, boss: true },
   archon: { hp: 4400, speed: 70, r: 24, reward: 600, score: 9000, boss: true },
   pylon: { hp: 280, speed: 0, r: 16, reward: 20, score: 300 },
@@ -142,6 +144,10 @@ export const FINAL_WAVE = 10;
 
 export function waveUnitCount(rawCount: number, countMul: number, collective: boolean): number {
   return Math.max(1, Math.round(rawCount * countMul * (collective ? COLLECTIVE_ENEMY_MUL : 1)));
+}
+
+export function outskirtsApcCount(wave: number): number {
+  return wave < 3 ? 0 : Math.min(3, Math.floor((wave - 1) / 2));
 }
 
 export const buildWave = function (n: number, _endless: boolean, collective = false): Wave {

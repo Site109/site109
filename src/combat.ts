@@ -114,10 +114,10 @@ export class CombatSystem {
     e.flinchX = core.clamp((e.flinchX || 0) + Math.cos(angle) * flinch, -5, 5);
     e.flinchY = core.clamp((e.flinchY || 0) + Math.sin(angle) * flinch, -5, 5);
     if (e.ai) e.ai.pressureUntil = this.run.time + 0.85;
-    if (knock && !e.boss) siteMap.move(e, Math.cos(angle) * knock * 0.045, Math.sin(angle) * knock * 0.045, e.type === 'drone');
+    if (knock && !e.boss && e.type !== 'apc') siteMap.move(e, Math.cos(angle) * knock * 0.045, Math.sin(angle) * knock * 0.045, e.type === 'drone');
     if (core.settings.dmgNums) this.popup(e.x + core.rand(-6, 6), e.y - e.r - 8, Math.round(damage), weak ? '#ffb070' : '#f2efe4', weak || damage >= 100, e);
     if (!guarded) {
-      const metal = e.type === 'drone' || e.type === 'exo' || e.type === 'pylon';
+      const metal = e.type === 'drone' || e.type === 'apc' || e.type === 'exo' || e.type === 'pylon';
       effects.impact(hx, hy, weak ? '#ffb547' : metal ? '#ffd27a' : '#ffe6c7', weak ? 1.45 : 1.05);
       if (weak) {
         this.run.fx(hx, hy, { type: 'ring', radius: 24, color: '#ffb547', duration: 0.16, bright: true });
@@ -172,6 +172,18 @@ export class CombatSystem {
       effects.explosion(e.x, e.y, e.type === 'pylon' ? 40 : 30);
       effects.sparks(e.x, e.y, '#ffd27a', 10, 310, angle, 1.4);
       audio.play('smallboom', e);
+    } else if (e.type === 'apc') {
+      effects.explosion(e.x, e.y, 74);
+      effects.sparks(e.x, e.y, '#ffb36b', 22, 360, angle, 1.5);
+      effects.stamp(e.x, e.y, e.r * 2.2, c => {
+        c.fillStyle = 'rgba(20, 22, 24, 0.72)';
+        c.beginPath(); c.arc(e.x, e.y, e.r * 1.15, 0, core.TAU); c.fill();
+      });
+      this.run.fx(e.x, e.y, { type: 'ring', radius: e.r * 3.1, color: '#ff8a4a', duration: 0.45, bright: true });
+      this.run.shake = Math.max(this.run.shake, 0.55);
+      audio.play('explosion', e);
+      this.run.drops.push({ x: e.x - 10, y: e.y, kind: 'plate', life: 22 });
+      this.run.drops.push({ x: e.x + 10, y: e.y, kind: 'ammo', life: 22 });
     } else if (e.type !== 'exo' && e.type !== 'archon') {
       const blood = e.type === 'zombie' ? 'rgba(40,52,22,0.55)' : e.type === 'adept' ? 'rgba(40,80,170,0.45)' : 'rgba(92,16,16,0.55)';
       effects.pool(e.x, e.y, e.r * 1.4, blood);
