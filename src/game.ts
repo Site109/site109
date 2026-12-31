@@ -7,15 +7,6 @@ import { ThreatSystem } from './threats';
 import type { RunCheckpoint } from './account-contract';
 import { RunGuard } from './anticheat';
 import { audio } from './audio';
-import {
-  buildBlackBoxes,
-  buildOutskirtsNodes,
-  buildSiteAnchorNode,
-  resolveCampaignEnding,
-  unlockEnding,
-  unlockFragment,
-} from './campaign';
-import type { BlackBox, CampaignAct, CampaignEnding, CampaignNode } from './campaign';
 import type { CoopClient } from './coop';
 import type { CoopRoomState, CoopWorldSnapshot } from './coop-protocol';
 import * as core from './core';
@@ -41,14 +32,6 @@ export class Operation {
   readonly inventory: Record<ItemId, number>;
   readonly player: Player;
   readonly guard: RunGuard;
-  campaignAct: CampaignAct = 1;
-  storyFlags = new Set<string>();
-  anomalyGocKills = 0;
-  campaignNodes: CampaignNode[] = [];
-  blackBoxes: BlackBox[] = [];
-  campaignEnding: CampaignEnding | null = null;
-  campaignTransition = 0;
-  private campaignExoSpawned = false;
   allies: Ally[] = [];
   squadOrder: SquadOrder = 'auto';
   rallyBeacon: RallyBeacon | null = null;
@@ -141,7 +124,6 @@ export class Operation {
     initialReinforceArmed?: boolean,
     public collective = false,
     initialAirdropArmed?: boolean,
-    public campaign = false,
   ) {
     siteMap.reset();
     effects.reset();
@@ -166,10 +148,6 @@ export class Operation {
       arms: data.WEAPONS.map((w, i) => ({ owned: i < 2, mag: w.mag, reserve: w.reserve, cd: 0, reload: 0 })),
       dash: 0, dashTime: 0, dashAngle: 0, invulnerable: 0, cola: 0, step: 0, flash: 0, hit: 0,
     };
-    if (this.campaign) {
-      this.setupCampaignAct(1);
-      return;
-    }
     if (this.collective) this.alliesSystem.deployInitialSquad();
     this.nextWave(initialReinforceArmed, initialAirdropArmed);
   }
@@ -620,173 +598,11 @@ export class Operation {
   finish(result: Outcome) {
     if (this.result) return;
     this.result = result;
-    if (this.campaign) {
-      this.campaignEnding = resolveCampaignEnding(result, this.intact, this.storyFlags, this.anomalyGocKills);
-      unlockEnding(this.campaignEnding);
-    }
     this.ending = result === 'win' ? 1.6 : 2.1;
-    this.banner = {
-      title: this.campaign && this.campaignEnding ? 'cmp_end_' + this.campaignEnding : 'end_' + result,
-      subtitle: this.campaign && this.campaignEnding ? 'cmp_end_' + this.campaignEnding + '_d' : 'end_' + result + '_d',
-      vars: {},
-      until: this.time + 9,
-      end: true,
-    };
+    this.banner = { title: 'end_' + result, subtitle: 'end_' + result + '_d', vars: {}, until: this.time + 9, end: true };
     audio.siren(false);
     audio.setMusic(0);
     audio.play(result === 'win' ? 'victory' : 'gameover', { ui: true });
-  }
-
-  setupCampaignAct(act: CampaignAct) {
-    this.campaignAct = act;
-    this.wave = act;
-    this.phase = 'combat';
-    this.clearIn = 0;
-    this.waveTime = 0;
-    this.campaignTransition = 0;
-    this.projectiles.length = 0;
-    this.enemies.length = 0;
-    this.anomalies.length = 0;
-    this.drops.length = 0;
-    this.marks.length = 0;
-    this.queue.length = 0;
-    this.reinforceQueue.length = 0;
-    this.airdropQueue.length = 0;
-    this.airdropZones.length = 0;
-    this.reinforceArmed = false;
-    this.airdropArmed = false;
-    const T = siteMap.tile;
-    if (act === 1) {
-      siteMap.setMap('outskirts');
-      siteMap.reset();
-      this.cells.length = 0;
-      this.cells.push(...siteMap.cells.map(c => ({ ...c, hp: 100, charge: null })));
-      this.lockers.length = 0;
-      this.lockers.push(...siteMap.lockers.map(l => ({ ...l, cd: 0 })));
-      this.player.x = siteMap.start.x;
-      this.player.y = siteMap.start.y;
-      this.campaignNodes = buildOutskirtsNodes(T);
-      this.blackBoxes = buildBlackBoxes('outskirts', T);
-      this.def = { units: { trooper: 4, breacher: 2, marksman: 1 }, spawns: ['N', 'E', 'S'], hpMul: 1 };
-      // Quiet opening: scattered low-alert patrols near each perimeter node
-      const patrols: Array<[EnemyType, number, number]> = [
-        ['trooper', 84 * T, 22 * T], ['trooper', 91 * T, 26 * T], ['marksman', 96 * T, 20 * T],
-        ['trooper', 135 * T, 14 * T], ['breacher', 143 * T, 18 * T],
-        ['trooper', 128 * T, 105 * T], ['gunner', 136 * T, 110 * T],
-      ];
-      for (const [tp, x, y] of patrols) this.threats.spawn(tp, { x, y }, { grace: 1.2 });
-      this.banner = { title: 'cmp_act1_title', subtitle: 'cmp_act1_sub', vars: {}, until: this.time + 3.4 };
-      this.radio('c_site', 'cmp_act1_open');
-      audio.setMusic(1);
-      return;
-    }
-    if (act === 2) {
-      siteMap.setMap('site109');
-      siteMap.reset();
-      this.cells.length = 0;
-      this.cells.push(...siteMap.cells.map(c => ({ ...c, hp: 100, charge: null })));
-      this.lockers.length = 0;
-      this.lockers.push(...siteMap.lockers.map(l => ({ ...l, cd: 0 })));
-      this.player.x = siteMap.start.x;
-      this.player.y = siteMap.start.y;
-      this.player.hp = Math.min(this.healthLimit, this.player.hp + 40);
-      this.player.armor = Math.min(this.armorLimit, this.player.armor + 35);
-      this.resupply(0.6);
-      this.credits = this.guard.addCredits(260);
-      this.campaignNodes = buildSiteAnchorNode(T);
-      this.blackBoxes = buildBlackBoxes('site109', T);
-      this.campaignExoSpawned = false;
-      this.def = { units: { trooper: 4, sapper: 2, shield: 1 }, spawns: ['N', 'W', 'E'], hpMul: 1.05 };
-      const scouts: Array<[EnemyType, number, number]> = [
-        ['trooper', 30 * T, 28 * T], ['trooper', 66 * T, 28 * T],
-        ['sapper', 32 * T, 46 * T], ['shield', 56 * T, 46 * T],
-      ];
-      for (const [tp, x, y] of scouts) this.threats.spawn(tp, { x, y }, { grace: 1.2 });
-      this.banner = { title: 'cmp_act2_title', subtitle: 'cmp_act2_sub', vars: {}, until: this.time + 3.4 };
-      this.radio('c_site', 'cmp_act2_open');
-      this.storyFlags.add('act2_entered');
-      audio.play('horn', { ui: true });
-      audio.setMusic(2);
-      return;
-    }
-    // Act III: Type-Blue Reckoning (high-pressure lockdown + Archon finale)
-    this.campaignNodes = [];
-    this.def = {
-      units: { adept: 4, grenadier: 3, drone: 6, shield: 2, marksman: 2, sapper: 2 },
-      spawns: ['N', 'W', 'E', 'S'],
-      boss: 'archon',
-      elite: 0.2,
-      hpMul: 1.15,
-    };
-    this.queue = ['adept', 'drone', 'drone', 'grenadier', 'shield', 'adept', 'marksman', 'sapper', 'drone', 'drone', 'grenadier', 'adept'];
-    this.spawnIn = 2.0;
-    const archonSpot = core.pick(siteMap.entries.N);
-    this.threats.spawn('archon', archonSpot, { grace: 0.9 });
-    this.banner = { title: 'cmp_act3_title', subtitle: 'cmp_act3_sub', vars: {}, until: this.time + 3.6 };
-    this.radio('c_o5', 'cmp_act3_o5');
-    this.radio('c_goc', 'cmp_act3_goc', {}, 4.2);
-    this.storyFlags.add('act3_entered');
-    audio.play('horn', { ui: true, p: 0.86 });
-    audio.setMusic(3);
-  }
-
-  onCampaignBossKilled(kind: 'exo' | 'archon') {
-    if (kind === 'exo' && !this.storyFlags.has('exo_down')) {
-      this.storyFlags.add('exo_down');
-      this.credits = this.guard.addCredits(320);
-      this.radio('c_site', 'cmp_exo_down');
-      this.radio('c_goc', 'cmp_exo_orders', {}, 3.8);
-      if (this.campaignAct === 2) {
-        this.campaignTransition = 3.2;
-      }
-    } else if (kind === 'archon' && !this.storyFlags.has('archon_down')) {
-      this.storyFlags.add('archon_down');
-      this.radio('c_site', 'cmp_archon_down');
-      this.queue.length = 0;
-    }
-  }
-
-  private completeCampaignNode(node: CampaignNode) {
-    node.done = true;
-    node.progress = node.duration;
-    this.credits = this.guard.addCredits(140);
-    this.score = this.guard.addScore(Math.round(400 * this.diff.score));
-    this.fx(node.x, node.y, { type: 'ring', color: '#5effc8', radius: 135, duration: 0.75, bright: true });
-    effects.sparks(node.x, node.y, '#5effc8', 18, 260);
-    audio.play('defuse', node);
-    if (node.id === 'relay') {
-      this.storyFlags.add('act1_relay');
-      this.notify('cmp_node_relay_done');
-      this.radio('c_site', 'cmp_relay_online');
-      this.radio('c_goc', 'cmp_ru_revealed', {}, 4.0);
-    } else if (node.id === 'lz02') {
-      this.storyFlags.add('act1_lz02');
-      this.notify('cmp_node_lz02_done');
-      this.radio('c_site', 'cmp_lz02_done');
-    } else if (node.id === 'aa01') {
-      this.storyFlags.add('act1_aa01');
-      this.notify('cmp_node_aa01_done');
-      this.radio('c_site', 'cmp_aa01_done');
-    } else if (node.id === 'anchor') {
-      this.storyFlags.add('anchor_online');
-      this.notify('cmp_node_anchor_done');
-      this.radio('c_site', 'cmp_anchor_online');
-      if (!this.campaignExoSpawned) {
-        this.campaignExoSpawned = true;
-        const spot = core.pick(siteMap.entries.N);
-        this.threats.spawn('exo', spot, { grace: 0.9 });
-        this.queue.push('sapper', 'shield', 'trooper', 'sapper', 'breacher', 'marksman');
-        this.spawnIn = 1.6;
-        this.radio('c_goc', 'cmp_exo_inbound', {}, 2.6);
-        audio.play('horn', { ui: true, p: 0.9 });
-        audio.setMusic(3);
-      }
-    }
-    if (this.campaignAct === 1 && this.campaignNodes.every(n => n.done)) {
-      this.storyFlags.add('act1_cleared');
-      this.banner = { title: 'cmp_act1_clear', subtitle: 'cmp_act1_clear_sub', vars: {}, until: this.time + 3.0 };
-      this.campaignTransition = 2.6;
-    }
   }
 
   clearWave() {
@@ -931,24 +747,11 @@ export class Operation {
     this.combat.updateDrops(dt);
     this.enemies = this.enemies.filter(e => !e.dead);
     this.ejectTrappedUnits();
-    if (siteMap.mapId === 'outskirts' && !this.result && !this.campaign) this.stepCapturePoints(dt);
+    if (siteMap.mapId === 'outskirts' && !this.result) this.stepCapturePoints(dt);
     if (this.isCoopHost && this.down && !this.remotePlayers.some(r => !r.down && r.hp > 0)) {
       this.finish('kia');
     }
-    if (this.campaign && !this.result && this.campaignTransition > 0) {
-      this.campaignTransition -= dt;
-      if (this.campaignTransition <= 0) {
-        if (this.campaignAct === 1) this.setupCampaignAct(2);
-        else if (this.campaignAct === 2) this.setupCampaignAct(3);
-      }
-    }
-    if (this.campaign) {
-      if (this.campaignAct === 3 && this.storyFlags.has('archon_down') && !this.hostiles && !this.result) {
-        this.finish('win');
-      }
-    } else {
-      this.checkWaveClear(dt);
-    }
+    this.checkWaveClear(dt);
     if (this.isCoopHost) this.broadcastWorld();
   }
 
@@ -1651,38 +1454,6 @@ export class Operation {
         this.interaction = { key: 'w_recontain', progress: Math.min(1, (a.recontain || 0) / 1.8) };
       }
     }
-    for (const box of this.blackBoxes) {
-      if (box.collected || this.down || this.interaction || !near(box, 68)) continue;
-      this.interaction = { key: 'cmp_box_prompt', progress: 0 };
-      if (input.interactPressed) {
-        box.collected = true;
-        this.credits = this.guard.addCredits(75);
-        unlockFragment(box.id);
-        this.storyFlags.add('box_' + box.id);
-        this.notify('cmp_box_found');
-        this.fx(box.x, box.y, { type: 'ring', color: '#ffd166', radius: 72, duration: 0.45, bright: true });
-        audio.play('pickup', box);
-      }
-    }
-    for (const node of this.campaignNodes) {
-      if (node.done || this.down || this.interaction || !near(node, 96)) continue;
-      if (input.interact) {
-        if (node.id === 'lz02' && !node.triggered) {
-          node.triggered = true;
-          this.threats.spawn('trooper', core.pick(siteMap.entries.E), { grace: 0.6 });
-          this.threats.spawn('breacher', core.pick(siteMap.entries.E), { grace: 0.6 });
-          this.notify('cmp_lz02_counter', {}, 'danger');
-        }
-        node.progress = Math.min(node.duration, node.progress + dt);
-      } else {
-        node.progress = Math.max(0, node.progress - dt * 0.35);
-      }
-      this.interaction = { key: 'cmp_node_interact', progress: node.progress / node.duration };
-      if (node.progress >= node.duration) {
-        this.completeCampaignNode(node);
-        break;
-      }
-    }
     for (const locker of this.lockers) {
       locker.cd = Math.max(0, locker.cd - dt);
       if (this.down || this.interaction || !near(locker, 68)) continue;
@@ -1699,10 +1470,6 @@ export class Operation {
 
   recontainAnomaly(a: Anomaly, byPlayer: boolean) {
     const c = a.cell;
-    if (this.campaign) {
-      this.storyFlags.add('recontained');
-      this.radio('c_site', 'cmp_recontained');
-    }
     this.anomalies = this.anomalies.filter(item => item !== a);
     this.enemies = this.enemies.filter(e => e.type !== 'zombie' || e.from !== c.index);
     siteMap.setDoor(c.index, true);
@@ -1790,10 +1557,6 @@ export class Operation {
 
   breach(cell: ContainmentCell) {
     if (siteMap.mapId === 'outskirts') return;
-    if (this.campaign) {
-      this.storyFlags.add('breach_occurred');
-      if (this.intact === 1) this.storyFlags.add('cell_lost');
-    }
     this.notify('alert_breach', { s: cell.scp }, 'danger');
     this.radio('c_site', 'com_' + cell.scp);
     if (this.intact === 1) this.radio('c_o5', 'com_lost2');

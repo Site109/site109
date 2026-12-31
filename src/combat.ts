@@ -200,12 +200,7 @@ export class CombatSystem {
       haptics.pulse(1, 0.8, 500);
       for (let i = 0; i < 6; i++) effects.explosion(e.x + core.rand(-40, 40), e.y + core.rand(-40, 40), core.rand(40, 80));
       this.run.fx(e.x, e.y, { type: 'ring', radius: 260, color: '#ff9a4a', duration: 1, bright: true });
-      if (this.run.campaign) {
-        if (e.type === 'exo') this.run.onCampaignBossKilled('exo');
-        else if (e.type === 'archon') this.run.onCampaignBossKilled('archon');
-      } else {
-        this.run.radio('c_site', 'com_boss_down');
-      }
+      this.run.radio('c_site', 'com_boss_down');
       audio.play('explosion', e);
       effects.scorch(e.x, e.y, 90);
     } else audio.play('kill', { ...e, vol: 0.55 });

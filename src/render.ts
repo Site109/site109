@@ -16,7 +16,7 @@ import { buildTour } from './tour';
 
 /* Layered renderer: floor, decals, actors, light buffer, additive glow, walls, overlays */
 type Scene = Pick<Operation, 'time' | 'alarm' | 'enemies' | 'projectiles' | 'effects' | 'devices' | 'drops' | 'lockers' | 'cells' | 'marks' | 'shake'>
-  & Partial<Pick<Operation, 'healthLimit' | 'hitMarker' | 'hitMarkerKind' | 'killMarker' | 'up' | 'allies' | 'rallyBeacon' | 'airdropZones' | 'remotePlayers' | 'campaign' | 'campaignNodes' | 'blackBoxes'>>
+  & Partial<Pick<Operation, 'healthLimit' | 'hitMarker' | 'hitMarkerKind' | 'killMarker' | 'up' | 'allies' | 'rallyBeacon' | 'airdropZones' | 'remotePlayers'>>
   & { player: Player | null; anomalies: AnomalySprite[] };
 export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasElement, session: RuntimeSession, controls: InputState, signal: AbortSignal) {
   const ctx = core.canvasContext(canvas, { alpha: false });
@@ -171,38 +171,6 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const l of s.lockers || []) {
       const ready = !l.cd;
       dot(ctx, l.x + 13, l.y - 9, 2.2, ready ? '#7ee0a0' : '#c0813a');
-    }
-    // campaign objectives & black boxes
-    for (const node of s.campaignNodes || []) {
-      if (node.done) continue;
-      const pulse = 0.6 + Math.sin(time * 5.2) * 0.3;
-      const col = node.id === 'anchor' ? '#8ae6ff' : '#5effc8';
-      ctx.fillStyle = node.id === 'anchor' ? `rgba(138,230,255,${0.09 * pulse})` : `rgba(94,255,200,${0.09 * pulse})`;
-      ctx.beginPath(); ctx.arc(node.x, node.y, 46, 0, core.TAU); ctx.fill();
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(node.x, node.y, 30, 0, core.TAU); ctx.stroke();
-      if (node.progress > 0) {
-        ctx.strokeStyle = '#ffe082';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, 36, -Math.PI / 2, -Math.PI / 2 + core.TAU * Math.min(1, node.progress / node.duration));
-        ctx.stroke();
-      }
-      text(ctx, `${node.label} ${node.code}`, node.x, node.y - 38, col, 11, 'center', 700);
-    }
-    for (const box of s.blackBoxes || []) {
-      if (box.collected) continue;
-      const pulse = 0.55 + Math.sin(time * 6.5) * 0.35;
-      ctx.save();
-      ctx.translate(box.x, box.y);
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = `rgba(255,209,102,${0.25 + pulse * 0.25})`;
-      ctx.fillRect(-10, -10, 20, 20);
-      ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 1.8;
-      ctx.strokeRect(-8, -8, 16, 16);
-      ctx.restore();
     }
     // telegraph marks
     for (const m of s.marks || []) {
@@ -811,11 +779,7 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
     for (const r of s.remotePlayers || []) {
       if (r.down) marks.push({ x: r.x, y: r.y, color: Math.sin(time * 10) > 0 ? '#ff5a3c' : '#ffb547', label: r.name.slice(0, 4) });
     }
-    if (s.campaign) {
-      for (const node of s.campaignNodes || []) {
-        if (!node.done) marks.push({ x: node.x, y: node.y, color: node.id === 'anchor' ? '#8ae6ff' : '#5effc8', label: node.label });
-      }
-    } else if (M.mapId === 'outskirts') {
+    if (M.mapId === 'outskirts') {
       for (const c of s.cells) {
         const lost = c.hp <= 0;
         const contested = c.hp > 0 && c.hp < 100;
@@ -951,17 +915,6 @@ export function createRenderer(canvas: HTMLCanvasElement, radar: HTMLCanvasEleme
       }
     }
     for (const l of s.lockers || []) { mini.fillStyle = '#7ee0a0'; mini.fillRect(l.x - 24, l.y - 24, 48, 48); }
-    for (const node of s.campaignNodes || []) {
-      if (node.done) continue;
-      mini.strokeStyle = node.id === 'anchor' ? '#8ae6ff' : '#5effc8';
-      mini.lineWidth = 28;
-      mini.beginPath(); mini.arc(node.x, node.y, 92 + Math.sin(time * 5) * 20, 0, core.TAU); mini.stroke();
-    }
-    for (const box of s.blackBoxes || []) {
-      if (box.collected) continue;
-      mini.fillStyle = '#ffd166';
-      mini.fillRect(box.x - 30, box.y - 30, 60, 60);
-    }
     for (const e of s.enemies) {
       mini.fillStyle = e.hunter ? '#7ce0ff' : e.type === 'pylon' ? '#8ae6ff' : e.type === 'sapper' ? '#ffb070' : '#ff5a4a';
       mini.beginPath(); mini.arc(e.x, e.y, e.boss ? 68 : e.hunter ? 53 : 42, 0, core.TAU); mini.fill();
