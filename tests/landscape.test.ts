@@ -81,4 +81,35 @@ describe('virtual landscape fallback', () => {
     await vi.advanceTimersByTimeAsync(250);
     ac.abort();
   });
+
+  it('uses moz/ms prefixes and exits native fullscreen when disabling', async () => {
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: undefined });
+    Object.defineProperty(document.documentElement, 'webkitRequestFullscreen', { configurable: true, value: undefined });
+    const mozRequestFullScreen = vi.fn(async () => undefined);
+    (document.documentElement as HTMLElement & { mozRequestFullScreen?: () => Promise<void> })
+      .mozRequestFullScreen = mozRequestFullScreen;
+    Object.defineProperty(screen, 'orientation', { configurable: true, value: undefined });
+    const scr = screen as Screen & {
+      lockOrientation?: (o: string) => boolean;
+      mozLockOrientation?: (o: string) => boolean;
+      msLockOrientation?: (o: string) => boolean;
+    };
+    scr.lockOrientation = vi.fn(() => false);
+    scr.mozLockOrientation = vi.fn(() => false);
+    scr.msLockOrientation = vi.fn(() => true);
+
+    expect(await setLandscapeMode(true)).toBe(true);
+    expect(mozRequestFullScreen).toHaveBeenCalled();
+    expect(scr.msLockOrientation).toHaveBeenCalledWith('landscape');
+
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      value: document.documentElement,
+    });
+    const exitFullscreen = vi.fn(async () => undefined);
+    document.exitFullscreen = exitFullscreen;
+    expect(await setLandscapeMode(false)).toBe(false);
+    expect(exitFullscreen).toHaveBeenCalled();
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
+  });
 });

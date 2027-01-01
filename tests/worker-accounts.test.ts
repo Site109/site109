@@ -604,8 +604,23 @@ describe('Cloudflare Worker (accounts, saves, anticheat run verification, leader
     await db.prepare(
       'INSERT INTO silent_flags (key, enabled, payload_json, updated_at) VALUES (?1, ?2, ?3, ?4)',
     ).bind('alpha_drop', 1, JSON.stringify({ level: 2 }), Date.now()).run();
+    await db.prepare(
+      'INSERT INTO silent_flags (key, enabled, payload_json, updated_at) VALUES (?1, ?2, ?3, ?4)',
+    ).bind('bare', 1, null, Date.now()).run();
+    await db.prepare(
+      'INSERT INTO silent_flags (key, enabled, payload_json, updated_at) VALUES (?1, ?2, ?3, ?4)',
+    ).bind('broken', 1, '{not-json', Date.now()).run();
+    await db.prepare(
+      'INSERT INTO silent_flags (key, enabled, payload_json, updated_at) VALUES (?1, ?2, ?3, ?4)',
+    ).bind('off', 0, JSON.stringify({ hidden: true }), Date.now()).run();
     const res = await worker.fetch(new Request('https://site109.click/api/flags'), env);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ flags: { alpha_drop: { enabled: true, payload: { level: 2 } } } });
+    expect(await res.json()).toEqual({
+      flags: {
+        alpha_drop: { enabled: true, payload: { level: 2 } },
+        bare: { enabled: true, payload: null },
+        broken: { enabled: true, payload: null },
+      },
+    });
   });
 });

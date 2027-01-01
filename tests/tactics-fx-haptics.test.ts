@@ -136,5 +136,17 @@ describe('fx pool & haptics controller', () => {
     haptics.use(null);
     haptics.pulse(0.9, 0.9, 50);
     expect(playEffect).toHaveBeenCalledTimes(1);
+
+    const vibrate = vi.spyOn(navigator, 'vibrate').mockReturnValue(true);
+    vi.spyOn(performance, 'now').mockReturnValue(10_000);
+    haptics.setTouch(true);
+    haptics.pulse(0.05, 0.05, 80);
+    expect(vibrate).not.toHaveBeenCalled();
+    haptics.pulse(0.6, 0.6, 80);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    vi.spyOn(performance, 'now').mockReturnValue(10_200);
+    haptics.pulse(0.9, 0.9, 400);
+    expect(vibrate).toHaveBeenCalledTimes(2);
+    expect(vibrate.mock.calls[1][0]).toEqual(expect.any(Array));
   });
 });
