@@ -54,5 +54,8 @@ describe('spatial defense and drop placement', () => {
     const spot = airdropSpot(spatial, map.start);
     expect(Number.isFinite(spot.x)).toBe(true);
     expect(Number.isFinite(spot.y)).toBe(true);
+    const fallback = airdropSpot(spatial, { x: 2, y: 2 });
+    expect(Number.isFinite(fallback.x)).toBe(true);
+    expect(Number.isFinite(fallback.y)).toBe(true);
   });
 });

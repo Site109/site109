@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import * as core from '../src/core';
 import { fx } from '../src/fx';
 import { haptics } from '../src/haptics';
 import type { Operation } from '../src/game';
@@ -128,6 +129,10 @@ describe('fx pool & haptics controller', () => {
       { index: 0, vibrationActuator: { playEffect } } as unknown as Gamepad,
     ]);
     haptics.use({ index: 0 } as Gamepad);
+    core.settings.rumble = false;
+    haptics.pulse(1, 1, 100);
+    expect(playEffect).not.toHaveBeenCalled();
+    core.settings.rumble = true;
     haptics.pulse(0.8, 0.4, 120);
     // Weaker pulse ignored while stronger pulse is still playing
     haptics.pulse(0.2, 0.1, 40);

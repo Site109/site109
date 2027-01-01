@@ -85,9 +85,10 @@ describe('virtual landscape fallback', () => {
   it('uses moz/ms prefixes and exits native fullscreen when disabling', async () => {
     Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: undefined });
     Object.defineProperty(document.documentElement, 'webkitRequestFullscreen', { configurable: true, value: undefined });
-    const mozRequestFullScreen = vi.fn(async () => undefined);
-    (document.documentElement as HTMLElement & { mozRequestFullScreen?: () => Promise<void> })
-      .mozRequestFullScreen = mozRequestFullScreen;
+    Object.defineProperty(document.documentElement, 'mozRequestFullScreen', { configurable: true, value: undefined });
+    const msRequestFullscreen = vi.fn(async () => undefined);
+    (document.documentElement as HTMLElement & { msRequestFullscreen?: () => Promise<void> })
+      .msRequestFullscreen = msRequestFullscreen;
     Object.defineProperty(screen, 'orientation', { configurable: true, value: undefined });
     const scr = screen as Screen & {
       lockOrientation?: (o: string) => boolean;
@@ -99,17 +100,19 @@ describe('virtual landscape fallback', () => {
     scr.msLockOrientation = vi.fn(() => true);
 
     expect(await setLandscapeMode(true)).toBe(true);
-    expect(mozRequestFullScreen).toHaveBeenCalled();
+    expect(msRequestFullscreen).toHaveBeenCalled();
     expect(scr.msLockOrientation).toHaveBeenCalledWith('landscape');
 
-    Object.defineProperty(document, 'fullscreenElement', {
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
+    Object.defineProperty(document, 'webkitFullscreenElement', {
       configurable: true,
       value: document.documentElement,
     });
-    const exitFullscreen = vi.fn(async () => undefined);
-    document.exitFullscreen = exitFullscreen;
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: undefined });
+    const webkitExitFullscreen = vi.fn(async () => undefined);
+    (document as Document & { webkitExitFullscreen?: () => Promise<void> }).webkitExitFullscreen = webkitExitFullscreen;
     expect(await setLandscapeMode(false)).toBe(false);
-    expect(exitFullscreen).toHaveBeenCalled();
-    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
+    expect(webkitExitFullscreen).toHaveBeenCalled();
+    Object.defineProperty(document, 'webkitFullscreenElement', { configurable: true, value: null });
   });
 });
