@@ -28,6 +28,7 @@
     "tests/account-leaderboard-pwa-ui.test.ts",
     "tests/silent-flags.test.ts",
     "tests/landscape.test.ts",
+    "tests/game-spatial.test.ts",
     "vitest.config.mts"
   ]
 }
