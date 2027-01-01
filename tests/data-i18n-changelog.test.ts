@@ -16,6 +16,7 @@ import {
   WEAPONS,
   WAVES,
   airdropCount,
+  outskirtsApcCount,
   reinforcementCount,
   waveUnitCount,
 } from '../src/data';
@@ -29,6 +30,11 @@ describe('game balance data & wave generator', () => {
     expect(WAVES).toHaveLength(FINAL_WAVE);
     expect(SHOP.length).toBeGreaterThan(10);
     expect(Object.keys(ENEMY)).toContain('archon');
+    expect(Object.keys(ENEMY)).toContain('apc');
+    expect(outskirtsApcCount(2)).toBe(0);
+    expect(outskirtsApcCount(3)).toBe(1);
+    expect(outskirtsApcCount(5)).toBe(2);
+    expect(outskirtsApcCount(7)).toBe(3);
     expect(Object.keys(ALLY)).toEqual(['rifleman', 'vanguard', 'medic', 'marksman']);
     expect(SHOP_CATS).toEqual(['weapons', 'supply', 'anomalous', 'upgrades', 'site']);
   });

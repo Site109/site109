@@ -26,6 +26,8 @@
     "tests/coop-share.test.ts",
     "tests/ui-flow.test.ts",
     "tests/account-leaderboard-pwa-ui.test.ts",
+    "tests/silent-flags.test.ts",
+    "tests/landscape.test.ts",
     "vitest.config.mts"
   ]
 }
